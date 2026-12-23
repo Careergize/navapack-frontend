@@ -1,3 +1,4 @@
+import { FormInput } from '../../components/DateInput';
 import { useEffect,useState,type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
 import { Card } from '@erp/components/ui/Card';
@@ -13,7 +14,7 @@ export function FinancePurchases({company,start,end,canWrite,canConfigure,onOpen
   const load=async()=>{try{const [r,s]=await Promise.all([api.get('/accounting/purchase-workspace/',{params:{start,end}}),api.get('/accounting/stock-workspace/')]);setData(r.data);setProducts(s.data.products);}catch(e){setError(financeErrorMessage(e));}};
   useEffect(()=>{void load();},[company,start,end]);
   const action=async(payload:Row)=>{setBusy(true);setError('');try{await api.post('/accounting/purchase-workspace/',payload);setNotice('Saved.');setCommand(crypto.randomUUID());await load();onSaved();return true;}catch(e){setError(financeErrorMessage(e));return false;}finally{setBusy(false);}};
-  const input=(label:string,key:string,type='text',required=true)=><label>{label}<input required={required} type={type} min={type==='number'?'0':undefined} step={type==='number'?'any':undefined} value={f[key]??''} onChange={e=>set(key,e.target.value)}/></label>;
+  const input=(label:string,key:string,type='text',required=true)=><label>{label}<FormInput required={required} type={type} min={type==='number'?'0':undefined} step={type==='number'?'any':undefined} value={f[key]??''} onValueChange={dateValue => set(key,dateValue)}/></label>;
   const select=(label:string,key:string,rows:Row[],name='name')=><label>{label}<select required value={f[key]??''} onChange={e=>set(key,e.target.value)}><option value="">Select</option>{rows.map(r=><option key={String(r.id)} value={String(r.id)}>{String(r[name])}</option>)}</select></label>;
   const save=(e:FormEvent)=>{e.preventDefault();let payload:Row={...f,action:tab==='quotes'?'quote':tab==='bills'?'bill':'supplier',commandId:command};if(tab==='quotes')payload.supplier=Number(f.supplier);if(tab==='suppliers')payload.id=f.id?Number(f.id):undefined;void action(payload);};
   const transition=(q:Row,status:string)=>void action({action:'quote-transition',id:q.id,status,date:f.orderDate||today(),requiredDate:f.requiredDate||today(),number:f.orderNumber||''});

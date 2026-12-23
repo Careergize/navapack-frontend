@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { useQuality } from '@erp/context/QualityContext';
 import { subjectHeld } from '@erp/lib/quality';
 import { useEffect, useState } from "react";
@@ -8,9 +9,6 @@ import type { GranulesBatch, WasteEntry } from "@erp/types";
 import { WastePurchases } from './WastePurchases';
 
 type View = "purchases" | "waste" | "granules";
-
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export function RecyclingReferenceViews() {
   const quality = useQuality();
@@ -92,7 +90,7 @@ export function RecyclingReferenceViews() {
                     <p className="font-medium text-navy">{entry.jobCardNumber}</p>
                     <span className="text-sm text-gray-500">{entry.stage}</span>
                   </div>
-                  <p className="mt-1 text-sm text-gray-500">{entry.wasteType} · {formatDate(entry.date)}</p>
+                  <p className="mt-1 text-sm text-gray-500">{entry.wasteType} · {formatDisplayDate(entry.date)}</p>
                 </div>
                 <div className="flex items-center justify-between gap-4 sm:justify-end">
                   <p className="font-medium tabular-nums text-ink">{entry.wasteQty} {entry.unit}</p>
@@ -111,7 +109,7 @@ export function RecyclingReferenceViews() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <p className="font-medium text-navy">{batch.batchNumber}</p>
-                    <p className="mt-1 text-sm text-gray-500">{formatDate(batch.date)}</p>
+                    <p className="mt-1 text-sm text-gray-500">{formatDisplayDate(batch.date)}</p>
                   </div>
                   <p className="text-sm tabular-nums text-gray-600">
                     {batch.inputWasteQty} kg waste <span className="mx-1 text-gray-300">→</span> <span className="font-semibold text-navy">{batch.granulesProducedKg} kg granules</span>

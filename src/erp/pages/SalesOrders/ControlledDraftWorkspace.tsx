@@ -1,3 +1,5 @@
+import { formatDisplayDate } from '../../lib/formatDisplayDate';
+import { DateInput } from '../../../components/DateInput';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@erp/context/AuthContext';
@@ -55,7 +57,7 @@ export function ControlledDraftWorkspace({ orderId, onSaved }: { orderId?: strin
       <fieldset disabled={readOnly} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <label>Customer name<input required className={ENTRY_INPUT} value={content.customerName ?? ''} onChange={e => editor.change({ ...content, customerName: e.target.value })} /></label>
-          <label>Order date<input type="date" required className={ENTRY_INPUT} value={content.date ?? ''} onChange={e => editor.change({ ...content, date: e.target.value })} /></label>
+          <label>Order date<DateInput required className={ENTRY_INPUT} value={content.date ?? ''} onValueChange={dateValue => editor.change({ ...content, date: dateValue })} /></label>
           <label>Marketing person<input required className={ENTRY_INPUT} value={content.marketingPersonName ?? ''} onChange={e => editor.change({ ...content, marketingPersonName: e.target.value })} /></label>
           <label>Customer type<select required className={ENTRY_INPUT} value={content.customerType ?? ''} onChange={e => editor.change({ ...content, customerType: e.target.value as 'B2B' | 'B2C' | '' })}><option value="">Select customer type</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></label>
           <label>Currency<input required className={ENTRY_INPUT} value={content.currency ?? ''} onChange={e => editor.change({ ...content, currency: e.target.value })} /></label>
@@ -69,7 +71,7 @@ export function ControlledDraftWorkspace({ orderId, onSaved }: { orderId?: strin
             {item.fulfillmentSource === 'stock' ? <label>Saved stock variant ID<input required className={ENTRY_INPUT} value={item.itemId ?? ''} onChange={e => changeItem(index, { itemId: e.target.value })} /></label> : <>
               <label>Saved model ID<input required className={ENTRY_INPUT} value={item.modelId ?? ''} onChange={e => changeItem(index, { modelId: e.target.value })} /></label>
               <label>Saved model revision<input required type="number" min="1" step="1" className={ENTRY_INPUT} value={item.modelRevision ?? ''} onChange={e => changeItem(index, { modelRevision: e.target.valueAsNumber })} /></label>
-              <label>Required date<input required type="date" className={ENTRY_INPUT} value={item.requiredDate ?? ''} onChange={e => changeItem(index, { requiredDate: e.target.value })} /></label></>}
+              <label>Required date<DateInput required className={ENTRY_INPUT} value={item.requiredDate ?? ''} onValueChange={dateValue => changeItem(index, { requiredDate: dateValue })} /></label></>}
             <label>Exact unit<input required className={ENTRY_INPUT} value={item.unit} onChange={e => changeItem(index, { unit: e.target.value })} /></label>
             <label>Quantity<input required type="number" min="0" step="any" className={ENTRY_INPUT} value={item.quantity} onChange={e => changeItem(index, { quantity: e.target.value })} /></label>
             <label>Unit price<input required type="number" min="0" step="any" className={ENTRY_INPUT} value={item.unitPrice} onChange={e => changeItem(index, { unitPrice: e.target.value })} /></label>
@@ -83,7 +85,7 @@ export function ControlledDraftWorkspace({ orderId, onSaved }: { orderId?: strin
     </form>
     {state.order && <section className="space-y-3"><p>Backend total: {state.order.currency} {state.order.orderTotal}</p>
       <button type="button" className={button} disabled={state.busy || state.pending} onClick={() => void editor.history()}>Load revision history</button>
-      {state.history && <ol>{state.history.revisions.map(revision => <li key={revision.id} className="border-t py-2"><details><summary>Revision {revision.revision} · {revision.capturedAt} · {revision.reason}</summary><p className="break-all text-xs">Hash: {revision.contentHash}</p><pre className="overflow-auto text-xs">{JSON.stringify(revision.content, null, 2)}</pre></details></li>)}</ol>}
+      {state.history && <ol>{state.history.revisions.map(revision => <li key={revision.id} className="border-t py-2"><details><summary>Revision {revision.revision} · {formatDisplayDate(revision.capturedAt)} · {revision.reason}</summary><p className="break-all text-xs">Hash: {revision.contentHash}</p><pre className="overflow-auto text-xs">{JSON.stringify(revision.content, null, 2)}</pre></details></li>)}</ol>}
     </section>}
   </Card>;
 }

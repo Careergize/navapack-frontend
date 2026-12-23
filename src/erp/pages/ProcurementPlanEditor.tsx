@@ -1,3 +1,4 @@
+import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { datedProcurementMetrics, procurementEditPlan, validatePlan, type ProcurementItem } from '@erp/lib/procurement';
 
@@ -67,7 +68,7 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
                 <input id="procurement-stock" name="stock" aria-describedby="procurement-stock-help" type="number" min="0" step="0.000001" placeholder="Enter stock quantity" className={`${field} min-h-12 border-blue-400 text-lg text-gray-900`} value={stock} onChange={e=>setStock(e.target.value)}/>
                 <p id="procurement-stock-help" className="mt-1 text-xs text-gray-600">New plans prefill from Raw Material for your review. Saved plans keep the stock you entered until you update it manually. Consumption figures never reduce this balance. Blank means unknown.</p>
               </div>
-              <label className="block font-medium text-gray-900">Stock date<input required type="date" max={today()} className={field} value={stockDate} onChange={e=>setStockDate(e.target.value)}/></label>
+              <label className="block font-medium text-gray-900">Stock date<DateInput required max={today()} className={field} value={stockDate} onValueChange={dateValue => setStockDate(dateValue)}/></label>
             </div>
           </section>
           <label>Daily Consumption ({draft.unit})<input required type="number" min="0" step="0.000001" className={field} value={daily} onChange={e=>{basis.current='daily';setDaily(e.target.value);setMonthly(e.target.value===''?'':numberText(Number(e.target.value)*Number(days)));}}/></label>
@@ -84,7 +85,7 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
         <h3 className="font-semibold">Expected deliveries</h3>
         {draft.deliveries.map((d,i)=><div className="grid gap-2 sm:grid-cols-4" key={d.id}>
           <label className="text-sm">Supplier<input required className={field} maxLength={250} value={d.supplier} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,supplier:e.target.value}:x)})}/></label>
-          <label className="text-sm">Arrival date<input required className={field} type="date" value={d.date} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,date:e.target.value}:x)})}/></label>
+          <label className="text-sm">Arrival date<DateInput required className={field} value={d.date} onValueChange={dateValue => setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,date:dateValue}:x)})}/></label>
           <label className="text-sm">Quantity ({draft.unit})<input required className={field} type="number" min="0.000001" step="0.000001" value={d.quantity} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x)})}/></label>
           <button type="button" className="self-end py-2 text-red-700" onClick={()=>setDraft({...draft,deliveries:draft.deliveries.filter(x=>x.id!==d.id)})}>Remove</button>
         </div>)}

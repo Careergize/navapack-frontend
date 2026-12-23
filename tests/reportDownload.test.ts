@@ -145,7 +145,18 @@ test('modal loading, duplicate submission, failure retention and successful retr
       : 'export const {downloadReport,validateReportDates}=globalThis.__reportHarness;' }));
   } }] });
   const { ReportDownloadModal } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
-  const render = () => { cursor = 0; refCursor = 0; return ReportDownloadModal({ onClose: () => { closes++; } }); };
+  const render = () => {
+    cursor = 0;
+    refCursor = 0;
+    const expandDates = (node: any): any => {
+      if (!node?.props) return node;
+      if (['report-from-date', 'report-to-date'].includes(node.props.id) && typeof node.type === 'function') {
+        return expandDates(node.type(node.props));
+      }
+      return { ...node, props: { ...node.props, children: node.props.children.flat(Infinity).map(expandDates) } };
+    };
+    return expandDates(ReportDownloadModal({ onClose: () => { closes++; } }));
+  };
   const nodes = (node: any): any[] => !node || typeof node !== 'object' ? [] : [node, ...(node.props?.children || []).flatMap(nodes)];
   const find = (tree: any, predicate: (node: any) => boolean) => nodes(tree).find(predicate);
   let tree = render();
@@ -154,8 +165,15 @@ test('modal loading, duplicate submission, failure retention and successful retr
   assert.equal(calls, 0);
   tree = render();
   assert.match(find(tree, node => node.props?.role === 'alert').props.children.join(''), /required/);
-  find(tree, node => node.props?.id === 'report-from-date').props.onChange({ target: { value: '2026-09-01' } });
-  find(tree, node => node.props?.id === 'report-to-date').props.onChange({ target: { value: '2026-09-30' } });
+  const from = find(tree, node => node.props?.id === 'report-from-date');
+  const to = find(tree, node => node.props?.id === 'report-to-date');
+  assert.equal(from.props.placeholder, 'DD/MM/YYYY');
+  from.props.onChange({ target: { value: '31/02/2026' } });
+  to.props.onChange({ target: { value: '30/09/2026' } });
+  tree = render();
+  await submit();
+  assert.equal(calls, 0);
+  from.props.onChange({ target: { value: '01/09/2026' } });
   tree = render();
   const pending = submit();
   tree = render();

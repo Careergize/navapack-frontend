@@ -1,0 +1,45 @@
+﻿.field {
+  position: relative;
+  display: inline-grid;
+  width: 100%;
+  min-width: 0;
+  vertical-align: middle;
+}
+
+.field > [data-calendar-text] {
+  grid-area: 1 / 1;
+  min-width: 0;
+  padding-inline-end: 2.75rem;
+}
+
+.field > button.trigger {
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  min-height: 0;
+  margin: 0 2px 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  z-index: 1;
+}
+
+.trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.nativePicker {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

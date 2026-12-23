@@ -1,4 +1,3 @@
-export const MOCK_LOGIN_ENABLED = import.meta.env.VITE_ENABLE_MOCK_LOGIN === 'true';
 export const AUTH_CLEARED_EVENT = 'navapack-auth-cleared';
 const AUTH_KEYS = ['navapack_access', 'navapack_refresh', 'navapack_demo_user'];
 

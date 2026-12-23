@@ -1,3 +1,4 @@
+import { DateInput } from './DateInput';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, XCircle } from 'lucide-react';
 import { downloadReport, ReportFormat, validateReportDates } from '../services/reportDownload';
@@ -56,9 +57,9 @@ export function ReportDownloadModal({ onClose, salespeople = [], salespeopleLoad
         {error && <p id="report-download-error" role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{error}</p>}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div><label htmlFor="report-from-date" className="block font-semibold text-slate-700 mb-1">From Date *</label>
-            <input autoFocus id="report-from-date" type="date" required value={fromDate} disabled={downloading} onChange={event => setFromDate(event.target.value)} className={fieldClass} /></div>
+            <DateInput autoFocus id="report-from-date"  required value={fromDate} disabled={downloading} onValueChange={dateValue => setFromDate(dateValue)} className={fieldClass} /></div>
           <div><label htmlFor="report-to-date" className="block font-semibold text-slate-700 mb-1">To Date *</label>
-            <input id="report-to-date" type="date" required value={toDate} disabled={downloading} onChange={event => setToDate(event.target.value)} className={fieldClass} /></div>
+            <DateInput id="report-to-date"  required value={toDate} disabled={downloading} onValueChange={dateValue => setToDate(dateValue)} className={fieldClass} /></div>
         </div>
         <div><label htmlFor="report-salesperson" className="block font-semibold text-slate-700 mb-1">Salesperson</label>
           <select id="report-salesperson" value={salespersonId} disabled={downloading || salespeopleLoading} onChange={event => setSalespersonId(event.target.value)} className={fieldClass}>

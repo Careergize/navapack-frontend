@@ -1,3 +1,4 @@
+import { DateInput } from '../../../components/DateInput';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
 import { financeErrorMessage } from '@erp/lib/financeApiErrors';
@@ -23,8 +24,8 @@ export function SalesOrderEntry({kind='sale'}:{kind?:'sale'|'purchase'}){
     {!data?<button className="border px-3 py-2" onClick={()=>void load()}>Reload order options</button>:<><form onSubmit={save}><fieldset disabled={busy} className="grid gap-4 mt-4 sm:grid-cols-2 lg:grid-cols-3">
       <label>Item{!data.products.length&&<span role="status" className="block text-sm text-amber-800">{purchase?'No raw materials found. Add a raw material in Raw Materials.':'No inventory items found. Add a finished-goods item in Stock or a stock item in AccountERP.'}</span>}<SearchSelect label="Item" value={itemName} options={data.products.map(p=>({id:String(p.id),name:p.name,detail:p.unit}))} onChange={name=>{setItemName(name);change('product','');}} onSelect={p=>{setItemName(p.name);change('product',p.id);}}/></label>
       <label>Order number<input required className={ENTRY_INPUT} value={fields.number} onChange={e=>change('number',e.target.value)}/></label>
-      <label>Order date<input required className={ENTRY_INPUT} type="date" value={fields.date} onChange={e=>change('date',e.target.value)}/></label>
-      <label>Required date<input required className={ENTRY_INPUT} type="date" min={fields.date} value={fields.requiredDate} onChange={e=>change('requiredDate',e.target.value)}/></label>
+      <label>Order date<DateInput required className={ENTRY_INPUT} value={fields.date} onValueChange={dateValue => change('date',dateValue)}/></label>
+      <label>Required date<DateInput required className={ENTRY_INPUT} min={fields.date} value={fields.requiredDate} onValueChange={dateValue => change('requiredDate',dateValue)}/></label>
       <label>{partyLabel}<SearchSelect label={partyLabel} value={customerName} options={data.customers.map(p=>({id:String(p.id),name:p.name}))} onChange={name=>{setCustomerName(name);change('party','');}} onSelect={p=>{setCustomerName(p.name);change('party',p.id);}}/></label>
       <label>Ordered quantity<input required className={ENTRY_INPUT} type="number" min="0.000001" step="any" value={fields.quantity} onChange={e=>change('quantity',e.target.value)}/></label>
       <label>Unit price<input required className={ENTRY_INPUT} type="number" min="0" step="any" value={fields.unitPrice} onChange={e=>change('unitPrice',e.target.value)}/></label>

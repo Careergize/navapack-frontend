@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../erp/lib/formatDisplayDate';
 
 import React, { useMemo, useState } from "react";
 import navapackLogo from "../assets/Nava-logo.png";
@@ -76,24 +77,24 @@ const demoLeaveRequests: LeaveRequest[] = [
     id: "1",
     employee: "John Doe",
     leaveType: "Annual Leave",
-    from: "01 Oct 2026",
-    to: "03 Oct 2026",
+    from: "2026-10-01",
+    to: "2026-10-03",
     status: "Pending",
   },
   {
     id: "2",
     employee: "Mary Smith",
     leaveType: "Sick Leave",
-    from: "02 Oct 2026",
-    to: "02 Oct 2026",
+    from: "2026-10-02",
+    to: "2026-10-02",
     status: "Approved",
   },
   {
     id: "3",
     employee: "David Lee",
     leaveType: "Annual Leave",
-    from: "05 Oct 2026",
-    to: "07 Oct 2026",
+    from: "2026-10-05",
+    to: "2026-10-07",
     status: "Pending",
   },
 ];
@@ -610,11 +611,11 @@ const HRDashboardHome = ({
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {request.from}
+                    {formatDisplayDate(request.from)}
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {request.to}
+                    {formatDisplayDate(request.to)}
                   </td>
 
                   <td className="px-5 py-4">
@@ -840,11 +841,11 @@ const LeaveSection = ({
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {request.from}
+                    {formatDisplayDate(request.from)}
                   </td>
 
                   <td className="px-5 py-4 text-slate-600">
-                    {request.to}
+                    {formatDisplayDate(request.to)}
                   </td>
 
                   <td className="px-5 py-4">

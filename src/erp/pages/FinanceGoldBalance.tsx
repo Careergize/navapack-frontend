@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { useState } from 'react';
 type Row=Record<string,unknown>;
 export function FinanceGoldBalance({company,date,currency,accounts,retained,onLedger}:{company:string;date:string;currency:string;accounts:Row[];retained:string;onLedger:(code:string)=>void}) {
@@ -10,5 +11,5 @@ export function FinanceGoldBalance({company,date,currency,accounts,retained,onLe
   };
   const source=accounts.filter(a=>['liability','equity'].includes(String(a.kind))).reduce((v,a)=>v-Number(a.balance),Number(retained));
   const assets=accounts.filter(a=>a.kind==='asset').reduce((v,a)=>v+Number(a.balance),0);
-  return <section className="gold-balance-sheet" aria-label="Balance Sheet"><header className="gold-report-heading"><strong>{company}</strong><div>as at {date}</div><small>{currency}</small></header><h2 className="gold-balance-section">Sources of Funds:</h2>{render(['equity','liability'],-1)}<div className="gold-bs-group"><strong>Profit &amp; Loss A/c</strong><strong>{fmt(Number(retained))}</strong></div><div className="gold-bs-row gold-bs-total"><strong>Total</strong><span/><strong>{fmt(source)}</strong></div><h2 className="gold-balance-section">Application of Funds:</h2>{render(['asset'],1)}<div className="gold-bs-row gold-bs-total"><strong>Total</strong><span/><strong>{fmt(assets)}</strong></div>{Math.abs(source-assets)>.005&&<p role="alert">Difference: {fmt(assets-source)}. Review opening balances and journals.</p>}</section>;
+  return <section className="gold-balance-sheet" aria-label="Balance Sheet"><header className="gold-report-heading"><strong>{company}</strong><div>as at {formatDisplayDate(date)}</div><small>{currency}</small></header><h2 className="gold-balance-section">Sources of Funds:</h2>{render(['equity','liability'],-1)}<div className="gold-bs-group"><strong>Profit &amp; Loss A/c</strong><strong>{fmt(Number(retained))}</strong></div><div className="gold-bs-row gold-bs-total"><strong>Total</strong><span/><strong>{fmt(source)}</strong></div><h2 className="gold-balance-section">Application of Funds:</h2>{render(['asset'],1)}<div className="gold-bs-row gold-bs-total"><strong>Total</strong><span/><strong>{fmt(assets)}</strong></div>{Math.abs(source-assets)>.005&&<p role="alert">Difference: {fmt(assets-source)}. Review opening balances and journals.</p>}</section>;
 }
