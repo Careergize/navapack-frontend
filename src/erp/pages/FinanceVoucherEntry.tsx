@@ -1,3 +1,6 @@
+import { useSharedEntry } from '@erp/context/SharedEntriesContext';
+import type { ExchangeRate } from '@erp/types';
+import { masterExchangeRate, usesUsdMaster } from '@erp/lib/exchangeRates';
 import { DateInput, FormInput } from '../../components/DateInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
@@ -19,6 +22,7 @@ function Picker({label,value,options,onSelect}:{label:string;value:string;option
   return <SearchSelect label={label} value={selected?.name??query} options={options} onChange={text=>{setQuery(text);onSelect('');}} onSelect={option=>{setQuery('');onSelect(option.id);}}/>;
 }
 export function FinanceVoucherEntry({company,kind,onKindChange,onSaved,onBusy,onMasters,canWrite,parentBusy}:{company:number;kind:string;onKindChange:(kind:string)=>void;onSaved:()=>Promise<void>;onBusy:(busy:boolean)=>void;onMasters:()=>void;canWrite:boolean;parentBusy:boolean}) {
+  const [masterRates] = useSharedEntry<ExchangeRate[]>('exchange-rates', []);
   const [options,setOptions]=useState<Options|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
   const [date,setDate]=useState(()=>new Date().toLocaleDateString('en-CA')),[autoNumber,setAutoNumber]=useState(true),[number,setNumber]=useState(''),[typeId,setTypeId]=useState(''),[mode,setMode]=useState('accounting'),[doubleEntry,setDoubleEntry]=useState(true),[more,setMore]=useState(false);
   const [items,setItems]=useState<Item[]>([freshItem()]),[journal,setJournal]=useState([{target:'',debit:'',credit:''},{target:'',debit:'',credit:''}]);
@@ -47,13 +51,16 @@ export function FinanceVoucherEntry({company,kind,onKindChange,onSaved,onBusy,on
   const canAllocate=cashVoucher&&allocationParty?.kind===(kind==='receipt'?'customer':'supplier');
   const billReferences=kind==='receipt'?(options?.openInvoices??[]):(options?.openBills??[]);
   const original=options?.originals.find(d=>String(d.id)===f.document);
+  const managedFx = !note && (usesUsdMaster(f.currency,options?.currency) || (!!f.currency && f.currency===options?.currency));
+  const effectiveFx = note && original ? original.fx : managedFx ? masterExchangeRate(masterRates,f.currency,options?.currency ?? '',date) : f.fx;
   const chooseOriginal=(id:string)=>{change('document',id);const doc=options?.originals.find(d=>String(d.id)===id);if(!doc)return;setF(f=>({...f,document:id,currency:doc.currency,fx:doc.fx}));setItems(doc.items.map(line=>({...freshItem(),description:line.description,quantity:'0',rate:line.price,originalLine:line.id,originalQuantity:line.quantity,originalNet:line.net,originalTax:line.tax})));};
-  const input=(label:string,key:string,type='text',required=false)=><label>{label}<FormInput aria-label={label} required={required} type={type} step={type==='number'?'any':undefined} value={f[key]??''} onValueChange={dateValue => change(key,dateValue)}/></label>;
+  const input=(label:string,key:string,type='text',required=false)=><label>{label}<FormInput aria-label={label} required={required} type={type} step={type==='number'?'any':undefined} readOnly={key==='fx'&&(managedFx||note)} placeholder={key==='fx'&&managedFx?'Set USD rate in Masters':undefined} value={key==='fx'?effectiveFx:f[key]??''} onValueChange={dateValue => change(key,dateValue)}/></label>;
   const amountInput=()=> <input aria-label="Amount" required type="number" min="0.01" step="0.01" value={f.amount} onChange={e=>change('amount',e.target.value)}/>;
   const ledgerPicker=(label:string,key:string,rows:Account[])=><div><span>{label}</span><Picker label={label} value={f[key]??''} options={accountOptions(rows)} onSelect={id=>change(key,id)}/></div>;
   const save=async(event:FormEvent)=>{
     event.preventDefault();if(busy||parentBusy||!canWrite||!options)return;setError('');setNotice('');
-    const payload:Record<string,unknown>={...f,kind,date,commandId:command,number,autoNumber:custom?custom.numbering==='automatic':autoNumber,voucherType:custom?.id,mode,costCentre:f.costCentre?Number(f.costCentre):undefined};
+    if (managedFx && !effectiveFx) { setError('Save a USD exchange rate in Masters effective on or before this date.'); return; }
+    const payload:Record<string,unknown>={...f,fx:effectiveFx,kind,date,commandId:command,number,autoNumber:custom?custom.numbering==='automatic':autoNumber,voucherType:custom?.id,mode,costCentre:f.costCentre?Number(f.costCentre):undefined};
     if(['invoice','bill'].includes(kind)||order){if(!f.party&&!(kind==='invoice'&&f.salePayment==='cash')){setError('Select the customer or supplier ledger.');return;}payload.party=f.party?Number(f.party):undefined;}
     if(invoice||stock||order){if((mode==='item'||stock||order)&&items.some(r=>!r.product)){setError('Select a stock item for each row.');return;}payload.items=items.map(r=>({...r,product:r.product?Number(r.product):undefined,godown:r.godown?Number(r.godown):f.godown?Number(f.godown):undefined,destination:r.destination?Number(r.destination):undefined,stockReference:r.stockReference?Number(r.stockReference):undefined}));}
     if(note){payload.document=Number(f.document);payload.items=items.filter(r=>Number(r.quantity)>0).map(r=>({originalLine:r.originalLine,quantity:r.quantity}));if(!(payload.items as unknown[]).length){setError('Enter at least one returned quantity.');return;}}

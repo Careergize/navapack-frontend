@@ -1,3 +1,4 @@
+import { ExchangeRatesManager } from './ExchangeRatesManager';
 import { useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { fetchMachines } from '@erp/lib/machinesApi';
 import { UnitsManager } from './UnitsManager';
@@ -12,7 +13,7 @@ import { useState } from "react";
 import { MasterTable, type MasterColumn } from "@erp/pages/Masters/MasterTable";
 import type { Customer, Department, Item, MasterUser, Model, Supplier } from "@erp/types";
 
-type MasterKey = "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "users";
+type MasterKey = "exchange-rates" | "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "users";
 type MasterData = Item | Model | Customer | Supplier | Department | MasterUser;
 
 interface MasterConfig {
@@ -22,6 +23,7 @@ interface MasterConfig {
 }
 
 const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
+  "exchange-rates": [],
   units: [],
   items: [
     { key: "name", label: "Name" },
@@ -62,7 +64,7 @@ const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
 export function MastersPage() {
   const [params] = useSearchParams();
   const initialSection = params.get('section') as MasterKey;
-  const [selected, setSelected] = useState<MasterKey>(['units', 'departments'].includes(initialSection) ? initialSection : 'items');
+  const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
   const { models } = useModels();
   const { customers, saveCustomer, customersLoading, customersError } = useCommercial();
@@ -85,6 +87,7 @@ export function MastersPage() {
   }
 
   const configs: Record<MasterKey, MasterConfig> = {
+    "exchange-rates": { label: "USD exchange rate", columns: [], rows: [] },
     units: { label: "Units", columns: [], rows: [] },
     items: { label: "Items", columns: CONFIG_COLUMNS.items, rows: items },
     models: { label: "Models", columns: CONFIG_COLUMNS.models, rows: models },
@@ -129,7 +132,7 @@ export function MastersPage() {
           })}
         </nav>
 
-        {selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <MasterTable
+        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <MasterTable
           title={config.label}
           columns={config.columns}
           rows={config.rows}

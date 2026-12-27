@@ -1,3 +1,6 @@
+import { useSharedEntry as useExchangeRatesEntry } from '@erp/context/SharedEntriesContext';
+import type { ExchangeRate } from '@erp/types';
+import { masterExchangeRate, usesUsdMaster } from '@erp/lib/exchangeRates';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import './sales.css';
@@ -214,6 +217,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
+  const [masterRates] = useExchangeRatesEntry<ExchangeRate[]>('exchange-rates', []);
   const [paymentKind,setPaymentKind]=useState<''|'cash'|'credit'>(''),[cashAccount,setCashAccount]=useState(''),[fx,setFx]=useState(''),[billingAddress,setBillingAddress]=useState(''),[salesLedger,setSalesLedger]=useState('');
 
 
@@ -279,6 +283,8 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
   const [draft, setDraft] = useState<SalesOrderDraft>(() => ({ date: today(), customerName: '', marketingPersonName: '', customerType: '', requisitionOrder: '', currency: company.currency, taxRate: company.taxRate, items: [], allocateJobCard: false, creationKey: crypto.randomUUID(), commercialPricing: { taxMode: 'exclusive', discount: 0, roundingPolicy: 'Line amounts, VAT and total rounded to 2 decimals.' } }));
+  const masterFx = usesUsdMaster(draft.currency, settlement?.reportingCurrency);
+  const effectiveFx = settlement?.reportingCurrency === draft.currency ? '1' : masterFx ? masterExchangeRate(masterRates,draft.currency ?? '',settlement?.reportingCurrency ?? '',draft.date) : fx;
 
 
 
@@ -726,7 +732,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-    if(existing&&canSettle&&(!paymentKind||!salesLedger||!settlement||settlementLoading||settlementError||!billingAddress.trim()||!Number.isFinite(Number(fx))||Number(fx)<=0||(paymentKind==='cash'&&!cashAccount))){setError('Load the customer balance, choose Cash/Credit, and complete billing address, exchange rate and payment account where required.');return;}
+    if(existing&&canSettle&&(!paymentKind||!salesLedger||!settlement||settlementLoading||settlementError||!billingAddress.trim()||!Number.isFinite(Number(effectiveFx))||Number(effectiveFx)<=0||(paymentKind==='cash'&&!cashAccount))){setError('Load the customer balance, choose Cash/Credit, and complete billing address, exchange rate and payment account where required.');return;}
 
 
 
@@ -822,7 +828,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-        const sale: StockSaleSnapshot = { ...(canSettle&&paymentKind?{payment:{kind:paymentKind,fx,salesLedger,cashAccount:paymentKind==='cash'?cashAccount:undefined,seller:company.legalName||company.tradingName,sellerAddress:company.address,sellerTax:company.tin,email:company.email,contact:company.telephone,billingAddress:billingAddress.trim(),buyerTax:''}}:{}), id: documentId.current, orderNumber: currentOrder.orderNumber, customerName: draft.customerName, customerType: draft.customerType, marketingPersonName: draft.marketingPersonName, requisitionOrder: draft.requisitionOrder, currency: draft.currency!, taxRate: pricing.taxRate, taxMode, subtotal: totals!.subtotal, discount, vat: totals!.tax, led: totals!.led ?? 0, total: totals!.total,
+        const sale: StockSaleSnapshot = { ...(canSettle&&paymentKind?{payment:{kind:paymentKind,fx:effectiveFx,salesLedger,cashAccount:paymentKind==='cash'?cashAccount:undefined,seller:company.legalName||company.tradingName,sellerAddress:company.address,sellerTax:company.tin,email:company.email,contact:company.telephone,billingAddress:billingAddress.trim(),buyerTax:''}}:{}), id: documentId.current, orderNumber: currentOrder.orderNumber, customerName: draft.customerName, customerType: draft.customerType, marketingPersonName: draft.marketingPersonName, requisitionOrder: draft.requisitionOrder, currency: draft.currency!, taxRate: pricing.taxRate, taxMode, subtotal: totals!.subtotal, discount, vat: totals!.tax, led: totals!.led ?? 0, total: totals!.total,
 
 
 
@@ -1050,7 +1056,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-      {existing&&canSettle&&<section className="space-y-3 rounded-card border p-4" aria-label="Customer balance and payment"><h3 className="font-semibold">Customer ledger &amp; payment</h3>{settlementLoading&&<p role="status">Loading current customer balance…</p>}{settlementError&&<p role="alert" className="text-red-700">{settlementError}</p>}{settlement&&<p>{settlement.partyName} · Current posted balance: <strong>{settlement.reportingCurrency} {money(Math.abs(Number(settlement.balance)))}</strong> {Number(settlement.balance)>0?'due from customer':Number(settlement.balance)<0?'customer credit':'— settled'} · As of {formatDisplayDate(settlement.asOf)}</p>}<button type="button" className={BUTTON} disabled={settlementLoading} onClick={()=>setSettlementRevision(n=>n+1)}>Refresh balance</button>{!!settlement?.pendingPostings&&<p className="text-sm text-amber-800">There are {settlement.pendingPostings} pending accounting postings in the company. This balance includes posted entries only.</p>}<div className="grid gap-4 sm:grid-cols-2"><label>Sale payment *<select value={paymentKind} onChange={e=>setPaymentKind(e.target.value as ''|'cash'|'credit')} className={ENTRY_INPUT}><option value="">Choose Cash or Credit</option><option value="cash">Cash sale · paid in full now</option><option value="credit">Credit sale · customer pays later</option></select></label>{paymentKind==='cash'&&<label>Receive into *<select className={ENTRY_INPUT} value={cashAccount} onChange={e=>setCashAccount(e.target.value)}><option value="">Choose cash / bank / mobile money</option>{settlement?.cashAccounts.map(a=><option key={a.code} value={a.code}>{a.name} · {a.code}</option>)}</select></label>}<label>Customer billing address *<input value={billingAddress} onChange={e=>setBillingAddress(e.target.value)} className={ENTRY_INPUT}/></label>{settlement&&<label>FX: {settlement.reportingCurrency} per 1 {draft.currency}<input type="number" min="0" step="any" readOnly={settlement.reportingCurrency===draft.currency} value={fx} onChange={e=>setFx(e.target.value)} className={ENTRY_INPUT}/></label>}</div><p className="text-sm text-gray-600">Confirming dispatch creates the invoice and reduces stock once. Cash sale also records a full receipt against that invoice; the previous customer balance stays unchanged. Credit sale adds the invoice amount to the balance. Rates stay fixed to the approved order. Final invoice rounding and remaining quotation discounts are calculated by the server.</p></section>}
+      {existing&&canSettle&&<section className="space-y-3 rounded-card border p-4" aria-label="Customer balance and payment"><h3 className="font-semibold">Customer ledger &amp; payment</h3>{settlementLoading&&<p role="status">Loading current customer balance…</p>}{settlementError&&<p role="alert" className="text-red-700">{settlementError}</p>}{settlement&&<p>{settlement.partyName} · Current posted balance: <strong>{settlement.reportingCurrency} {money(Math.abs(Number(settlement.balance)))}</strong> {Number(settlement.balance)>0?'due from customer':Number(settlement.balance)<0?'customer credit':'— settled'} · As of {formatDisplayDate(settlement.asOf)}</p>}<button type="button" className={BUTTON} disabled={settlementLoading} onClick={()=>setSettlementRevision(n=>n+1)}>Refresh balance</button>{!!settlement?.pendingPostings&&<p className="text-sm text-amber-800">There are {settlement.pendingPostings} pending accounting postings in the company. This balance includes posted entries only.</p>}<div className="grid gap-4 sm:grid-cols-2"><label>Sale payment *<select value={paymentKind} onChange={e=>setPaymentKind(e.target.value as ''|'cash'|'credit')} className={ENTRY_INPUT}><option value="">Choose Cash or Credit</option><option value="cash">Cash sale · paid in full now</option><option value="credit">Credit sale · customer pays later</option></select></label>{paymentKind==='cash'&&<label>Receive into *<select className={ENTRY_INPUT} value={cashAccount} onChange={e=>setCashAccount(e.target.value)}><option value="">Choose cash / bank / mobile money</option>{settlement?.cashAccounts.map(a=><option key={a.code} value={a.code}>{a.name} · {a.code}</option>)}</select></label>}<label>Customer billing address *<input value={billingAddress} onChange={e=>setBillingAddress(e.target.value)} className={ENTRY_INPUT}/></label>{settlement&&<label>FX: {settlement.reportingCurrency} per 1 {draft.currency}<input type="number" min="0" step="any" readOnly={masterFx||settlement.reportingCurrency===draft.currency} placeholder={masterFx ? "Set USD rate in Masters" : undefined} value={effectiveFx} onChange={e=>setFx(e.target.value)} className={ENTRY_INPUT}/></label>}</div><p className="text-sm text-gray-600">Confirming dispatch creates the invoice and reduces stock once. Cash sale also records a full receipt against that invoice; the previous customer balance stays unchanged. Credit sale adds the invoice amount to the balance. Rates stay fixed to the approved order. Final invoice rounding and remaining quotation discounts are calculated by the server.</p></section>}
 
 
 

@@ -1,3 +1,4 @@
+import { FinishedGoodsCOPTable } from './FinishedGoodsCOPTable';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
@@ -18,9 +19,9 @@ import { InventoryMovementModal } from '@erp/components/ui/InventoryMovementModa
 import { useInventory } from '@erp/context/InventoryContext';
 import { FINISHED_BY_ID, FINISHED_CATEGORY_LABEL, finishedBalance, finishedRangeBalance, finishedGoodName, finishedGoodLabel, matchesFinishedGood, type FinishedCategory, type FinishedGood, type FinishedGoodsMovement } from '@erp/lib/finishedGoodsData';
 
-type Tab = 'levels' | 'movements' | 'report';
+type Tab = 'cop' | 'levels' | 'movements' | 'report';
 type CategoryFilter = FinishedCategory | 'all';
-const TABS: [Tab, string][] = [['levels', 'Stock Levels'], ['movements', 'Movements'], ['report', 'Monthly Report']];
+const TABS: [Tab, string][] = [['cop', 'Finished goods'], ['levels', 'Availability'], ['movements', 'Movements'], ['report', 'Monthly Report']];
 
 const fmt = (value: number | null) => value === null ? 'Not recorded' : value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const TH = 'px-4 py-3 font-medium';
@@ -81,7 +82,7 @@ export function StockPage() {
 
   const { cards, load } = useJobCards();
   useEffect(() => { void load(); }, [load]);
-  const [tab, setTab] = useState<Tab>('levels');
+  const [tab, setTab] = useState<Tab>('cop');
   const CATEGORIES = Object.entries(finishedCategories);
   const [newCategory, setNewCategory] = useState('');
   const [addingCategory, setAddingCategory] = useState(false);
@@ -215,7 +216,8 @@ export function StockPage() {
     <p className="text-xs text-gray-500">Packing retains the workbook’s packing stock groups in kg, separately from packed bag variants in cartons. Its May 2026 template has no recorded quantities. Carrier and Flat Bag movements are dated September, with two Flat Bag entries on October 1.</p>
     <div role="tabpanel" id={`stock-panel-${tab}`} aria-labelledby={`stock-tab-${tab}`} className="space-y-4">
       {tab === 'report' && <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-navy">Finished goods — {from && to ? `${from} to ${to}` : month}</h2><p className="mt-1 text-xs text-gray-500">Closing = Opening + Total IN − Total OUT. Expand a product for daily movements. IN/OUT filter narrows details; balance totals always include both.</p></div><div className="flex gap-2 print:hidden flex-wrap max-w-full"><button type="button" onClick={exportReport} className={BUTTON}><Download size={16} />Export CSV</button><button type="button" onClick={() => { setLimit(products.length); requestAnimationFrame(() => window.print()); }} className={BUTTON}><Printer size={16} />Print report</button></div></div>}
-      <div className="overflow-x-auto rounded-card border border-gray-200 bg-white">
+      {tab === 'cop' && <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements} />}
+      {tab !== 'cop' && <div className="overflow-x-auto rounded-card border border-gray-200 bg-white">
         {tab === 'movements' ? <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500"><tr>{['Date', 'Product / Variant', 'Category', 'Movement', 'Quantity', 'Unit', 'Reference', 'Customer / Destination'].map(label => <th key={label} scope="col" className={TH}>{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-gray-100">{movements.slice(0, limit).map(movement => {
@@ -252,7 +254,7 @@ export function StockPage() {
           })}{!products.length && <tr><td colSpan={tab === 'levels' ? 11 : 8} className="p-10 text-center text-gray-500">No finished goods match your filters.</td></tr>}</tbody>
         </table>}
         <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3 text-sm text-gray-500 print:hidden"><p aria-live="polite">Showing {Math.min(limit, count)} of {count}</p>{limit < count && <button type="button" onClick={() => setLimit(limit + 25)} className="font-medium text-navy hover:underline">Show more</button>}</div>
-      </div>
+      </div>}
     </div>
     <p className="text-xs text-gray-500">Entries are saved in the shared database with retained history. Unrecorded opening balances remain unknown; sales orders do not deduct physical stock.</p>
     {direction && <InventoryMovementModal finishedGoods saveBlockedReason={stockSaveBlocked} direction={direction} title="Finished Goods" categories={CATEGORIES} initialCategory={category === 'all' ? 'carrier-bags' : category}

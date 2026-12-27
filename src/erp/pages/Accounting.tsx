@@ -1,3 +1,6 @@
+import { useSharedEntry } from '@erp/context/SharedEntriesContext';
+import type { ExchangeRate } from '@erp/types';
+import { masterExchangeRate, usesUsdMaster } from '@erp/lib/exchangeRates';
 import { DateInput, FormInput } from '../../components/DateInput';
 import { AccountERPConnections } from './AccountERPConnections';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
@@ -220,6 +223,7 @@ export function AccountingPage() {
   const [purchasePayment,setPurchasePayment]=useState('credit'), [purchaseCashAccount,setPurchaseCashAccount]=useState('');
   const [purchaseMethod,setPurchaseMethod]=useState('');
   const [addingSupplier,setAddingSupplier]=useState(false), [supplierName,setSupplierName]=useState('');
+  const [masterRates] = useSharedEntry<ExchangeRate[]>('exchange-rates', []);
   const [fields,setFields]=useState<Record<string,string>>({date:today(),number:'',currency:'',fx:'1',party:'',cashAccount:'1100',amount:'',notes:'',cashClass:'operating',fromAccount:'1100',toAccount:'1200',document:'',item:'',unit:'kg',quantity:'',value:'',contra:'2300'});
   const [salesItems,setSalesItems]=useState<Item[]>([emptyItem()]);
   const [purchaseItems,setPurchaseItems]=useState<Item[]>([emptyItem()]);
@@ -313,9 +317,13 @@ export function AccountingPage() {
     });
     return ()=>controller.abort();
   },[receiptLookupKey,voucherParty,voucherCurrency,receiptDate]);
+  const fxCurrency = tab === 'Purchase Bills' ? purchases.find(p=>String(p.id)===selectedPurchase)?.currency : voucherCurrency;
+  const managedFx = usesUsdMaster(fxCurrency,boot?.book?.currency) || (!!fxCurrency && fxCurrency === boot?.book?.currency);
+  const effectiveFx = managedFx ? masterExchangeRate(masterRates,fxCurrency ?? '',boot?.book?.currency ?? '',fields.date) : fields.fx;
   const submit=async(e:FormEvent)=>{
     e.preventDefault();
     if(kind==='bill' && addingSupplier)return;
+    if(managedFx&&!effectiveFx){setError('Save a USD exchange rate in Masters effective on or before this date.');return;}
     if(['invoice','bill','receipt','payment'].includes(kind)&&!voucherParty&&!(kind==='payment'&&fields.ledgerAccount)&&(!cashSale||(ledgerSearch?.kind===kind&&!!ledgerSearch.value.trim()))){setError('Select an existing ledger from the dropdown.');return;}
     if(againstReceipt&&(!allocations.length||allocations.some(line=>!allocatableInvoices.some(invoice=>String(invoice.id)===line.bill)))) {
       setError('Select an outstanding invoice for each Against Ref allocation.');
@@ -330,7 +338,7 @@ export function AccountingPage() {
       return;
     }
     const id=command || crypto.randomUUID();setCommand(id);
-    const p:Row={...fields,costCentre:fields.costCentre?Number(fields.costCentre):undefined,annualInterestRate:fields.annualInterestRate||'0',ledgerAccount:kind==='payment'?fields.ledgerAccount:undefined,date:voucherDate,voucherType:undefined,costCategory:fields.costCategory?Number(fields.costCategory):undefined,customer:['expense','bill'].includes(kind)&&fields.customer?Number(fields.customer):undefined,commandId:id,kind,currency:fields.currency || boot?.book?.currency,party:voucherParty?Number(voucherParty):undefined};
+    const p:Row={...fields,fx:effectiveFx,costCentre:fields.costCentre?Number(fields.costCentre):undefined,annualInterestRate:fields.annualInterestRate||'0',ledgerAccount:kind==='payment'?fields.ledgerAccount:undefined,date:voucherDate,voucherType:undefined,costCategory:fields.costCategory?Number(fields.costCategory):undefined,customer:['expense','bill'].includes(kind)&&fields.customer?Number(fields.customer):undefined,commandId:id,kind,currency:fields.currency || boot?.book?.currency,party:voucherParty?Number(voucherParty):undefined};
     if(kind==='invoice'&&boot?.supportsManualCashSales)p.salePayment=salePayment;
     if(kind==='bill'&&boot?.supportsPaidPurchases)p.purchasePayment=purchasePayment;
     if(cashSale)p.cashAccount=saleCashAccount;
@@ -353,7 +361,7 @@ export function AccountingPage() {
     if(mode==='month'){setStart(value+'-01');const [y,m]=value.split('-').map(Number);setEnd(`${value}-${new Date(y,m,0).getDate()}`);}
     else {const y=Number(value),m=boot?.book?.fiscalMonth??1;setStart(`${y}-${String(m).padStart(2,'0')}-01`);const d=new Date(m===1?y:y+1,m-1,0);setEnd(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);}
   };
-  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<FormInput className={input} type={type} required={required} value={fields[key]??''} step={type==='number'?'any':undefined} onValueChange={dateValue => update(key,dateValue)} /></label>;
+  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<FormInput className={input} type={type} required={required} readOnly={key==='fx'&&managedFx} placeholder={key==='fx'&&managedFx?'Set USD rate in Masters':undefined} value={key==='fx'?effectiveFx:fields[key]??''} step={type==='number'?'any':undefined} onValueChange={dateValue => update(key,dateValue)} /></label>;
   const accountSelect=(name:string,key:string,choices:Account[])=><label className="text-sm">{name}<select className={input} required value={fields[key]} onChange={e=>update(key,e.target.value)}><option value="">Select account</option>{choices.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>;
   const cash=boot?.accounts.filter(a=>a.cash)??[];
   const expenseAccounts=boot?.accounts.filter(a=>(!a.control&&!a.cash&&['asset','expense'].includes(a.kind))||(kind==='bill'&&a.code.split(':').at(-1)==='2300'))??[];
@@ -603,7 +611,7 @@ export function AccountingPage() {
         <button className={button+' bg-navy text-white'} disabled={kind==='bill'&&addingSupplier}>{busy?'Posting…':'Post voucher'}</button></fieldset>{command&&<p className="text-xs text-gray-500">A stable request ID is retained for safe retry. If details were changed after a successful but interrupted response, start a new transaction.</p>}</form></Card>
         {report&&<Card><h2 className="mb-3 font-semibold">Posted documents</h2><Table rows={report.documents} columns={['number','date','kind','salePayment','purchaseMethod','receiptMode','partyName','currency','total','outstanding','unallocated','reversed','notes']}/>{report.documents.filter(d=>Array.isArray(d.allocations)&&d.allocations.length>0).map(d=><details key={d.id} className="mt-3"><summary>{d.number} · payment allocations and purchased items</summary><pre className="overflow-auto p-3 text-xs">{JSON.stringify(d.allocations,null,2)}</pre></details>)}</Card>}
       </>}
-      {tab==='Purchase Bills'&&<Card><h2 className="font-semibold">Supplier bill from saved purchase</h2><p className="mt-2 text-sm">Prices and items come from the saved PO. Choose the actual supplier account, invoice number, date and billed quantities. Partial bills are supported; previously billed quantities cannot be billed again. This action does not receive stock again. Source matching uses net PO prices plus the explicitly entered recoverable supplier tax amounts.</p><form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();const id=command||crypto.randomUUID();setCommand(id);void run(async()=>{await api.post('/accounting/purchase-bills/',{commandId:id,purchaseOrder:Number(selectedPurchase),number:fields.number,date:fields.date,party:Number(fields.party),fx:fields.fx,quantities:billQty,taxes:billTaxes});setCommand('');setSelectedPurchase('');setBillQty({});},'Supplier bill posted from saved purchase items.');}}><fieldset disabled={busy||!boot.canWrite} className="space-y-4"><div className="grid gap-4 sm:grid-cols-3"><label className="text-sm">Saved purchase<select required className={input} value={selectedPurchase} onChange={e=>{setSelectedPurchase(e.target.value);setBillTaxes({});setCommand('');const p=purchases.find(p=>String(p.id)===e.target.value);setBillQty(Object.fromEntries(p?.lines.map(l=>[String(l.id),l.remaining])??[]));}}><option value="">Select PO</option>{purchases.map(p=><option key={p.id} value={p.id}>{p.number} · {p.supplier} · {p.currency}</option>)}</select></label><label className="text-sm">Supplier account<select required className={input} value={fields.party} onChange={e=>update('party',e.target.value)}><option value="">Select supplier</option>{boot.parties.filter(p=>p.kind==='supplier').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{label('Supplier invoice number','number')}{label('Invoice date','date','date')}{label('Exchange rate to reporting currency','fx','number')}</div>{purchases.find(p=>String(p.id)===selectedPurchase)?.lines.map(l=><div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" key={l.id}><p className="text-sm">{l.description} · {l.price}/{l.unit} · Unbilled {l.remaining} {l.unit}</p><label className="text-sm">Quantity billed<input className={input} required type="number" min="0" max={l.remaining} step="0.000001" value={billQty[String(l.id)]??'0'} onChange={e=>setBillQty({...billQty,[String(l.id)]:e.target.value})}/></label></div>)}<button className={button}>Post supplier bill</button></fieldset></form></Card>}
+      {tab==='Purchase Bills'&&<Card><h2 className="font-semibold">Supplier bill from saved purchase</h2><p className="mt-2 text-sm">Prices and items come from the saved PO. Choose the actual supplier account, invoice number, date and billed quantities. Partial bills are supported; previously billed quantities cannot be billed again. This action does not receive stock again. Source matching uses net PO prices plus the explicitly entered recoverable supplier tax amounts.</p><form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();const id=command||crypto.randomUUID();setCommand(id);void run(async()=>{await api.post('/accounting/purchase-bills/',{commandId:id,purchaseOrder:Number(selectedPurchase),number:fields.number,date:fields.date,party:Number(fields.party),fx:effectiveFx,quantities:billQty,taxes:billTaxes});setCommand('');setSelectedPurchase('');setBillQty({});},'Supplier bill posted from saved purchase items.');}}><fieldset disabled={busy||!boot.canWrite} className="space-y-4"><div className="grid gap-4 sm:grid-cols-3"><label className="text-sm">Saved purchase<select required className={input} value={selectedPurchase} onChange={e=>{setSelectedPurchase(e.target.value);setBillTaxes({});setCommand('');const p=purchases.find(p=>String(p.id)===e.target.value);setBillQty(Object.fromEntries(p?.lines.map(l=>[String(l.id),l.remaining])??[]));}}><option value="">Select PO</option>{purchases.map(p=><option key={p.id} value={p.id}>{p.number} · {p.supplier} · {p.currency}</option>)}</select></label><label className="text-sm">Supplier account<select required className={input} value={fields.party} onChange={e=>update('party',e.target.value)}><option value="">Select supplier</option>{boot.parties.filter(p=>p.kind==='supplier').map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{label('Supplier invoice number','number')}{label('Invoice date','date','date')}{label('Exchange rate to reporting currency','fx','number')}</div>{purchases.find(p=>String(p.id)===selectedPurchase)?.lines.map(l=><div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" key={l.id}><p className="text-sm">{l.description} · {l.price}/{l.unit} · Unbilled {l.remaining} {l.unit}</p><label className="text-sm">Quantity billed<input className={input} required type="number" min="0" max={l.remaining} step="0.000001" value={billQty[String(l.id)]??'0'} onChange={e=>setBillQty({...billQty,[String(l.id)]:e.target.value})}/></label></div>)}<button className={button}>Post supplier bill</button></fieldset></form></Card>}
       {tab==='Ledgers'&&<Card><div className="mb-4 grid gap-4 sm:grid-cols-2"><label className="text-sm">Customer / supplier<select className={input} value={party} onChange={e=>{setParty(e.target.value);setLedgerAccount('');}}><option value="">Select a party</option>{boot.parties.map(p=><option key={p.id} value={p.id}>{p.name} · {p.kind}</option>)}</select></label><label className="text-sm">Or account<select className={input} value={ledgerAccount} onChange={e=>{setLedgerAccount(e.target.value);setParty('');}}><option value="">Select an account</option>{boot.accounts.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label></div>{report ? <>
         {(party || ledgerAccount) && <dl className="mb-4 grid gap-3 sm:grid-cols-2">
           {[
@@ -631,6 +639,8 @@ export function AccountingPage() {
           const currency=String(p.currency||boot.book!.currency);
           const needsCost=p.kind==='stock-receipt'&&(p.value==null||p.value==='');
           const foreign=currency!==boot.book!.currency;
+          const managedQueueFx=usesUsdMaster(currency,boot.book!.currency)&&!(Number(p.fx)>0);
+          const queueFx=managedQueueFx ? masterExchangeRate(masterRates,currency,boot.book!.currency,String(p.date ?? '')) : v.fx||String(p.fx??'');
           const needsCustomer=p.kind==='invoice'&&!p.party;
           const changeInput=(key:'value'|'fx'|'party',value:string)=>
             setQueueInputs(current=>({...current,[q.source]:{...v,[key]:value}}));
@@ -645,7 +655,7 @@ export function AccountingPage() {
                 <input className={input} type="number" min="0.01" step="0.01" value={v.value} onChange={e=>changeInput('value',e.target.value)} />
               </label>}
               {foreign&&<label className="text-sm">Exchange rate ({boot.book!.currency} per {currency})
-                <input className={input} type="number" step="any" value={v.fx||String(p.fx??'')} onChange={e=>changeInput('fx',e.target.value)} />
+                <input className={input} type="number" step="any" readOnly={managedQueueFx} placeholder={managedQueueFx?'Set USD rate in Masters':undefined} value={queueFx} onChange={e=>changeInput('fx',e.target.value)} />
               </label>}
               {needsCustomer&&<label className="text-sm">Customer ledger
                 <select className={input} value={v.party} onChange={e=>changeInput('party',e.target.value)}>
@@ -654,8 +664,8 @@ export function AccountingPage() {
                 </select>
               </label>}
             </div>
-            <button className={button} disabled={busy||!boot.canWrite||(needsCost&&!(Number(v.value)>0))||(foreign&&!(Number(v.fx||p.fx)>0))||(needsCustomer&&!v.party)}
-              onClick={()=>{setQueueErrors(current=>({...current,[q.source]:''}));void run(async()=>{try{await api.post('/accounting/posting-queue/',{source:q.source,...v,party:v.party?Number(v.party):undefined});}catch(cause){setQueueErrors(current=>({...current,[q.source]:msg(cause)}));throw cause;}},'Source posted to accounting.');}}>Retry posting</button>
+            <button className={button} disabled={busy||!boot.canWrite||(needsCost&&!(Number(v.value)>0))||(foreign&&!(Number(queueFx)>0))||(needsCustomer&&!v.party)}
+              onClick={()=>{setQueueErrors(current=>({...current,[q.source]:''}));void run(async()=>{try{await api.post('/accounting/posting-queue/',{source:q.source,...v,fx:queueFx,party:v.party?Number(v.party):undefined});}catch(cause){setQueueErrors(current=>({...current,[q.source]:msg(cause)}));throw cause;}},'Source posted to accounting.');}}>Retry posting</button>
           </div>;
         })}
       </Card>}
