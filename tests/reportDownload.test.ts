@@ -138,10 +138,12 @@ test('modal loading, duplicate submission, failure retention and successful retr
   };
   (globalThis as any).__reportHarness = harness;
   const bundle = await build({ entryPoints: ['src/components/ReportDownloadModal.tsx'], bundle: true, write: false, format: 'esm', jsx: 'transform', tsconfigRaw: { compilerOptions: { jsx: 'react' } }, plugins: [{ name: 'test-harness', setup(plugin) {
+    plugin.onResolve({ filter: /\.module\.css$/ }, args => ({ path: args.path, namespace: 'test-css' }));
+    plugin.onLoad({ filter: /.*/, namespace: 'test-css' }, () => ({ contents: 'export default {};' }));
     plugin.onResolve({ filter: /^(react|lucide-react)$|reportDownload$/ }, args => ({ path: args.path, namespace: 'harness' }));
     plugin.onLoad({ filter: /.*/, namespace: 'harness' }, args => ({ contents: args.path === 'react'
       ? 'const h=globalThis.__reportHarness; export default h; export const {useState,useRef,useEffect}=h;'
-      : args.path === 'lucide-react' ? 'export const Download="icon", XCircle="icon";'
+      : args.path === 'lucide-react' ? 'export const Download="icon", XCircle="icon", CalendarDays="icon";'
       : 'export const {downloadReport,validateReportDates}=globalThis.__reportHarness;' }));
   } }] });
   const { ReportDownloadModal } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
