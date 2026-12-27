@@ -158,3 +158,12 @@ separate VAT and LED controls.
 New quotation drafts and revisions also omit LED controls and charges. Editing or
 saving a new quotation removes inherited LED inputs/snapshots; Sales Orders keep
 their separate VAT/LED workflow. Historical approved offers retain their amounts.
+
+New Sales Order includes Add new customer next to the customer selector. Save the
+name and optional contact/address details to the existing customer API; the saved
+customer is selected immediately and added to the order dropdown. A stable save
+key protects retries from duplicate records; cancelling retains the order draft.
+
+Inside Add Sales Order → Items, each item has VAT and LED checkboxes. VAT can be
+turned off independently per line; discounts are apportioned between taxable and
+non-taxable items. The saved selections carry through order totals and invoices.

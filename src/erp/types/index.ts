@@ -33,6 +33,7 @@ export interface User {
 
 export type CustomerType = "B2B" | "B2C";
 export interface SalesOrderItem {
+  vatApplicable?: boolean;
   jobRouting?: JobProductionStage[];
   led?: import('@erp/lib/led').LEDInput;
   ledSnapshot?: import('@erp/lib/led').LEDSnapshot;

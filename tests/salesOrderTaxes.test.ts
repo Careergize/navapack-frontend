@@ -39,3 +39,18 @@ test('turning off VAT preserves LED and changing quantity invalidates a stale LE
   assert.ok(validateOrder(input)['0.led']);
   assert.throws(() => buildSalesOrder(input, []));
 });
+
+ test('item VAT checkboxes support mixed exclusive and inclusive prices with independent LED', () => {
+  const lines = [{ quantity: 1, unitPrice: 100, vatApplicable: true }, { quantity: 1, unitPrice: 100, vatApplicable: false }];
+  assert.equal(calculateCommercialTotals(lines, 0, 18, 'exclusive').total, 218);
+  assert.equal(calculateCommercialTotals(lines, 20, 18, 'exclusive').total, 196.2);
+  lines[0].unitPrice = 118;
+  assert.equal(calculateCommercialTotals(lines, 0, 18, 'inclusive').tax, 18);
+  assert.equal(calculateCommercialTotals(lines, 21.8, 18, 'inclusive').total, 196.2);
+  const led = draft('B2B').items[0].ledSnapshot;
+  const onlyLED = [{ quantity: 10, unitPrice: 1000, vatApplicable: false, ledSnapshot: led }];
+  const totals = calculateCommercialTotals(onlyLED, 0, 18, 'exclusive');
+  assert.equal(totals.tax, 0);
+  assert.equal(totals.led, 2590);
+  assert.equal(totals.total, 12590);
+ });
