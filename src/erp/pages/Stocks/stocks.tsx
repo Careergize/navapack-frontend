@@ -1,3 +1,4 @@
+import { finishedReceiptDefaults, type SavedReceiptSettings } from '@erp/lib/finishedReceiptDefaults';
 import { FinishedGoodsCOPTable } from './FinishedGoodsCOPTable';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
@@ -73,7 +74,7 @@ export function StockPage() {
   const cartonReceipts = useMemo(() => {
     const latest = new Map<string, FinishedGoodsMovement>();
     for (const movement of finishedMovements) {
-      if (movement.type !== 'IN' || !movement.receiptPricing?.kgPerCarton) continue;
+      if (movement.type !== 'IN' || !movement.receiptPricing) continue;
       const previous = latest.get(movement.productId);
       if (!previous || movement.date >= previous.date) latest.set(movement.productId, movement);
     }
@@ -101,6 +102,8 @@ export function StockPage() {
   const [limit, setLimit] = useState(25);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [direction, setDirection] = useState<'IN' | null>(null);
+  const [receiptSettings, setReceiptSettings] = useState<Record<string,SavedReceiptSettings>>({});
+  const [receiptInputsLoading, setReceiptInputsLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const balances = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, finishedBalance(product, finishedMovements)])), [FINISHED_GOODS, finishedMovements]);
   const report = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, from && to ? finishedRangeBalance(product, finishedMovements, from, to) : finishedBalance(product, finishedMovements, month)])), [FINISHED_GOODS, finishedMovements, month, from, to]);
@@ -132,7 +135,7 @@ export function StockPage() {
   return <div className="space-y-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between print:hidden">
       <div><h1 className="text-2xl font-semibold text-navy">Stock</h1><p className="mt-1 text-sm text-gray-500">Receive finished goods and review stock levels, movements and monthly reports. Sales dispatch is in Sales Management.</p></div>
-      <div className="flex items-center gap-2 flex-wrap max-w-full">{user?.role === "admin" ? <button type="button" disabled={!!stockSaveBlocked} onClick={async () => { await reloadFinished(); setDirection('IN'); }} className={BUTTON+' disabled:opacity-50'}><ArrowDownToLine size={16} />Stock IN</button> : <Link to="/job-cards" className={BUTTON}><ArrowDownToLine size={16} />Receive Approved Batch</Link>}</div>
+      <div className="flex items-center gap-2 flex-wrap max-w-full">{user?.role === "admin" ? <button type="button" disabled={!!stockSaveBlocked||receiptInputsLoading} onClick={async () => { setReceiptInputsLoading(true); setNotice(''); try { const [{data}] = await Promise.all([api.get<{rows:{productId:string;settings:SavedReceiptSettings}[]}>('/finished-stock/cop/'), reloadFinished()]); setReceiptSettings(Object.fromEntries(data.rows.map(row=>[row.productId,row.settings]))); setDirection('IN'); } catch(cause) { setNotice(inventoryError(cause)); } finally { setReceiptInputsLoading(false); } }} className={BUTTON+' disabled:opacity-50'}><ArrowDownToLine size={16} />Stock IN</button> : <Link to="/job-cards" className={BUTTON}><ArrowDownToLine size={16} />Receive Approved Batch</Link>}</div>
     </header>
     {stockSaveBlocked&&<Card><p role={stockAccess.error?'alert':'status'}>{stockSaveBlocked}</p>{stockAccess.error&&stockAccess.retry&&<button type="button" className="mt-2 underline" onClick={stockAccess.retry}>Retry loading stock records</button>}</Card>}
     {tab !== 'cop' && <section aria-label="Stock summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4 print:hidden">{kpis.map(card => <Card key={card.label}><p className="text-sm text-gray-500">{card.label}</p><p className="mt-1 text-2xl font-semibold text-navy">{card.value}</p><p className="mt-1 text-xs text-gray-500">{card.hint}</p></Card>)}</section>}
@@ -259,7 +262,7 @@ export function StockPage() {
     <p className="text-xs text-gray-500">Entries are saved in the shared database with retained history. Unrecorded opening balances remain unknown; sales orders do not deduct physical stock.</p>
     {direction && <InventoryMovementModal finishedGoods saveBlockedReason={stockSaveBlocked} direction={direction} title="Finished Goods" categories={CATEGORIES} initialCategory={category === 'all' ? 'carrier-bags' : category}
       options={FINISHED_GOODS.map(product => ({ id: product.id, name: finishedGoodLabel(product), category: product.category, unit: product.unit, openingDate: product.openingDate, available: balances.get(product.id)!.currentStock === null ? null : balances.get(product.id)!.currentStock! - reserved(ledger, product.id),
-        pieces: finishedPieces[product.id] ?? product.pieces, customer: product.customer,
+        pieces: finishedPieces[product.id] ?? product.pieces, customer: product.customer, receiptDefaults: finishedReceiptDefaults(product.unit, receiptSettings[product.id], cartonReceipts.get(product.id)?.receiptPricing),
         fields: [['Item details', finishedGoodName(product)], ['Stock group', product.subgroup || '—'], ['Category', finishedCategories[product.category] ?? product.category], ['Unit', product.unit], ['O/S on', formatDisplayDate(product.openingDate)], ['Size', product.size || '—'], ['Brand', product.brand || '—'], ['Packaging', product.packingSize || '—'], ['Customer', product.customer || '—'], ['Opening Stock', fmt(balances.get(product.id)!.openingStock)], ['Stock IN', fmt(balances.get(product.id)!.stockIn)], ['Stock OUT', fmt(balances.get(product.id)!.stockOut)], ['Status', balances.get(product.id)!.currentStock === null ? 'Not recorded' : balances.get(product.id)!.currentStock! < 0 ? 'Negative balance' : balances.get(product.id)!.currentStock === 0 ? 'Out of stock' : 'In Stock']],
         detail: `${finishedCategories[product.category] ?? product.category} · ${product.subgroup} · Source row ${product.sourceRow}` }))}
       onClose={() => setDirection(null)} onSave={entry => {
