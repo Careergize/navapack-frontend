@@ -8,7 +8,7 @@ export function validateReportDates(fromDate: string, toDate: string) {
   const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
     && !Number.isNaN(Date.parse(value))
     && new Date(value).toISOString().slice(0, 10) === value;
-  if (!isDate(fromDate) || !isDate(toDate)) return 'Enter valid dates in YYYY-MM-DD format.';
+  if (!isDate(fromDate) || !isDate(toDate)) return 'Enter valid dates in DD/MM/YYYY format.';
   if (fromDate > toDate) return 'From Date cannot be after To Date.';
   return '';
 }

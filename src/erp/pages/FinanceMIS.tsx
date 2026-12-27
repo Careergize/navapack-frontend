@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@erp/lib/api';
 import { Card } from '@erp/components/ui/Card';
@@ -100,7 +101,7 @@ export function FinanceMIS({ company, start, end, canConfigure, onOpen }: { comp
   const columns = [...new Set(rows.flatMap(r => Object.keys(r)))].filter(k => !META.has(k));
   const exportRows = () => {
     const cell = (v: unknown) => '"' + String(v ?? '').replaceAll('"', '""') + '"';
-    const csv = [columns.map(cell).join(','), ...rows.map(r => columns.map(k => cell(r[k])).join(','))].join('\r\n');
+    const csv = [columns.map(cell).join(','), ...rows.map(r => columns.map(k => cell(typeof r[k] === 'string' ? formatDisplayDate(String(r[k])) : r[k])).join(','))].join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); const a = document.createElement('a');
     a.href = url; a.download = report.replace(/[^a-zA-Z0-9]/g, '-') + '.csv'; a.click(); URL.revokeObjectURL(url);
   };
@@ -113,11 +114,11 @@ export function FinanceMIS({ company, start, end, canConfigure, onOpen }: { comp
       {report && <><label>Filter<input aria-label="Filter report rows" value={filter} onChange={e => setFilter(e.target.value)} /></label><button disabled={!rows.length} onClick={exportRows}>Export CSV</button></>}
       <button onClick={() => window.print()}>Print</button><button onClick={() => onOpen('Reports')}>Financial statements</button>
     </div>{error && <p role="alert">{error}</p>}
-    {!report ? <><header className="gold-report-heading"><strong>Financial reports &amp; MIS dashboard</strong><div>{start} to {end} · {data.currency}</div></header>
+    {!report ? <><header className="gold-report-heading"><strong>Financial reports &amp; MIS dashboard</strong><div>{formatDisplayDate(start)} to {formatDisplayDate(end)} · {data.currency}</div></header>
       <div className="gold-mis-metrics">{[['Gross profit', 'grossProfit'], ['Net profit', 'netProfit'], ['Cash inflow', 'cashInflow'], ['Cash outflow', 'cashOutflow']].map(([name, key]) => <button key={key} onClick={() => openReport(name.startsWith('Cash') ? 'Cash Flow' : name)}><span>{name}</span><strong>{data.currency} {money(data.metrics?.[key])}</strong></button>)}</div>
       {!!data.outstandingTotals.length && <section className="my-3"><h3>Outstanding balances by currency</h3><FinanceTable rows={data.outstandingTotals} columns={[["kind", "Receivable / payable"], ["currency", "Currency"], ["outstanding", "Outstanding"], ["interest", "Calculated interest"]]} /></section>}
       <div className="gold-report-directory">{FINANCE_REPORT_GROUPS.map(group => <section key={group.name}><h3>{group.name}</h3>{group.reports.map(name => <button key={name} onClick={() => openReport(name)}>{name}<span aria-hidden="true">›</span></button>)}</section>)}</div>
-    </> : <><header className="gold-report-heading"><strong>{report}</strong><div>{start} to {end} · Base currency {data.currency}</div>{report === 'Period-wise comparisons' && <small>Previous period: {data.previousStart} to {data.previousEnd}</small>}</header>
+    </> : <><header className="gold-report-heading"><strong>{report}</strong><div>{formatDisplayDate(start)} to {formatDisplayDate(end)} · Base currency {data.currency}</div>{report === 'Period-wise comparisons' && <small>Previous period: {data.previousStart} to {data.previousEnd}</small>}</header>
       <p className="text-xs my-2">{data.basis} Select a row or press Enter to inspect its evidence.</p>
       <div className="overflow-auto"><table aria-label={report}><thead><tr>{columns.map(k => <th key={k}>{title(k)}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr tabIndex={0} key={i} onClick={() => void show(r)} onKeyDown={e => {
         if (e.key === 'Enter') { e.preventDefault(); void show(r); }

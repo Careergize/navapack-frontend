@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { useInventory } from '@erp/context/InventoryContext';
 import { useJobCards } from '@erp/context/JobCardsContext';
 import { orderFulfillmentStatus } from '@erp/lib/fulfillment';
@@ -77,7 +78,7 @@ export function FinanceDashboard() {
         <div className="mt-4 divide-y divide-[#edf2ee]">
           {activities.map((activity, index) => <Link key={`${activity.kind}-${activity.title}-${index}`} to={activity.href} className="flex items-start justify-between gap-3 py-3 first:pt-1 hover:bg-[#fbfdfb]">
             <div className="min-w-0"><p className="truncate text-xs font-semibold text-[#254a35]">{activity.title}</p><p className="mt-1 truncate text-[11px] text-[#7b8f83]">{activity.detail}</p></div>
-            <time className="shrink-0 text-[10px] text-[#92a198]">{activity.date}</time>
+            <time className="shrink-0 text-[10px] text-[#92a198]">{formatDisplayDate(activity.date)}</time>
           </Link>)}
           {!activities.length && <p className="py-8 text-center text-xs text-[#89988f]">No saved finance activity.</p>}
         </div>

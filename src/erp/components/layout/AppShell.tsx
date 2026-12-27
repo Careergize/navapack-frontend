@@ -1,4 +1,6 @@
+import { SALES_VIEW_ROLES } from '@erp/lib/salesManagement';
 import { AppShellFrame } from './AppShellFrame';
+import { WorkspaceBack } from './WorkspaceBack';
 import { QC_VIEW_ROLES, isQCRole } from '@erp/lib/quality';
 import { useSharedEntriesPending } from '@erp/context/SharedEntriesContext';
 import { QC_SECTIONS } from '@erp/pages/Quality/QualityPage';
@@ -12,6 +14,9 @@ import {
   Recycle,
   Calculator,
   Search,
+  ShoppingCart,
+  Factory,
+  Truck,
   Settings,
 } from "lucide-react";
 import { useAuth } from "@erp/context/AuthContext";
@@ -28,6 +33,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/machines", label: "Machines", icon: Settings, roles: ["admin", "store_keeper", "production_manager", "production_operator", "project_manager", "accounts", "receptionist"] },
+  { to: "/machine-preventives", label: "Machine Preventives", icon: ClipboardList, roles: ["admin", "store_keeper", "production_manager", "production_operator", "project_manager", "accounts", "receptionist"] },
   { to: "/machine-production", label: "Machine Production & Waste", icon: ClipboardList, roles: ["admin", "store_keeper", "production_manager", "production_operator", "project_manager", "accounts"] },
   { to: "/account-erp", label: "AccountERP", icon: Calculator, roles: ["admin", "accounts", "project_manager", "production_manager"] },
   { to: "/activity-history", label: "Entry History", icon: ClipboardList, roles: ["admin", "project_manager", "production_manager", "accounts"] },
@@ -53,6 +59,7 @@ const NAV_ITEMS: NavItem[] = [
 
 const FINANCE_NAV_ITEMS: NavItem[] = [
   { to: "/machines", label: "Machines", icon: Settings, roles: ["accounts"] },
+  { to: "/machine-preventives", label: "Machine Preventives", icon: ClipboardList, roles: ["accounts"] },
   { to: "/machine-production", label: "Machine Production & Waste", icon: ClipboardList, roles: ["accounts"] },
   { to: "/account-erp", label: "AccountERP", icon: Calculator, roles: ["accounts"] },
   { to: "/activity-history", label: "Entry History", icon: ClipboardList, roles: ["accounts"] },
@@ -79,7 +86,7 @@ const NAV_GROUPS = [
   { label: "Sales", routes: ["/quotations", "/sales-orders", "/job-cards"] },
   { label: "Procurement", routes: ["/procurement", "/purchase-orders", "/goods-received-notes"] },
   { label: "Production", routes: ["/qc", "/finance/quality"] },
-  { label: "Inventory", routes: ["/stock", "/raw-materials", "/machines", "/machine-production", "/spares", "/consumables", "/recycling"] },
+  { label: "Inventory", routes: ["/stock", "/raw-materials", "/machines", "/machine-preventives", "/machine-production", "/spares", "/consumables", "/recycling"] },
   { label: "Finance & Tracking", routes: ["/account-erp", "/costing", "/track-trace"] },
 ];
 
@@ -104,7 +111,7 @@ function getNavItems(user?: User | null): NavItem[] {
 }
 
 export function AppShell() {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const pendingSaves = useSharedEntriesPending();
   const { user, logout } = useAuth();
   const finance = useFinanceAccess();
@@ -119,27 +126,31 @@ export function AppShell() {
     groups.push({ label: 'Finance & Accounts', items: [{ to: '/finance/erpnext', label: 'Finance & Accounts', icon: Calculator, roles: [] }] });
   }
 
-  return <AppShellFrame themeEnabled={pathname === "/"}
-    navigation={<>          {groups.map(group => (
-            <section key={group.label} aria-label={group.label} className="space-y-1">
-              {group.label === 'Sales' ? <SalesNavigation role={user?.role} /> : <h2 className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">{group.label}</h2>}
-          {group.items.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === "/" || to === "/qc"}
-              className={({ isActive }) =>
-                `sidebar-nav-link transition-colors ${
-                  isActive ? "bg-[#b7efbd] text-[#123b29]" : "text-white/65 hover:bg-white/10 hover:text-white"
-                }`
-              }
-            >
-              <Icon size={18} />
-              <span className="min-w-0">{label}</span>
-            </NavLink>
-          ))}
-            </section>
-          ))}</>}
+  const railIcons: Record<string, typeof LayoutDashboard> = {
+    Overview: LayoutDashboard, Configuration: Settings, Sales: ShoppingCart,
+    Procurement: Truck, Production: Factory, Inventory: Boxes,
+    'Finance & Tracking': Calculator, 'Finance & Accounts': Calculator, 'Quality Control': ClipboardList,
+  };
+
+  const searchItems = groups.flatMap(group => group.items.map(({ to, label }) => ({ to, label })));
+  if (user?.role && SALES_VIEW_ROLES.includes(user.role)) searchItems.push({ to: '/sales', label: 'Sales workspace' });
+
+  return <AppShellFrame navigationKey={key} searchItems={searchItems} contentTools={<WorkspaceBack items={searchItems} />}
+    groups={groups.map(group => ({
+      label: group.label,
+      icon: railIcons[group.label] ?? LayoutDashboard,
+      active: group.items.some(({ to }) => pathname === to || (to !== '/' && pathname.startsWith(to + '/')))
+        || (group.label === 'Sales' && (pathname === '/sales' || pathname.startsWith('/sales/'))),
+      links: <>
+        {group.label === 'Sales' && <SalesNavigation role={user?.role} />}
+        {group.items.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === '/' || to === '/qc'} className="sidebar-nav-link">
+            <Icon size={18} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </>,
+    }))}
     workspaceLabel={user?.role === 'accounts' ? 'NavaPack Finance' : 'NavaPack Operations'}
     displayName={user?.name} roleLabel={user?.role.replace('_', ' ')}
     onExit={logout} pendingSaves={pendingSaves}

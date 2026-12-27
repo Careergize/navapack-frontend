@@ -1,3 +1,4 @@
+import { DateInput } from '../../../components/DateInput';
 import { useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
@@ -107,7 +108,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
         <fieldset disabled={saving} className="space-y-4">
         <p className="text-xs text-gray-500">{saveNotice}</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm text-gray-600">Date<input type="date" required value={date} min={selected?.openingDate} onChange={event => setDate(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label>
+          <label className="text-sm text-gray-600">Date<DateInput required value={date} min={selected?.openingDate} onValueChange={dateValue => setDate(dateValue)} className={`${ENTRY_INPUT} mt-1`} /></label>
           <label className="text-sm text-gray-600">{finishedGoods ? 'Category' : 'Material Category'}<select value={category} onChange={event => { setCategory(event.target.value); setSelectedUnit(''); setMaterialId(''); setName(''); setPieces(''); setCustomer(''); }} className={`${ENTRY_INPUT} mt-1`}>{categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         </div>
         {rawMaterials && direction === 'IN' && <label className="block text-sm text-gray-600">Source category<select required value={sourceCategory} onChange={e => setSourceCategory(e.target.value as typeof sourceCategory)} className={ENTRY_INPUT}><option value="">Select category</option><option value="LOCAL">Local</option><option value="IMPORTED">Imported</option></select></label>}

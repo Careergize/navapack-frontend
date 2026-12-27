@@ -1,6 +1,7 @@
 import { useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { fetchMachines } from '@erp/lib/machinesApi';
 import { UnitsManager } from './UnitsManager';
+import { DatabaseBackup } from './DatabaseBackup';
 import { UsersManager } from './UsersManager';
 import { useSearchParams } from 'react-router-dom';
 import { GenerateQuotation } from '@erp/components/GenerateQuotation';
@@ -115,6 +116,7 @@ export function MastersPage() {
     <div>{selected==='customers'&&<section className="mb-4 rounded-card border p-3"><h2 className="font-semibold">Customer quotation actions</h2>{customers.map(c=><p key={c.id}>{c.name} · <GenerateQuotation customerId={c.id}/></p>)}</section>}
       <h1 className="text-2xl font-semibold text-navy">Masters</h1>
       <p className="mt-1 text-sm text-gray-500">Manage the reference data used across NavaPack operations.</p>
+      <DatabaseBackup />
       {selected === 'customers' && customersLoading && <p role="status">Loading saved customers…</p>}
       {selected === 'customers' && customersError && <p role="alert" className="text-red-700">{customersError}</p>}
 

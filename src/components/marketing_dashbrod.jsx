@@ -1,3 +1,5 @@
+import { formatDisplayDate, formatDisplayDateTime } from '../erp/lib/formatDisplayDate';
+import { DateInput } from './DateInput';
 import { API_BASE_URL } from '../config/api';
 import React, { useState, useMemo, useEffect } from 'react';
 import './marketingTheme.css';
@@ -1424,7 +1426,7 @@ useEffect(() => {
                         <li key={entry.id} className="px-4 py-3">
                           <p className="text-sm font-semibold text-slate-800">{entry.actor?.username || 'System'} <span className="font-normal">{({ create: 'created', update: 'updated', delete: 'deleted' })[entry.action] || entry.action || 'changed'} a record</span></p>
                           <p className="mt-1 break-words text-xs text-slate-600">{entry.object_repr || `${entry.content_type || 'Record'} #${entry.object_id ?? ''}`}</p>
-                          <p className="mt-1 text-[11px] text-slate-500">{entry.timestamp && !Number.isNaN(Date.parse(entry.timestamp)) ? new Date(entry.timestamp).toLocaleString() : 'Time unavailable'}</p>
+                          <p className="mt-1 text-[11px] text-slate-500">{entry.timestamp && !Number.isNaN(Date.parse(entry.timestamp)) ? formatDisplayDateTime(entry.timestamp) : 'Time unavailable'}</p>
                         </li>
                       ))}
                     </ul>
@@ -1922,7 +1924,7 @@ useEffect(() => {
                           </td>
                           <td className="p-2 border-r border-slate-200 font-mono text-slate-500">{item.id}</td>
                           <td className="p-2 border-r border-slate-200 font-mono font-medium text-sky-900">{item.prospectId || item.id}</td>
-                          <td className="p-2 border-r border-slate-200 text-slate-600">{item.dateAdded}</td>
+                          <td className="p-2 border-r border-slate-200 text-slate-600">{formatDisplayDate(item.dateAdded)}</td>
                           <td className="p-2 border-r border-slate-200 font-medium text-slate-800">{item.salesperson}</td>
                           <td className="p-2 border-r border-slate-200 font-semibold text-sky-900">{item.customer}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-600">{item.location}</td>
@@ -1935,10 +1937,10 @@ useEffect(() => {
                           <td className="p-2 border-r border-slate-200">{item.estQty}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-500">{item.unit}</td>
                           <td className="p-2 border-r border-slate-200 text-right font-medium text-slate-800">{formatUGX(item.estValue)}</td>
-                          <td className="p-2 border-r border-slate-200 text-slate-600">{item.lastContactDate}</td>
+                          <td className="p-2 border-r border-slate-200 text-slate-600">{formatDisplayDate(item.lastContactDate)}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-600 truncate max-w-xs">{item.lastDiscussion}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-700 font-medium">{item.nextAction}</td>
-                          <td className="p-2 border-r border-slate-200 font-medium text-slate-800">{item.nextFollowUpDate}</td>
+                          <td className="p-2 border-r border-slate-200 font-medium text-slate-800">{formatDisplayDate(item.nextFollowUpDate)}</td>
                           <td className="p-2 border-r border-slate-200">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               followupStatus(item) === 'Overdue' ? 'bg-pink-100 text-pink-800' :
@@ -2215,7 +2217,7 @@ useEffect(() => {
                             )}
                           </td>
                           <td className="p-2 border-r border-slate-200 font-mono text-slate-900">{log.id}</td>
-                          <td className="p-2 border-r border-slate-200 text-slate-600">{log.date}</td>
+                          <td className="p-2 border-r border-slate-200 text-slate-600">{formatDisplayDate(log.date)}</td>
                           <td className="p-2 border-r border-slate-200 font-medium text-slate-800">{log.salesperson}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-700">{log.areaRoute}</td>
                           <td className="p-2 border-r border-slate-200 font-semibold text-sky-900">{log.customer}</td>
@@ -2233,14 +2235,14 @@ useEffect(() => {
                           <td className="p-2 border-r border-slate-200 text-slate-600">{log.reqEstVolume}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-600 truncate max-w-xs">{log.discussionOutcome}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-700 font-medium">{log.nextAction}</td>
-                          <td className="p-2 border-r border-slate-200 text-slate-600">{log.nextFollowUpDate}</td>
+                          <td className="p-2 border-r border-slate-200 text-slate-600">{formatDisplayDate(log.nextFollowUpDate)}</td>
                           <td className="p-2 border-r border-slate-200 text-right text-slate-700">{formatUGX(log.quotationSubmittedValue)}</td>
                           <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-700">{formatUGX(log.orderReceivedValue)}</td>
                           <td className="p-2 border-r border-slate-200 text-right font-bold text-emerald-800">{formatUGX(log.cashCollected)}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-600 truncate max-w-xs">{log.marketIntel}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-600 truncate max-w-xs">{log.mgmtSupportNeeded}</td>
                           <td className="p-2 border-r border-slate-200 text-slate-700">{log.respDept}</td>
-                          <td className="p-2 border-r border-slate-200 text-slate-600">{log.requiredByDate}</td>
+                          <td className="p-2 border-r border-slate-200 text-slate-600">{formatDisplayDate(log.requiredByDate)}</td>
                           <td className="p-2">
                             <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               log.issueStatus === 'Resolved' ? 'bg-emerald-100 text-emerald-800' :
@@ -2330,7 +2332,7 @@ useEffect(() => {
                           <React.Fragment key={entry.id}>
                             <tr className="align-top hover:bg-slate-50">
                               <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                                {timestamp && !Number.isNaN(timestamp.getTime()) ? timestamp.toLocaleString() : entry.timestamp || '-'}
+                                {timestamp && !Number.isNaN(timestamp.getTime()) ? formatDisplayDateTime(entry.timestamp) : entry.timestamp || '-'}
                               </td>
                               <td className="px-4 py-3 font-medium text-slate-800">
                                 {entry.actor?.username || 'System'}
@@ -2424,20 +2426,20 @@ useEffect(() => {
                 <div className="flex items-center space-x-3 text-xs bg-slate-50 p-2 rounded-lg border border-slate-200">
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold text-slate-600">Start Date (Mon):</span>
-                    <input
-                      type="date"
+                    <DateInput
+
                       value={weeklyStartDate}
-                      onChange={(e) => setWeeklyStartDate(e.target.value)}
+                      onValueChange={dateValue => setWeeklyStartDate(dateValue)}
                       className="border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none"
                     />
                   </div>
                   <span className="text-slate-400">to</span>
                   <div className="flex items-center space-x-2">
                     <span className="font-semibold text-slate-600">End Date (Sat):</span>
-                    <input
-                      type="date"
+                    <DateInput
+
                       value={weeklyEndDate}
-                      onChange={(e) => setWeeklyEndDate(e.target.value)}
+                      onValueChange={dateValue => setWeeklyEndDate(dateValue)}
                       className="border border-slate-300 rounded px-2 py-1 text-xs focus:outline-none"
                     />
                   </div>
@@ -2510,7 +2512,7 @@ useEffect(() => {
                         <table className="w-full text-left border-collapse text-xs">
                           <thead className="bg-slate-100 font-bold"><tr><th className="p-2.5">Date</th><th className="p-2.5">Salesperson</th><th className="p-2.5">Customer</th><th className="p-2.5">Information</th></tr></thead>
                           <tbody className="divide-y divide-slate-200">
-                            {(weeklyReport.market_intelligence || []).map((item, index) => <tr key={item.id || index}><td className="p-2.5">{item.date}</td><td className="p-2.5">{item.salesperson}</td><td className="p-2.5 font-semibold">{item.customer || item.customer_company}</td><td className="p-2.5">{item.intelligence || item.market_intelligence || item.market_competitor_intelligence || item.information}</td></tr>)}
+                            {(weeklyReport.market_intelligence || []).map((item, index) => <tr key={item.id || index}><td className="p-2.5">{formatDisplayDate(item.date)}</td><td className="p-2.5">{item.salesperson}</td><td className="p-2.5 font-semibold">{item.customer || item.customer_company}</td><td className="p-2.5">{item.intelligence || item.market_intelligence || item.market_competitor_intelligence || item.information}</td></tr>)}
                           </tbody>
                         </table>
                       </div>
@@ -3208,12 +3210,12 @@ useEffect(() => {
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Next Follow-up Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
+
                     value={pipelineForm.nextFollowUpDate}
                     min={localDateString()}
-                    onChange={(e) => {
-                      setPipelineForm({ ...pipelineForm, nextFollowUpDate: e.target.value });
+                    onValueChange={dateValue => {
+                      setPipelineForm({ ...pipelineForm, nextFollowUpDate: dateValue });
                       if (pipelineFormErrors.nextFollowUpDate) setPipelineFormErrors({ ...pipelineFormErrors, nextFollowUpDate: undefined });
                     }}
                     className={`w-full border rounded p-2 focus:ring-2 ${fieldErrorClass(pipelineFormErrors.nextFollowUpDate)}`}
@@ -3294,12 +3296,12 @@ useEffect(() => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Date *</label>
-                  <input
-                    type="date"
+                  <DateInput
+
                     value={activityForm.date}
                     disabled={isSalesUser && Boolean(activityForm.id)}
-                    onChange={(e) => {
-                      setActivityForm({ ...activityForm, date: e.target.value });
+                    onValueChange={dateValue => {
+                      setActivityForm({ ...activityForm, date: dateValue });
                       if (activityFormErrors.date) setActivityFormErrors({ ...activityFormErrors, date: undefined });
                     }}
                     className={`w-full border rounded p-2 focus:ring-2 ${fieldErrorClass(activityFormErrors.date)}`}
@@ -3522,12 +3524,12 @@ useEffect(() => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Next Follow-up Date</label>
-                  <input
-                    type="date"
+                  <DateInput
+
                     value={activityForm.nextFollowUpDate}
                     min={localDateString()}
-                    onChange={(e) => {
-                      setActivityForm({ ...activityForm, nextFollowUpDate: e.target.value });
+                    onValueChange={dateValue => {
+                      setActivityForm({ ...activityForm, nextFollowUpDate: dateValue });
                       if (activityFormErrors.nextFollowUpDate) setActivityFormErrors({ ...activityFormErrors, nextFollowUpDate: undefined });
                     }}
                     className={`w-full border rounded p-2 ${fieldErrorClass(activityFormErrors.nextFollowUpDate)}`}
@@ -3566,12 +3568,12 @@ useEffect(() => {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Required By Date</label>
-                  <input
-                    type="date"
+                  <DateInput
+
                     value={activityForm.requiredByDate}
                     min={localDateString()}
-                    onChange={(e) => {
-                      setActivityForm({ ...activityForm, requiredByDate: e.target.value });
+                    onValueChange={dateValue => {
+                      setActivityForm({ ...activityForm, requiredByDate: dateValue });
                       if (activityFormErrors.requiredByDate) setActivityFormErrors({ ...activityFormErrors, requiredByDate: undefined });
                     }}
                     className={`w-full border rounded p-2 ${fieldErrorClass(activityFormErrors.requiredByDate)}`}
@@ -3766,7 +3768,7 @@ useEffect(() => {
 
               <div>
                 <span className="text-slate-400">Created At:</span>
-                <p className="font-semibold text-slate-800">{selectedSalespersonItem.created_at ? new Date(selectedSalespersonItem.created_at).toLocaleString() : 'N/A'}</p>
+                <p className="font-semibold text-slate-800">{selectedSalespersonItem.created_at ? formatDisplayDateTime(selectedSalespersonItem.created_at) : 'N/A'}</p>
               </div>
             </div>
 
@@ -3809,7 +3811,7 @@ useEffect(() => {
                 <div><span className="text-slate-400">Est. Quantity:</span> <p className="font-semibold text-slate-800">{selectedPipelineItem.estQty} {selectedPipelineItem.unit}</p></div>
                 <div><span className="text-slate-400">Est. Value (UGX):</span> <p className="font-semibold text-sky-800">{formatUGX(selectedPipelineItem.estValue)}</p></div>
                 <div><span className="text-slate-400">Sales Stage:</span> <p className="font-semibold text-slate-800">{selectedPipelineItem.salesStage}</p></div>
-                <div><span className="text-slate-400">Follow-up Date:</span> <p className="font-semibold text-slate-800">{selectedPipelineItem.nextFollowUpDate}</p></div>
+                <div><span className="text-slate-400">Follow-up Date:</span> <p className="font-semibold text-slate-800">{formatDisplayDate(selectedPipelineItem.nextFollowUpDate)}</p></div>
               </div>
 
               <div>

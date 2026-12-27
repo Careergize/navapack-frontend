@@ -1,3 +1,4 @@
+import { FormInput } from '../../components/DateInput';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
 import { Card } from '@erp/components/ui/Card';
@@ -18,7 +19,7 @@ export function FinanceStockWorkspace({company,parties,canWrite,asOf}:{company:n
   const load=async()=>{try{setData((await api.get<Data>('/accounting/stock-workspace/',{params:{asOf}})).data);}catch(e){setError(financeErrorMessage(e));}};
   useEffect(()=>{void load();},[company,asOf]);
   const go=(value:string)=>{setTab(value);setEditing(null);setError('');setNotice('');setCommand(crypto.randomUUID());};
-  const text=(label:string,key:string,type='text',required=true)=><label key={key}>{label}<input type={type} required={required} value={fields[key]??''} min={type==='number'?'0':undefined} step={type==='number'?'any':undefined} onChange={e=>change(key,e.target.value)}/></label>;
+  const text=(label:string,key:string,type='text',required=true)=><label key={key}>{label}<FormInput type={type} required={required} value={fields[key]??''} min={type==='number'?'0':undefined} step={type==='number'?'any':undefined} onValueChange={dateValue => change(key,dateValue)}/></label>;
   const select=(label:string,key:string,rows:{id:string|number;name:string}[],required=true)=><label key={key}>{label}<select required={required} value={fields[key]??''} onChange={e=>change(key,e.target.value)}><option value="">Select {label.toLowerCase()}</option>{rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>;
   if(!data)return <Card>{error?<p role="alert">{error}</p>:<p>Loading inventory...</p>}</Card>;
   const masters=(kind:string)=>data.masters.filter(m=>m.kind===kind);

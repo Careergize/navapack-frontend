@@ -1,3 +1,4 @@
+import { formatDisplayDate } from './formatDisplayDate';
 import type { Invoice } from './invoices';
 import type { Role, SalesOrder, User } from '@erp/types';
 
@@ -190,6 +191,6 @@ export function salesSummary(rows:SalesLedgerRow[],state:SalesWorkspace) {
   return {gross,adjustment,net:salesMoney(gross-adjustment),taxExclusiveSales:sum('netDebit'),taxExclusiveAdjustments:sum('netCredit'),taxExclusiveNet:salesMoney(sum('netDebit')-sum('netCredit')),invoices:new Set(rows.filter(r=>r.type==='Sale'&&!['Draft','Cancelled'].includes(r.status)).map(r=>r.documentId)).size,customers:new Set(rows.filter(r=>r.type==='Sale').map(r=>r.customerKey)).size,returns:rows.filter(r=>r.type==='Return').length,credits:rows.filter(r=>r.type==='Credit Note'&&r.status==='Approved').length,creditValue:salesMoney(rows.filter(r=>r.type==='Credit Note'&&r.status==='Approved').reduce((n,r)=>n+(state.credits.find(c=>c.id===r.documentId)?.total??0),0)),quantities};
 }
 export function salesCsv(rows:SalesLedgerRow[]) {
-  const fields=[['Date','Customer','Reference','Original invoice','Type','Product','Return / Credit Reason','Quantity','Unit','Currency','Debit (tax inclusive)','Credit (tax inclusive)','Customer sales balance (not receivables)','Status','Notes'],...rows.map(r=>[r.date,r.customer,r.reference,r.invoiceNumber,r.type,r.product,r.reason,r.quantity,r.unit,r.currency,r.debit,r.credit,r.balance,r.status,r.note])];
+  const fields=[['Date','Customer','Reference','Original invoice','Type','Product','Return / Credit Reason','Quantity','Unit','Currency','Debit (tax inclusive)','Credit (tax inclusive)','Customer sales balance (not receivables)','Status','Notes'],...rows.map(r=>[formatDisplayDate(r.date),r.customer,r.reference,r.invoiceNumber,r.type,r.product,r.reason,r.quantity,r.unit,r.currency,r.debit,r.credit,r.balance,r.status,r.note])];
   return '\ufeff'+fields.map(row=>row.map(v=>`"${String(v).replace(/^[\s]*[=+@-]/,"'$&").replace(/"/g,'""')}"`).join(',')).join('\r\n');
 }

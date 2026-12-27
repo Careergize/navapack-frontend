@@ -1,5 +1,7 @@
+import { WorkspaceTheme } from './components/layout/WorkspaceTheme';
 import { lazy, Suspense } from 'react';
 import { MachineProduction } from '@erp/pages/MachineProduction';
+import { MachinePreventives } from '@erp/pages/MachinePreventives';
 import { Machines } from '@erp/pages/Machines';
 import { ProcessManager } from '@erp/pages/Masters/ProcessManager';
 import { ActivityHistory } from '@erp/pages/ActivityHistory';
@@ -109,6 +111,7 @@ function AppRoutes() {
         <Route path="/stock" element={<StockPage />} />
         <Route path="/raw-materials" element={<RawMaterialPage />} />
         <Route path="/machine-production" element={<MachineProduction />} />
+        <Route path="/machine-preventives" element={<MachinePreventives />} />
         <Route path="/machines" element={<Machines />} />
         <Route path="/procurement" element={<ProcurementPlanner />} />
         <Route path="/spares" element={<ItemRegisterPage key="spares" kind="spares" />} />
@@ -124,6 +127,10 @@ function AppRoutes() {
 }
 
 export function App() {
+  return <WorkspaceTheme><WorkspaceRoutes /></WorkspaceTheme>;
+}
+
+function WorkspaceRoutes() {
   const { pathname } = useLocation();
   // Exact namespace boundary: preview never mounts live authentication or stores.
   if (pathname === '/finance/preview' || pathname.startsWith('/finance/preview/')) {

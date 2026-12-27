@@ -1,3 +1,4 @@
+import { DateInput, FormInput } from '../../components/DateInput';
 import { AccountERPConnections } from './AccountERPConnections';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 import { FinanceProfitLoss } from './FinanceProfitLoss';
@@ -190,7 +191,7 @@ function CashFlowView({ report, start, end }: { report: Report; start: string; e
 function exportCsv(name: string, rows: Row[]) {
   const keys=Object.keys(rows[0] ?? {}).filter(k=>!rows.some(r=>typeof r[k]==='object' && r[k]!==null));
   const cell=(v:unknown)=>'"'+String(v??'').replace(/^[=+@\-]/,"'$&").replaceAll('"','""')+'"';
-  const csv=[keys.map(cell).join(','),...rows.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\r\n');
+  const csv=[keys.map(cell).join(','),...rows.map(r=>keys.map(k=>cell(typeof r[k] === 'string' ? formatDisplayDate(String(r[k])) : r[k])).join(','))].join('\r\n');
   const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); const a=document.createElement('a');a.href=url;a.download=name+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -203,7 +204,14 @@ export function AccountingPage() {
   const [goTo,setGoTo]=useState(false),[goSearch,setGoSearch]=useState('');
   const [company,setCompany]=useState(accountingCompany);
   const [companies,setCompanies]=useState<CompanyChoice[]>([]);
-  const [tab,setTab]=useState('Overview'), [error,setError]=useState(''), [notice,setNotice]=useState(''), [busy,setBusy]=useState(false);
+  const [sectionTrail, setSectionTrail] = useState(['Overview']);
+  const tab = sectionTrail.at(-1) ?? 'Overview';
+  const previousSection = sectionTrail.at(-2);
+  const setTab = (section: string) => setSectionTrail(trail => {
+    if (section === trail.at(-1)) return trail;
+    return section === 'Overview' ? ['Overview'] : [...trail, section];
+  });
+  const [error,setError]=useState(''), [notice,setNotice]=useState(''), [busy,setBusy]=useState(false);
   const [start,setStart]=useState(today().slice(0,7)+'-01'), [end,setEnd]=useState(today()), [party,setParty]=useState(''), [ledgerAccount,setLedgerAccount]=useState('');
   const [analysisView,setAnalysisView]=useState('home');
   const [reportType,setReportType]=useState('Profit & Loss');
@@ -345,7 +353,7 @@ export function AccountingPage() {
     if(mode==='month'){setStart(value+'-01');const [y,m]=value.split('-').map(Number);setEnd(`${value}-${new Date(y,m,0).getDate()}`);}
     else {const y=Number(value),m=boot?.book?.fiscalMonth??1;setStart(`${y}-${String(m).padStart(2,'0')}-01`);const d=new Date(m===1?y:y+1,m-1,0);setEnd(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);}
   };
-  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<input className={input} type={type} required={required} value={fields[key]??''} step={type==='number'?'any':undefined} onChange={e=>update(key,e.target.value)} /></label>;
+  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<FormInput className={input} type={type} required={required} value={fields[key]??''} step={type==='number'?'any':undefined} onValueChange={dateValue => update(key,dateValue)} /></label>;
   const accountSelect=(name:string,key:string,choices:Account[])=><label className="text-sm">{name}<select className={input} required value={fields[key]} onChange={e=>update(key,e.target.value)}><option value="">Select account</option>{choices.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>;
   const cash=boot?.accounts.filter(a=>a.cash)??[];
   const expenseAccounts=boot?.accounts.filter(a=>(!a.control&&!a.cash&&['asset','expense'].includes(a.kind))||(kind==='bill'&&a.code.split(':').at(-1)==='2300'))??[];
@@ -358,13 +366,16 @@ export function AccountingPage() {
   }
   return <div id="finance-workspace" className="finance-workspace finance-gold space-y-5" data-screen={tab} data-period-shown={showPeriod}>
     <header className="gold-topbar"><div className="gold-brand"><strong>NAVAPACK ERP</strong><span>NAVAPACK ACCOUNTING</span></div><div className="gold-company-switch"><label htmlFor="accounting-company">Company</label><select id="accounting-company" disabled={busy} value={company} onChange={e=>switchCompany(Number(e.target.value))}>{companies.length?companies.map(c=><option key={c.id} value={c.id}>{c.company}</option>):<option value={company}>{boot?.book?.company??'Loading company…'}</option>}</select></div><button onClick={()=>setTab('Companies')}>K: Company</button><button onClick={()=>setTab('Masters')}>Y: Data</button><button onClick={()=>setGoTo(true)}>G: Go To</button><button disabled={!report||!reportRows.length} onClick={()=>exportCsv(reportType,reportRows)}>E: Export</button><button onClick={()=>window.print()}>P: Print</button></header>
+    {tab !== 'Overview' && <div className="mb-3 print:hidden">
+      <button type="button" onClick={() => setSectionTrail(trail => trail.slice(0, -1))}>Back to {previousSection ?? 'Overview'}</button>
+    </div>}
     <div className="gold-titlebar"><span>{tab==='Overview'?'Gateway of AccountERP':tab==='Transactions'?'Accounting Voucher Creation':tab}</span><span>{boot?.book?.company} · {boot?.book?.currency}</span></div>
     {boot?.book&&<aside className="gold-functions" aria-label="Voucher shortcuts"><button onClick={()=>{if(tab==='Transactions'){document.querySelector<HTMLInputElement>('[aria-label="Voucher date"]')?.focus();return;}setShowPeriod(v=>!v);setTimeout(()=>document.querySelector<HTMLInputElement>('.finance-period input[type=date]')?.focus(),0);}}><kbd>F2</kbd>{tab==='Transactions'?'Date':'Period'}</button><button onClick={()=>setTab('Companies')}><kbd>F3</kbd>Company</button>{[['F4','Contra','transfer'],['F5','Payment','payment'],['F6','Receipt','receipt'],['F7','Journal','journal'],['F8','Sales','invoice'],['F9','Purchase','bill']].map(([key,name,value])=><button key={key} disabled={busy||!boot.canWrite} onClick={()=>openVoucher(value)}><kbd>{key}</kbd>{name}</button>)}<button disabled={busy} onClick={()=>openVoucher('credit-note')}><kbd>Alt+F6</kbd>Credit Note</button><button disabled={busy} onClick={()=>openVoucher('debit-note')}><kbd>Alt+F5</kbd>Debit Note</button>{tab==='Transactions'&&<button onClick={()=>document.querySelector<HTMLSelectElement>('[aria-label="Voucher category"]')?.focus()}><kbd>F10</kbd>Other vouchers</button>}{tab==='Transactions'&&['invoice','bill','receipt','payment'].includes(kind)&&<button onClick={()=>document.querySelector<HTMLButtonElement>('.gold-voucher-modebar button')?.click()}><kbd>Ctrl+H</kbd>Change Mode</button>}<button onClick={()=>setTab('Masters')}><kbd>M</kbd>Masters</button><button onClick={()=>setTab('Outstanding')}><kbd>O</kbd>Outstanding</button><button onClick={()=>setTab('Overview')}><kbd>Esc</kbd>Gateway</button></aside>}
 
     {goTo&&<div className="gold-go-to" role="dialog" aria-label="Go To" aria-modal="true"><div><h2>Go To</h2><input autoFocus aria-label="Find reports and vouchers" value={goSearch} onChange={e=>setGoSearch(e.target.value)}/>{[['Gateway','Overview'],['Vouchers','Transactions'],['Masters','Masters'],['Companies','Companies'],['Financial reports & MIS','MIS'],['Purchase & suppliers','Purchases'],['Inventory management','Stock workspace'],['Balance Sheet','Reports','Balance Sheet'],['Profit & Loss','Reports','Profit & Loss'],['Outstanding & interest','Outstanding'],['Cost centres & budgets','Planning'],['Debit / Credit notes','Returns'],['Ledger','Ledgers'],['Create Master','Masters'],['Banking & cash','Banking'],['Day Book','Analysis']].filter(([name])=>name.toLowerCase().includes(goSearch.toLowerCase())).map(([name,value,r])=><button key={name} onClick={()=>{setGoTo(false);setGoSearch('');openSection(value,r);}}>{name}</button>)}<button onClick={()=>setGoTo(false)}>Close</button></div></div>}
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}{notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">{notice}</p>}
     {!boot&&!error&&<p role="status">Loading accounting…</p>}
-    {boot&&!boot.book&&<Card><h2 className="font-semibold">Accounting setup</h2><p className="mt-2 text-sm">Choose the reporting currency and reconciled opening date. These settings are fixed after activation. No old transactions are imported automatically.</p>{boot.canConfigure?<form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();void run(()=>api.post('/accounting/setup/',{...setup,fiscalMonth:Number(setup.fiscalMonth),valuation:'weighted-average'}),'Accounting book configured. Enter reconciled opening balances.');}}><fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">{[['Company','company','text'],['Reporting currency (e.g. UGX)','currency','text'],['Accounting cutover date','startDate','date'],['Fiscal year starts in month (1–12)','fiscalMonth','number']].map(([n,k,t])=><label className="text-sm" key={k}>{n}<input required className={input} type={t} min={k==='fiscalMonth'?1:undefined} max={k==='fiscalMonth'?12:undefined} value={setup[k as keyof typeof setup]} onChange={e=>setSetup({...setup,[k]:k==='currency'?e.target.value.toUpperCase():e.target.value})} /></label>)}</fieldset><button disabled={busy} className={button}>Activate accounting book</button></form>:<p className="mt-3">An Admin must configure the book.</p>}</Card>}
+    {boot&&!boot.book&&<Card><h2 className="font-semibold">Accounting setup</h2><p className="mt-2 text-sm">Choose the reporting currency and reconciled opening date. These settings are fixed after activation. No old transactions are imported automatically.</p>{boot.canConfigure?<form className="mt-4 space-y-4" onSubmit={e=>{e.preventDefault();void run(()=>api.post('/accounting/setup/',{...setup,fiscalMonth:Number(setup.fiscalMonth),valuation:'weighted-average'}),'Accounting book configured. Enter reconciled opening balances.');}}><fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">{[['Company','company','text'],['Reporting currency (e.g. UGX)','currency','text'],['Accounting cutover date','startDate','date'],['Fiscal year starts in month (1–12)','fiscalMonth','number']].map(([n,k,t])=><label className="text-sm" key={k}>{n}<FormInput required className={input} type={t} min={k==='fiscalMonth'?1:undefined} max={k==='fiscalMonth'?12:undefined} value={setup[k as keyof typeof setup]} onValueChange={dateValue => setSetup({...setup,[k]:k==='currency'?dateValue.toUpperCase():dateValue})} /></label>)}</fieldset><button disabled={busy} className={button}>Activate accounting book</button></form>:<p className="mt-3">An Admin must configure the book.</p>}</Card>}
     {boot?.book&&<>
       <nav className="finance-navigation" aria-label="Accounting sections">{[
         ['Overview','Gateway',ChartNoAxesCombined],['Connections','Connected modules',Layers],['Analysis','Day book',Layers],['Transactions','Vouchers',FileText],
@@ -372,7 +383,7 @@ export function AccountingPage() {
         ['Banking','Banking & cash',Wallet],['MIS','Reports & MIS',ChartNoAxesCombined],['Reports','Statements',ChartNoAxesCombined],['Purchases','Purchase & suppliers',FileText],['Apply Advances','Advances',Wallet],['Purchase Bills','Supplier bills',FileText],
         ['Stock workspace','Inventory',Layers],['Inventory','Valuation',Layers],['Posting Queue','Posting queue',Clock3],['Masters','Masters',BookOpen],['Companies','Companies',BookOpen],['Returns','Debit / Credit notes',FileText],['Planning','Cost centres & budgets',Layers],['Outstanding','Outstanding & interest',Clock3],['Setup','Settings',Settings2]
       ].map(([key,label,Icon])=>{const SectionIcon=Icon as typeof Wallet;const value=String(key);return <button key={value} aria-current={tab===value?'page':undefined} onClick={()=>{setTab(value);if(value==='Analysis')setAnalysisView('registers');if(value==='Transactions'&&!voucherCategories.some(([category])=>category===kind))changeKind('receipt');setCommand('');}}><SectionIcon size={16}/>{String(label)}{value==='Posting Queue'&&queue.length>0&&<span className="finance-count">{queue.length}</span>}</button>;})}</nav>
-      <Card className="finance-period"><div className="finance-filter-row"><label className="text-sm">From<input className={input} type="date" value={start} onChange={e=>setStart(e.target.value)} /></label><label className="text-sm">Through<input className={input} type="date" value={end} onChange={e=>setEnd(e.target.value)} /></label><label className="text-sm">Month<input className={input} type="month" onChange={e=>periods('month',e.target.value)} /></label><label className="text-sm">Fiscal year starting<input className={input} type="number" min="1900" max="9998" placeholder="Year" onChange={e=>periods('year',e.target.value)} /></label><button className={button} disabled={busy} onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div><p className="mt-3 text-xs text-gray-500">Statements use posted records in {boot.book.currency}. Ledgers include the opening balance before the selected range. {boot.book.closedThrough&&`Closed through ${formatDisplayDate(boot.book.closedThrough)}.`}</p></Card>
+      <Card className="finance-period"><div className="finance-filter-row"><label className="text-sm">From<DateInput className={input} value={start} onValueChange={dateValue => setStart(dateValue)} /></label><label className="text-sm">Through<DateInput className={input} value={end} onValueChange={dateValue => setEnd(dateValue)} /></label><label className="text-sm">Month<input className={input} type="month" onChange={e=>periods('month',e.target.value)} /></label><label className="text-sm">Fiscal year starting<input className={input} type="number" min="1900" max="9998" placeholder="Year" onChange={e=>periods('year',e.target.value)} /></label><button className={button} disabled={busy} onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div><p className="mt-3 text-xs text-gray-500">Statements use posted records in {boot.book.currency}. Ledgers include the opening balance before the selected range. {boot.book.closedThrough&&`Closed through ${formatDisplayDate(boot.book.closedThrough)}.`}</p></Card>
       {!!queue.length&&<div className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
         <p role="status">{queue.length} operational {queue.length===1?'record still needs':'records still need'} accounting review. Financial statements exclude unposted records.</p>
         {tab!=='Posting Queue'&&<button type="button" className="font-semibold underline" onClick={()=>setTab('Posting Queue')}>Open Posting Queue</button>}
@@ -413,8 +424,8 @@ export function AccountingPage() {
                   </select>
                 </label>
                 <label className="text-sm">Voucher date
-                  <input className={input} type="date" required min={boot.book.startDate}
-                    value={voucherDate} readOnly={kind==='opening'} onChange={e=>update('date',e.target.value)} />
+                  <DateInput className={input}  required min={boot.book.startDate}
+                    value={voucherDate} readOnly={kind==='opening'} onValueChange={dateValue => update('date',dateValue)} />
                 </label>
               </div>
               <p className="text-xs text-gray-500">
@@ -566,7 +577,7 @@ export function AccountingPage() {
                 <select className={input} required value={selected?a.bill:''}
                   onChange={e=>setAllocations(rows=>rows.map((r,x)=>x===index?{...r,bill:e.target.value,itemLine:''}:r))}>
                   <option value="">Select {againstReceipt?'invoice':'bill'}</option>
-                  {bills.map(d=><option key={d.id} value={d.id}>{d.number} ({d.date}) - {d.currency} {d.outstanding} outstanding</option>)}
+                  {bills.map(d=><option key={d.id} value={d.id}>{d.number} ({formatDisplayDate(d.date)}) - {d.currency} {d.outstanding} outstanding</option>)}
                 </select>
               </label>
               <label className="text-sm">Specific item (optional)
@@ -601,7 +612,7 @@ export function AccountingPage() {
           ].map(({ label, value, date }) => <div key={label} className="finance-metric">
             <dt>{label}</dt>
             <dd className="font-semibold tabular-nums">{value == null ? 'Unavailable' : money(Math.abs(Number(value))) + ' ' + report.currency + (Number(value) < 0 ? ' Cr' : Number(value) > 0 ? ' Dr' : '')}</dd>
-            <dd className="text-xs text-gray-500">{date}</dd>
+            <dd className="text-xs text-gray-500">{formatDisplayDate(date)}</dd>
           </div>)}
         </dl>}
         <Table rows={report.ledger}/><button className={button+' mt-3'} onClick={()=>exportCsv('ledger',report.ledger)}>Export ledger CSV</button><h3 className="mt-5 font-semibold">Party balances</h3><Table rows={report.partyBalances}/>{party && <PartyLedgerDetails report={report} party={party} />}</> : !error && <p role="status" className="text-sm text-gray-500">Loading ledger…</p>}</Card>}
@@ -625,7 +636,7 @@ export function AccountingPage() {
             setQueueInputs(current=>({...current,[q.source]:{...v,[key]:value}}));
           return <div className="mt-4 space-y-3 rounded-lg border p-4" key={q.source}>
             <h3 className="font-semibold">{stockName||item||String(p.number??q.source)}</h3>
-            <p className="text-sm text-gray-600">{[p.date,p.quantity,p.unit].filter(Boolean).join(' ')}</p>
+            <p className="text-sm text-gray-600">{[formatDisplayDate(String(p.date ?? '')),p.quantity,p.unit].filter(Boolean).join(' ')}</p>
             {needsCost&&<p className="text-sm text-gray-600">Enter the approved total cost for all {String(p.quantity)} {String(p.unit)} in {currency}. Use digits only.</p>}{(queueErrors[q.source]||q.error)&&<p role="alert" className="text-sm text-red-700">{queueErrors[q.source]||q.error}</p>}
             {!!p.receiptCostSource&&<p className="text-sm text-gray-700">Recorded receipt cost: <strong>{currency} {money(String(p.value))}</strong> · {String(p.receiptCostSource)}</p>}
             <details className="text-xs"><summary>Source details</summary><p>{q.source}</p><pre className="overflow-auto">{JSON.stringify(p,null,2)}</pre></details>

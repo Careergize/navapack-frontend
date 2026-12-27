@@ -82,7 +82,7 @@ export const AboutUsScreen: React.FC<AboutUsScreenProps> = ({ onNavigate, onRequ
               "Most packaging companies talk about recycling. We started as recyclers."
             </p>
             <p className="text-[#45464d] text-sm leading-relaxed">
-              NavaPack Solutions commenced production on 1 April 2021, with a primary focus on addressing
+              NavaPack Solutions commenced production on 01/04/2021, with a primary focus on addressing
               the growing challenge of plastic waste management. Our initial objective was to collect,
               process, and recycle plastic waste into reusable materials, contributing to a more responsible
               and circular approach to plastic use.

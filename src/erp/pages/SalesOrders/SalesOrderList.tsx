@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { SalesOrderApprovalButton } from './SalesOrderApprovalButton';
 import { useAuth } from '@erp/context/AuthContext';
 import { NewSalesOrderModal } from './NewSalesOrderModal';
@@ -36,13 +37,6 @@ const toTime = (d: string) => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-const formatDate = (d: string) => {
-  const t = Date.parse(d);
-  return Number.isNaN(t)
-    ? d
-    : new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-};
-
 const isThisMonth = (d: string) => {
   const t = new Date(d);
   const now = new Date();
@@ -53,7 +47,7 @@ function downloadCsv(rows: SalesOrder[]) {
   const escape = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
   const header = ["Order number", "Quotation", "Currency", "Customer Name", "Order Date", "Marketing Person Name", "Customer Type", "Requisition Order", "Item", "Quantity", "Unit", "Per Unit Price", "Total Price", "Order Total", "Status", "Job cards"];
   const lines = rows.flatMap((o) => (o.items?.length ? o.items : [undefined]).map((item) => [
-    o.orderNumber, o.quotationNumber ?? "", o.currency ?? "", o.customerName, o.date, o.marketingPersonName ?? "", o.customerType ?? "", o.requisitionOrder ?? "",
+    o.orderNumber, o.quotationNumber ?? "", o.currency ?? "", o.customerName, formatDisplayDate(o.date), o.marketingPersonName ?? "", o.customerType ?? "", o.requisitionOrder ?? "",
     item?.itemName ?? "", item?.quantity ?? "", item?.unit ?? "", item?.unitPrice ?? "", item?.totalPrice ?? "",
     o.orderTotal ?? "", o.status, o.jobCardIds.length,
   ].map(escape).join(",")));
@@ -236,7 +230,7 @@ export function SalesOrderList() {
         <Stat label="Created this month" value={stats.thisMonth} hint="New orders" />
       </section>
 
-      {canApproveOrder && <section className="space-y-3 rounded-card border border-amber-200 bg-amber-50/50 p-5" aria-label="Sales Order approval queue"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-navy">Sales Order approvals <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800">{pendingOrders.length} pending</span></h2><p className="mt-1 text-sm text-gray-600">Review direct orders here before approving them for fulfillment.</p></div><button disabled={loading} onClick={() => void reloadOrders()} className="rounded-card border bg-white px-3 py-2 text-sm">Refresh approvals</button></div>{pendingOrders.map(order => <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-white p-4"><div><p className="font-semibold text-navy">{order.orderNumber} · {order.customerName}</p><p className="mt-1 text-sm text-gray-500">{formatDate(order.date)} · {order.items?.length ?? 0} items · {order.currency} {order.orderTotal === undefined ? '—' : formatMoney(order.orderTotal)}</p></div><div className="flex flex-wrap items-center gap-2"><Link to={`/sales-orders/${order.id}`} className="rounded-card border px-3 py-2 text-sm text-navy">Review order</Link><SalesOrderApprovalButton order={order}/></div></div>)}{!loading && !pendingOrders.length && <p className="text-sm text-gray-500">No Sales Orders are waiting for approval.</p>}</section>}
+      {canApproveOrder && <section className="space-y-3 rounded-card border border-amber-200 bg-amber-50/50 p-5" aria-label="Sales Order approval queue"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-navy">Sales Order approvals <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800">{pendingOrders.length} pending</span></h2><p className="mt-1 text-sm text-gray-600">Review direct orders here before approving them for fulfillment.</p></div><button disabled={loading} onClick={() => void reloadOrders()} className="rounded-card border bg-white px-3 py-2 text-sm">Refresh approvals</button></div>{pendingOrders.map(order => <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-gray-200 bg-white p-4"><div><p className="font-semibold text-navy">{order.orderNumber} · {order.customerName}</p><p className="mt-1 text-sm text-gray-500">{formatDisplayDate(order.date)} · {order.items?.length ?? 0} items · {order.currency} {order.orderTotal === undefined ? '—' : formatMoney(order.orderTotal)}</p></div><div className="flex flex-wrap items-center gap-2"><Link to={`/sales-orders/${order.id}`} className="rounded-card border px-3 py-2 text-sm text-navy">Review order</Link><SalesOrderApprovalButton order={order}/></div></div>)}{!loading && !pendingOrders.length && <p className="text-sm text-gray-500">No Sales Orders are waiting for approval.</p>}</section>}
       {/* Toolbar */}
       <section aria-label="Filters" className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -335,7 +329,7 @@ export function SalesOrderList() {
                   <tr className={`group transition-colors hover:bg-emerald-50 ${expanded === order.id ? 'bg-emerald-50' : 'odd:bg-white even:bg-gray-50/50'}`}>
                     <td className="min-w-[180px] border-b border-gray-100 px-4 py-4 align-top">
                       <Link to={`/sales-orders/${order.id}`} className="whitespace-nowrap font-semibold text-navy hover:underline focus-visible:outline focus-visible:outline-2">{order.orderNumber}</Link>
-                      <p className="mt-1 text-xs text-gray-500">{formatDate(order.date)}</p>
+                      <p className="mt-1 text-xs text-gray-500">{formatDisplayDate(order.date)}</p>
                       <p className="mt-2 text-xs text-gray-500">{order.quotationNumber ? `${order.quotationNumber} · Rev ${order.quotationRevision ?? 1}` : 'Direct order'}</p>
                     </td>
                     <td className="min-w-[180px] max-w-[240px] border-b border-gray-100 px-4 py-4 align-top">

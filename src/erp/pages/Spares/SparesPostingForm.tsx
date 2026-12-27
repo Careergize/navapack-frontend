@@ -1,3 +1,4 @@
+import { FormInput } from '../../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { ENTRY_INPUT, SearchSelect } from '@erp/components/ui/SearchSelect';
 import { registerApi, REGISTER_UNITS } from '@erp/lib/registerApi';
@@ -35,7 +36,7 @@ export function SparesPostingForm({items,type,onSaved,onCancel,onBusyChange,allo
  const available=currentItem?.stock?.current_stock;
  const availableText=available==null?'Opening not set':available.includes('.')?available.replace(/0+$/,'').replace(/\.$/,''):available;
  const isOpening=!!item && type==='IN' && item.stock?.opening_stock==null && allowOpening;
- const field=(key:keyof typeof draft,label:string,inputType='text',required=false)=><label className="block text-sm" key={key}>{label}<input className={ENTRY_INPUT} type={inputType} required={required} min={inputType==='number'?(key==='quantity'&&!isOpening&&!creating?'0.000001':'0'):undefined} step={inputType==='number'?'0.000001':undefined} value={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}/></label>;
+ const field=(key:keyof typeof draft,label:string,inputType='text',required=false)=><label className="block text-sm" key={key}>{label}<FormInput className={ENTRY_INPUT} type={inputType} required={required} min={inputType==='number'?(key==='quantity'&&!isOpening&&!creating?'0.000001':'0'):undefined} step={inputType==='number'?'0.000001':undefined} value={draft[key]} onValueChange={dateValue => setDraft(d=>({...d,[key]:dateValue}))}/></label>;
  return <form className="space-y-4" onSubmit={async e=>{e.preventDefault();if(creating){
  if(pending.current||!canCreate)return;pending.current=true;setBusy(true);onBusyChange?.(true);setError('');
  try{const saved=await registerApi.save('spares',undefined,{...newSpare,is_active:true,creation_request_id:requestId.current,quantity:draft.quantity,quantity_date:draft.date,unit_cost:draft.unit_cost||null,supplier:draft.supplier,department:draft.department,storage_location:draft.storage_location});if(!saved?.id||saved.code!==newSpare.code||saved.stock?.current_stock==null)throw invalidSpareResponse();onSaved();}

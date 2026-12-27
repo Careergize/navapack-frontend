@@ -3,7 +3,7 @@ import type { JobProductionStage } from '@erp/types';
 
 export interface InventoryMachine {
   id: string; name: string; department: string; departmentId?: string; type: string; processIds: string[]; active: boolean;
-  notes?: string;
+  notes?: string; serviceStatus?: string;
 }
 export interface MachineRegister {
   machines: InventoryMachine[]; processes: JobProductionStage[]; canAdd: boolean; canEdit: boolean;
@@ -13,9 +13,14 @@ export interface MachineRegister {
 export async function fetchMachines() {
   return (await api.get<MachineRegister>('/machines/', { timeout: 15000 })).data;
 }
-export async function saveMachine(machine: Omit<InventoryMachine, 'id'>, id?: string) {
-  return id ? (await api.patch<InventoryMachine>(`/machines/${id}/`, machine, { timeout: 15000 })).data
-    : (await api.post<InventoryMachine>('/machines/', machine, { timeout: 15000 })).data;
+type MachineFields = Omit<InventoryMachine, 'id' | 'serviceStatus'>;
+
+export async function saveMachine(machine: MachineFields) {
+  return (await api.post<InventoryMachine>('/machines/', machine, { timeout: 15000 })).data;
+}
+
+export async function updateMachine(id: string, changes: Partial<MachineFields>) {
+  return (await api.patch<InventoryMachine>(`/machines/${id}/`, changes, { timeout: 15000 })).data;
 }
 
 export async function deleteMachine(id: string) {

@@ -1,3 +1,4 @@
+import { formatDisplayDate, formatDisplayDateTime } from '../../lib/formatDisplayDate';
 import { CheckCircle2, Circle, PauseCircle } from 'lucide-react';
 import { StatusBadge } from '@erp/components/ui/StatusBadge';
 import { JOB_STATUS_LABELS, PRODUCTION_STATUS_LABELS, currentLocation, orderedStages, productionStages } from '@erp/lib/jobCards';
@@ -5,7 +6,7 @@ import type { JobCard } from '@erp/types';
 
 export const JOB_BUTTON = 'inline-flex items-center justify-center gap-2 rounded-card border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-navy hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-navy disabled:opacity-50';
 export const JOB_PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-card bg-navy px-4 py-2 text-sm font-medium text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-navy disabled:opacity-50';
-export const jobDate = (value?: string) => !value ? 'Not recorded' : Number.isNaN(Date.parse(value)) ? value : new Date(value).toLocaleString('en-IN', value.length === 10 ? { day: '2-digit', month: 'short', year: 'numeric' } : { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export const jobDate = (value?: string) => value ? value.length === 10 ? formatDisplayDate(value) : formatDisplayDateTime(value) : 'Not recorded';
 export function JobStatus({ card }: { card: JobCard }) { return <StatusBadge status={JOB_STATUS_LABELS[card.status] ?? card.status} />; }
 export function JobFields({ fields }: { fields: [string, string][] }) {
   return <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-gray-500">{label}</dt><dd className="mt-1 break-words text-sm font-medium text-navy">{value || 'Not recorded'}</dd></div>)}</dl>;

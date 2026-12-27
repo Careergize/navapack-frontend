@@ -1,3 +1,4 @@
+import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { FormEvent, useState } from "react";
 import { Search } from "lucide-react";
 import { api } from "@erp/lib/api";
@@ -102,7 +103,7 @@ export function LegacyTrace() {
             {result.history.map((h, i) => (
               <div key={i} className="flex items-center justify-between text-sm">
                 <span className="text-ink">{h.label}</span>
-                <span className="text-gray-400">{h.timestamp}</span>
+                <span className="text-gray-400">{formatDisplayDate(h.timestamp)}</span>
               </div>
             ))}
           </div>

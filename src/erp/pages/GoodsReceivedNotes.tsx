@@ -1,3 +1,5 @@
+import { formatDisplayDate } from '../lib/formatDisplayDate';
+import { DateInput } from '../../components/DateInput';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@erp/lib/api';
@@ -50,7 +52,7 @@ export function GoodsReceivedNotes() {
     {demo ? <Card>Sign in with a Django account to record goods received.</Card> : <>
       <Card><div className="flex gap-3"><input className={`${field} max-w-md`} aria-label="Search loaded GRNs" placeholder="Find loaded GRNs by number, PO or supplier" value={query} onChange={e => setQuery(e.target.value)} /><button className="text-sm underline" disabled={loading} onClick={() => void load()}>Reload</button></div></Card>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
-      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['GRN number', 'Receipt date', 'Supplier', 'Purchase order', 'Received by'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(note => <tr className="border-b" key={note.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/goods-received-notes/${note.id}`}>{note.number}</Link></td><td className="p-3">{note.receipt_date}</td><td className="p-3">{note.supplier_name}</td><td className="p-3"><Link className="underline" to={`/purchase-orders/${note.purchase_order}`}>{note.po_number}</Link></td><td className="p-3">{note.receiver_name}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading GRNs…</p> : !filtered.length && !error ? <p className="p-5 text-slate-500">No matching goods received notes.</p> : null}{next && <button className="mt-3 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
+      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['GRN number', 'Receipt date', 'Supplier', 'Purchase order', 'Received by'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(note => <tr className="border-b" key={note.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/goods-received-notes/${note.id}`}>{note.number}</Link></td><td className="p-3">{formatDisplayDate(note.receipt_date)}</td><td className="p-3">{note.supplier_name}</td><td className="p-3"><Link className="underline" to={`/purchase-orders/${note.purchase_order}`}>{note.po_number}</Link></td><td className="p-3">{note.receiver_name}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading GRNs…</p> : !filtered.length && !error ? <p className="p-5 text-slate-500">No matching goods received notes.</p> : null}{next && <button className="mt-3 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
     </>}
   </div>;
 }
@@ -106,7 +108,7 @@ export function GoodsReceivedNoteEditor() {
     <fieldset disabled={saving || attempted} className="space-y-5 disabled:opacity-70">
       <Card><div className="grid gap-4 md:grid-cols-2">
         <Field label="Purchase Order *"><select required className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">Choose a purchase order</option>{orders.map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
-        <Field label="Receipt date *"><input required className={field} type="date" min={order?.order_date} max={today()} value={date} onChange={e => setDate(e.target.value)} /></Field>
+        <Field label="Receipt date *"><DateInput required className={field} min={order?.order_date} max={today()} value={date} onValueChange={dateValue => setDate(dateValue)} /></Field>
         <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order?.supplier_name ?? ''} /></Field>
         <Field label="Received by"><input className={`${field} bg-slate-50`} readOnly value={user?.name ?? ''} /></Field>
         <Field label="Authorized person (optional)"><input className={field} maxLength={200} value={authorized} onChange={e => setAuthorized(e.target.value)} /></Field>

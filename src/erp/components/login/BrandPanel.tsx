@@ -3,7 +3,7 @@ import { WovenBackground } from "./WovenBackground";
 
 export function BrandPanel() {
   return (
-    <section className="relative hidden min-h-screen overflow-hidden bg-navy text-white lg:flex lg:w-[55%] lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+    <section className="erp-login-brand relative hidden min-h-screen overflow-hidden bg-navy text-white lg:flex lg:w-[55%] lg:flex-col lg:justify-between lg:p-12 xl:p-16">
       <WovenBackground />
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full opacity-20" viewBox="0 0 700 900" preserveAspectRatio="none">
         <path d="M450 540C535 410 590 300 680 220M450 540C550 505 605 495 700 455M450 540C550 600 615 690 700 790" fill="none" stroke="#31A8E0" strokeDasharray="2 10" strokeWidth="1" />
@@ -12,7 +12,7 @@ export function BrandPanel() {
       </svg>
 
       <div className="relative z-10">
-        <div className="inline-flex rounded-xl bg-white px-5 py-3 shadow-xl shadow-black/10">
+        <div className="erp-login-logo inline-flex rounded-xl bg-white px-5 py-3 shadow-xl shadow-black/10">
           <img src="/erp-assets/Nava-logo.png" alt="Nava Pack" className="h-10 w-auto max-w-[220px] object-contain" />
         </div>
         <p className="mt-8 max-w-md text-sm font-medium uppercase tracking-[.28em] text-teal">Global Movement, Local Precision</p>

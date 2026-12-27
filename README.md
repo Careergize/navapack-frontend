@@ -37,8 +37,7 @@ HR/Marketing and ERP retain their existing account types and passwords. Use an
 existing ERP username or email in ERP Login. The HR account's department does not
 grant an ERP role. Both account sets can be managed through the combined Django
 admin. ERP sessions use their own access/refresh tokens and do not clear the
-HR/Marketing token on sign-out. Demo login remains disabled unless explicitly
-enabled using `VITE_ENABLE_MOCK_LOGIN=true`.
+HR/Marketing token on sign-out. ERP sign-in uses the configured Django backend.
 
 Validation: `npm run lint`, `npm run build`, and `npm run test:reports`.
 
