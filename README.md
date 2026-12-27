@@ -148,3 +148,9 @@ Project Manager and Production Manager logins include Sales Orders in navigation
 The Sales Order approvals queue lists saved orders awaiting approval, with review
 and confirmation actions. Approval records the manager and date, and creates the
 manufacturing Job Card once. Deploy backend migration erp.0022.
+
+New quotation drafts and revisions do not apply VAT. The quotation editor, settings,
+preview and manager review omit VAT controls and zero-VAT rows. Historical approved
+quotations retain their recorded amounts. Commercial line totals appear in a
+dedicated column alongside quantity, unit and unit price. Sales Orders retain their
+separate VAT and LED controls.
