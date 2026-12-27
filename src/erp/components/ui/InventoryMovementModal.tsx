@@ -29,14 +29,14 @@ export function InventoryMovementModal({ direction, title, options, categories, 
   const [kgPerCarton, setKgPerCarton] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [currency, setCurrency] = useState('UGX');
-  const [reference, setReference] = useState('');
+  const requestId=useRef(crypto.randomUUID());
+  const [reference, setReference] = useState(() => finishedGoods && direction === 'IN' ? `SIN-${requestId.current}` : '');
   const [remarks, setRemarks] = useState('');
   const [movementPurpose,setMovementPurpose]=useState<'transfer'|'waste'|'adjustment'>('transfer');
   const [customer, setCustomer] = useState('');
   const [pieces, setPieces] = useState('');
   const [error, setError] = useState('');
   const [saving,setSaving]=useState(false);
-  const requestId=useRef(crypto.randomUUID());
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -75,6 +75,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
     event.preventDefault();
     if (locked.current) return;
     if(saveBlockedReason){setError(saveBlockedReason);return;}
+    if(finishedGoods&&!reference.trim()){setError('Enter a stock movement reference. Stock IN starts with an automatically generated receipt reference.');return;}
     if (rawMaterials && direction === 'IN' && !sourceCategory) { setError('Select Local or Imported.'); return; }
     if (rawMaterials && (!selectedUnit || (!byBag && selectedUnit !== selected?.unit))) { setError('Select the material’s inventory unit from Units.'); return; }
     if (byBag && bagKg === null) { setError('Enter a positive whole number of bags and kg per bag with up to six decimals.'); return; }
@@ -141,7 +142,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
         </div>
         {finishedGoods && direction === 'OUT' && <label className="block text-sm text-gray-600">Customer / Destination<input value={customer} onChange={event => setCustomer(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label>}
         {finishedGoods&&direction==='OUT'&&<label className="block text-sm">Non-sales Stock OUT purpose<select className={ENTRY_INPUT} value={movementPurpose} onChange={e=>setMovementPurpose(e.target.value as typeof movementPurpose)}><option value="transfer">Transfer</option><option value="waste">Waste</option><option value="adjustment">Approved adjustment (Admin confirmation)</option></select><span className="text-xs">Customer sales must use confirmed Sales Order dispatch. Adjustments require Admin approval, reference and reason.</span></label>}
-        <label className="block text-sm text-gray-600">Reference<input value={reference} onChange={event => setReference(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label>
+        <label className="block text-sm text-gray-600">Reference{finishedGoods ? ' *' : ''}<input required={finishedGoods} value={reference} onChange={event => setReference(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label>
         <label className="block text-sm text-gray-600">Remarks<textarea value={remarks} onChange={event => setRemarks(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label>
         {saveBlockedReason&&<p role="status" className="text-sm text-amber-800">{saveBlockedReason}</p>}{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2 flex-wrap max-w-full"><button type="button" onClick={onClose} className="rounded-card border border-gray-200 px-4 py-2 text-sm">Cancel</button><button type="submit" disabled={saving||!!saveBlockedReason} className="rounded-card bg-navy px-4 py-2 text-sm font-medium text-white">{saving?'Saving…':`Save Stock ${direction}`}</button></div>
