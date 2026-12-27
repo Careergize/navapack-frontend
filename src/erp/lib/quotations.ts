@@ -38,6 +38,9 @@ export function quotationStatusClass(status: QuotationStatus): string {
   return 'bg-gray-100 text-gray-800';
 }
 export function quotationEvent(user: User, type: string, description: string): QuotationEvent { return { id: crypto.randomUUID(), at: new Date().toISOString(), user: user.name, userId: user.id, type, description }; }
+export function quotationWithoutLevies(q: Quotation): Quotation {
+  return { ...q, taxRate: 0, taxMode: 'exclusive', lines: q.lines.map(({ led: _led, ledSnapshot: _snapshot, ...line }) => line) };
+}
 export function createQuotation(company: CompanySettings, all: Quotation[], user: User): Quotation {
   if (!QUOTATION_EDIT_ROLES.includes(user.role)) throw new Error('Your role cannot create quotations.');
   const id = crypto.randomUUID(); const date = today();
@@ -73,7 +76,7 @@ export function validateQuotationSources(q: Quotation, estimates: CostEstimate[]
     const e = estimates.find(e => e.id === line.estimateId);
     const approvedPrice = e ? quotedCostPrice(e, q) : undefined;
     const latest = Math.max(...versions.filter(m => m.id === line.modelId).map(m => m.revision ?? 1));
-    if (!e || e.revision !== line.estimateRevision || !matchesQuotationCost(e, q, line) || latest !== line.modelRevision || (!line.manualPriceOverride && Math.abs((approvedPrice ?? 0) - line.unitPrice) > 1e-9) || (e.totals.led !== undefined && JSON.stringify(e.totals.led) !== JSON.stringify(line.ledSnapshot))) throw new Error('Custom model/costing/quantity/price changed or is not approved. Revise/review this quotation and explicitly apply the approved price.');
+    if (!e || e.revision !== line.estimateRevision || !matchesQuotationCost(e, q, line) || latest !== line.modelRevision || (!line.manualPriceOverride && Math.abs((approvedPrice ?? 0) - line.unitPrice) > 1e-9) || (line.ledSnapshot !== undefined && e.totals.led !== undefined && JSON.stringify(e.totals.led) !== JSON.stringify(line.ledSnapshot))) throw new Error('Custom model/costing/quantity/price changed or is not approved. Revise/review this quotation and explicitly apply the approved price.');
   });
 }
 export function submitQuotation(q: Quotation, estimates: CostEstimate[], models: Model[], user: User, date = today()): Quotation {
@@ -107,7 +110,7 @@ export function publicQuotation(q: Quotation) {
 export function reviseQuotation(q: Quotation, all: Quotation[], company: CompanySettings, user: User, duplicate = false): Quotation {
   if (!QUOTATION_EDIT_ROLES.includes(user.role) || (!duplicate && ['Converted to Sales Order', 'Superseded'].includes(q.status))) throw new Error('Revise the current unconverted quotation, or duplicate into a new offer.');
   const fresh = createQuotation(company, all, user);
-  return { ...fresh, salesOrderId: duplicate ? undefined : q.salesOrderId, generationKey: duplicate ? undefined : q.generationKey, rootId: duplicate ? fresh.rootId : q.rootId, number: duplicate ? fresh.number : q.number, revision: duplicate ? 1 : Math.max(...all.filter(n => n.rootId === q.rootId).map(n => n.revision)) + 1, previousId: duplicate ? undefined : q.id, documentType: q.documentType, validityDays: q.validityDays, validUntil: addDays(fresh.date, q.validityDays), deliveryDays: q.deliveryDays, currency: q.currency, taxRate: 0, taxMode: 'exclusive', discount: q.discount, customer: structuredClone(q.customer), terms: structuredClone(q.terms), salesRepresentative: q.salesRepresentative, lines: structuredClone(q.lines).map(l => duplicate ? { ...l, id: crypto.randomUUID(), led:undefined,ledSnapshot:undefined, estimateId: undefined, estimateRevision: undefined, unitPrice: l.type === 'custom' ? 0 : l.unitPrice } : l), events: [quotationEvent(user, duplicate ? 'Duplicated' : 'Revision created', `From ${q.number} revision ${q.revision}; prior commercial content retained.`)] };
+  return { ...fresh, salesOrderId: duplicate ? undefined : q.salesOrderId, generationKey: duplicate ? undefined : q.generationKey, rootId: duplicate ? fresh.rootId : q.rootId, number: duplicate ? fresh.number : q.number, revision: duplicate ? 1 : Math.max(...all.filter(n => n.rootId === q.rootId).map(n => n.revision)) + 1, previousId: duplicate ? undefined : q.id, documentType: q.documentType, validityDays: q.validityDays, validUntil: addDays(fresh.date, q.validityDays), deliveryDays: q.deliveryDays, currency: q.currency, taxRate: 0, taxMode: 'exclusive', discount: q.discount, customer: structuredClone(q.customer), terms: structuredClone(q.terms), salesRepresentative: q.salesRepresentative, lines: structuredClone(q.lines).map(({ led: _led, ledSnapshot: _snapshot, ...l }) => duplicate ? { ...l, id: crypto.randomUUID(), led:undefined,ledSnapshot:undefined, estimateId: undefined, estimateRevision: undefined, unitPrice: l.type === 'custom' ? 0 : l.unitPrice } : l), events: [quotationEvent(user, duplicate ? 'Duplicated' : 'Revision created', `From ${q.number} revision ${q.revision}; prior commercial content retained.`)] };
 }
 export function quotationConversionDraft(q: Quotation, customerId: string, requiredDate: string, orders: SalesOrder[], estimates: CostEstimate[], models: Model[], date = today()): SalesOrderDraft {
   if (orders.some(o => o.quotationId === q.rootId)) throw new Error('This quotation already has a Sales Order.');

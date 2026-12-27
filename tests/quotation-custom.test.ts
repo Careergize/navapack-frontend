@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COMPANY_DEFAULTS, createQuotation, blankQuotationLine, validateQuotation, validateQuotationSources, quotationTotals } from '../src/erp/lib/quotations';
+import { COMPANY_DEFAULTS, quotationWithoutLevies, createQuotation, blankQuotationLine, validateQuotation, validateQuotationSources, quotationTotals } from '../src/erp/lib/quotations';
 import { calculateConfiguredLED } from '../src/erp/lib/led';
 test('custom quotations support new items, LED and terms without VAT', () => {
  const q = createQuotation(COMPANY_DEFAULTS, [], { id: 'test', name: 'Test', role: 'admin' } as any);
@@ -40,3 +40,17 @@ test('submission validation identifies the missing sales representative', () => 
  q.salesRepresentative = 'Sabir';
  assert.doesNotThrow(() => validateQuotation(q));
 });
+
+ test('editable quotation cleanup removes LED without changing historical source or entered prices', () => {
+  const q = createQuotation(COMPANY_DEFAULTS, [], { id: 'test', name: 'Test', role: 'admin' } as any);
+  const led = { applies: true, eligibleWeightKG: 10, percentageBase: 'net-selling' as const, usdToUGX: 3700, fxDate: q.date, vatOnLED: true };
+  q.lines = [{ ...blankQuotationLine(), description: 'Bag', unit: 'kg', quantity: 10, unitPrice: 1000, led, ledSnapshot: calculateConfiguredLED(led, 10000, undefined, 'UGX') }];
+  const clean = quotationWithoutLevies(q);
+  assert.equal(clean.lines[0].led, undefined);
+  assert.equal(clean.lines[0].ledSnapshot, undefined);
+  assert.equal(clean.lines[0].unitPrice, 1000);
+  assert.equal(quotationTotals(clean).tax, 0);
+  assert.equal(quotationTotals(clean).led ?? 0, 0);
+  assert.equal(quotationTotals(clean).total, 10000);
+  assert.ok(q.lines[0].ledSnapshot);
+ });

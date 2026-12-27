@@ -154,3 +154,7 @@ preview and manager review omit VAT controls and zero-VAT rows. Historical appro
 quotations retain their recorded amounts. Commercial line totals appear in a
 dedicated column alongside quantity, unit and unit price. Sales Orders retain their
 separate VAT and LED controls.
+
+New quotation drafts and revisions also omit LED controls and charges. Editing or
+saving a new quotation removes inherited LED inputs/snapshots; Sales Orders keep
+their separate VAT/LED workflow. Historical approved offers retain their amounts.

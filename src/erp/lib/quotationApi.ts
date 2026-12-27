@@ -1,5 +1,5 @@
 import { api } from './api';
-import { COMPANY_DEFAULTS, publicQuotation, quotationTotals, type Quotation } from './quotations';
+import { COMPANY_DEFAULTS, quotationWithoutLevies, publicQuotation, quotationTotals, type Quotation } from './quotations';
 
 export interface SavedDraft {
   id: string; version: number; editor_data: Quotation; created_by: string; created_by_name: string; updated_at: string;
@@ -30,7 +30,7 @@ export function quotationFromDraft(record: SavedDraft): Quotation {
 }
 
 export async function saveQuotationDraft(quotation: Quotation): Promise<SavedDraft> {
-  const { data } = await api.post<SavedDraft>('/quotation-drafts/', { editor_data: quotation, expected_version: quotation.draftVersion ?? 0 });
+  const { data } = await api.post<SavedDraft>('/quotation-drafts/', { editor_data: quotationWithoutLevies(quotation), expected_version: quotation.draftVersion ?? 0 });
   return data;
 }
 
@@ -47,7 +47,7 @@ export async function loadQuotationDrafts(): Promise<Quotation[]> {
 export async function saveQuotationSnapshot(quotation: Quotation) {
   const customerId = quotation.customer.customerId;
   const { data } = await api.post('/quotations/', {
-    ...publicQuotation(quotation), source_id: quotation.id, discount: quotation.discount,
+    ...publicQuotation(quotationWithoutLevies(quotation)), source_id: quotation.id, discount: quotation.discount,
     ...(customerId?.startsWith('db:') ? { customer_id: Number(customerId.slice(3)) } : {}),
   });
   return data;
