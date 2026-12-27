@@ -135,9 +135,9 @@ export function StockPage() {
       <div className="flex items-center gap-2 flex-wrap max-w-full">{user?.role === "admin" ? <button type="button" disabled={!!stockSaveBlocked} onClick={() => setDirection('IN')} className={BUTTON+' disabled:opacity-50'}><ArrowDownToLine size={16} />Stock IN</button> : <Link to="/job-cards" className={BUTTON}><ArrowDownToLine size={16} />Receive Approved Batch</Link>}</div>
     </header>
     {stockSaveBlocked&&<Card><p role={stockAccess.error?'alert':'status'}>{stockSaveBlocked}</p>{stockAccess.error&&stockAccess.retry&&<button type="button" className="mt-2 underline" onClick={stockAccess.retry}>Retry loading stock records</button>}</Card>}
-    <section aria-label="Stock summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4 print:hidden">{kpis.map(card => <Card key={card.label}><p className="text-sm text-gray-500">{card.label}</p><p className="mt-1 text-2xl font-semibold text-navy">{card.value}</p><p className="mt-1 text-xs text-gray-500">{card.hint}</p></Card>)}</section>
+    {tab !== 'cop' && <section aria-label="Stock summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4 print:hidden">{kpis.map(card => <Card key={card.label}><p className="text-sm text-gray-500">{card.label}</p><p className="mt-1 text-2xl font-semibold text-navy">{card.value}</p><p className="mt-1 text-xs text-gray-500">{card.hint}</p></Card>)}</section>}
     {notice && <p role="status" className="rounded-card bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</p>}
-    <details className="rounded-card border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Stock alerts, product conversions & costing summary</summary><StockIntelligence/></details>
+    {tab !== 'cop' && <details className="rounded-card border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Stock alerts, product conversions & costing summary</summary><StockIntelligence/></details>}
     <div role="tablist" aria-label="Stock views" className="flex gap-6 border-b border-gray-200 print:hidden flex-wrap max-w-full">{TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`stock-tab-${id}`} aria-selected={tab === id} aria-controls={`stock-panel-${id}`} onClick={() => { setTab(id); resetList(); }} className={`-mb-px border-b-2 pb-3 text-sm font-medium ${tab === id ? 'border-navy text-navy' : 'border-transparent text-gray-500 hover:text-navy'}`}>{label}</button>)}</div>
     <div className="flex flex-wrap items-end gap-3 print:hidden">
     {canAddFinishedCategory && (addingCategory ? (
@@ -213,7 +213,7 @@ export function StockPage() {
       {(tab === 'movements' || tab === 'report') && <select aria-label="Movement type" value={movementType} onChange={event => { setMovementType(event.target.value); resetList(); }} className={`${ENTRY_INPUT} !w-auto`}><option value="all">IN and OUT</option><option value="IN">IN only</option><option value="OUT">OUT only</option></select>}
       {tab === 'report' && <label className="flex items-center gap-2 text-sm text-gray-500">Month<input aria-label="Report month" type="month" value={month} onChange={event => { if (event.target.value) setMonth(event.target.value); setExpanded(null); }} className={ENTRY_INPUT} /></label>}
     </div>
-    <p className="text-xs text-gray-500">Packing retains the workbook’s packing stock groups in kg, separately from packed bag variants in cartons. Its May 2026 template has no recorded quantities. Carrier and Flat Bag movements are dated September, with two Flat Bag entries on October 1.</p>
+    {tab !== 'cop' && <p className="text-xs text-gray-500">Packing retains the workbook’s packing stock groups in kg, separately from packed bag variants in cartons. Its May 2026 template has no recorded quantities. Carrier and Flat Bag movements are dated September, with two Flat Bag entries on October 1.</p>}
     <div role="tabpanel" id={`stock-panel-${tab}`} aria-labelledby={`stock-tab-${tab}`} className="space-y-4">
       {tab === 'report' && <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-navy">Finished goods — {from && to ? `${from} to ${to}` : month}</h2><p className="mt-1 text-xs text-gray-500">Closing = Opening + Total IN − Total OUT. Expand a product for daily movements. IN/OUT filter narrows details; balance totals always include both.</p></div><div className="flex gap-2 print:hidden flex-wrap max-w-full"><button type="button" onClick={exportReport} className={BUTTON}><Download size={16} />Export CSV</button><button type="button" onClick={() => { setLimit(products.length); requestAnimationFrame(() => window.print()); }} className={BUTTON}><Printer size={16} />Print report</button></div></div>}
       {tab === 'cop' && <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements} />}
@@ -235,7 +235,7 @@ export function StockPage() {
               : null;
             const available = row.currentStock === null ? null : row.currentStock - reserved(ledger, product.id);
             const totalAmount = available !== null && kgPerCarton !== undefined && cartonPrice !== null
-              ? available * kgPerCarton * cartonPrice
+              ? available * cartonPrice
               : null;
             const daily = finishedMovements.filter(movement => movement.productId === product.id && (from && to ? movement.date >= from && movement.date <= to : movement.date.startsWith(month)) && (movementType === 'all' || movement.type === movementType)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
             return <Fragment key={product.id}>

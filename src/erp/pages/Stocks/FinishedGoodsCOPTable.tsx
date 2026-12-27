@@ -30,9 +30,9 @@ export function FinishedGoodsCOPTable({ products, categories, revision }: { prod
   const selected = products.map(product => ({ product, row: byId.get(product.id) })).sort((a,b) => {
     const categoryOrder:Record<string,number>={'flat-bags':0,'carrier-bags':1,packing:2};
     const category=(categoryOrder[a.product.category]??3)-(categoryOrder[b.product.category]??3);
-    return category || a.product.subgroup.localeCompare(b.product.subgroup) || a.product.sourceRow-b.product.sourceRow;
+    return category || a.product.sourceRow-b.product.sourceRow;
   });
-  const incomplete = selected.filter(({row}) => !row || row.totalCOP === null).length;
+  const incomplete = selected.filter(({row}) => !row || row.totalCOP === null || row.missing.length > 0).length;
   const total = selected.reduce((sum,{row}) => sum + Number(row?.totalCOP ?? 0),0);
   const exportCsv = () => {
     const rows: (string|number|null)[][] = [columns.slice(0,-1), ...selected.map(({product:p,row:r}) => [p.customer,finishedGoodName(p),categories[p.category]??p.category,p.size,p.brand,p.packingSize,r?.quantity??null,p.unit,...values.slice(1).map(key => r?.[key]??null)])];
