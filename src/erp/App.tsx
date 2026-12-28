@@ -1,3 +1,5 @@
+import { DispatchPrint } from '@erp/pages/SalesOrders/DispatchPrint';
+import { WorkInProgress } from '@erp/pages/Stocks/WorkInProgress';
 import { ErpTableSearch } from '@erp/components/ui/ErpTableSearch';
 import { TableInteractions } from '@erp/components/ui/TableInteractions';
 import { FinishedGoodsDailyReport } from '@erp/pages/Stocks/FinishedGoodsDailyReport';
@@ -108,10 +110,12 @@ function AppRoutes() {
         <Route path="/purchase-orders/new" element={<PurchaseOrderEditor />} />
         <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
         <Route path="/sales-orders/new" element={<SalesOrderList />} />
+        <Route path="/sales-orders/:id/dispatch/:dispatchId/print" element={<DispatchPrint />} />
         <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
         <Route path="/job-cards" element={<JobCardList />} />
         <Route path="/job-cards/:id" element={<JobCardDetail />} />
         <Route path="/stock" element={<StockPage />} />
+        <Route path="/stock/work-in-progress" element={<WorkInProgress />} />
         <Route path="/stock/daily-movements" element={<FinishedGoodsDailyReport />} />
         <Route path="/raw-materials" element={<RawMaterialPage />} />
         <Route path="/machine-production" element={<MachineProduction />} />

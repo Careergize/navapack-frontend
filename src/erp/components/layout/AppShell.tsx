@@ -48,6 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/qc", label: "Quality Control", icon: ClipboardList, roles: QC_VIEW_ROLES },
   { to: "/job-cards", label: "Job Cards", icon: ClipboardList, roles: ["receptionist", "production_manager", "store_keeper", "production_operator", "admin"] },
   { to: "/stock", label: "Finished Goods", icon: Boxes, roles: ["store_keeper", "admin"] },
+  { to: "/stock/work-in-progress", label: "Work in Progress", icon: Boxes, roles: ["admin"] },
   { to: "/raw-materials", label: "Raw Material", icon: Package, roles: ["store_keeper", "admin"] },
   { to: "/spares", label: "Spares", icon: Package, roles: ["store_keeper", "admin"] },
   { to: "/consumables", label: "Consumables", icon: Package, roles: ["store_keeper", "admin"] },
@@ -86,7 +87,7 @@ const NAV_GROUPS = [
   { label: "Sales", routes: ["/quotations", "/sales-orders", "/job-cards"] },
   { label: "Procurement", routes: ["/procurement", "/purchase-orders", "/goods-received-notes"] },
   { label: "Production", routes: ["/qc", "/finance/quality"] },
-  { label: "Inventory", routes: ["/stock", "/raw-materials", "/machines", "/machine-preventives", "/machine-production", "/spares", "/consumables", "/recycling"] },
+  { label: "Inventory", routes: ["/stock", "/stock/work-in-progress", "/raw-materials", "/machines", "/machine-preventives", "/machine-production", "/spares", "/consumables", "/recycling"] },
   { label: "Finance & Tracking", routes: ["/account-erp", "/costing", "/track-trace"] },
 ];
 

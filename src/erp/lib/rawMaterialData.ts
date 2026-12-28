@@ -19,6 +19,7 @@ export interface RawMaterial {
   sourceClosingStock?: number | null;
 }
 export interface RawMaterialMovement {
+  costingId?: string;
   bagCount?: number | null;
   kgPerBag?: string | null;
   sourceCategory?: 'LOCAL' | 'IMPORTED' | null;

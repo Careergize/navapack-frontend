@@ -1,3 +1,4 @@
+import { amountInWords } from '@erp/lib/invoices';
 import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { DateInput } from '../../components/DateInput';
 import { FormEvent, useEffect, useState } from 'react';
@@ -14,10 +15,20 @@ interface ReceiptLine {
   previously_received: string; quantity_received: string; damaged_quantity: string;
   missing_quantity: string; quantity_accepted: string; remarks: string;
 }
+const receiptPrintFields = [
+  ['reference', 'Reference number'], ['other_references', 'Other references'], ['consignee_name', 'Consignee name'],
+  ['consignee_address', 'Consignee address'], ['consignee_tax_id', 'Consignee TIN'], ['consignee_contact', 'Consignee contact'],
+] as const;
+type PrintFields = Partial<Record<typeof receiptPrintFields[number][0], string>> & { reference_date?: string | null };
+type PrintDetails = PrintFields & {
+  company: { legalName: string; address: string; tin: string; email: string; telephone: string };
+  supplier_address: string; supplier_contact: string; currency: string;
+  lines: { rate: string; amount: string }[]; total: string;
+};
 interface GRN {
   id: number; number: string; purchase_order: number; po_number: string; supplier_name: string;
   receipt_date: string; received_by: number; receiver_name: string; authorized_person: string;
-  notes: string; lines: ReceiptLine[];
+  notes: string; lines: ReceiptLine[]; print_details?: PrintDetails;
 }
 interface Entry { purchase_line: number; quantity_received: string; damaged_quantity: string; missing_quantity: string; remarks: string }
 interface Page<T> { results: T[]; next: string | null; can_create: boolean }
@@ -64,6 +75,7 @@ export function GoodsReceivedNoteEditor() {
   const [orders, setOrders] = useState<Order[]>([]), [next, setNext] = useState<string | null>(null);
   const [selected, setSelected] = useState(params.get('po') ?? ''), [order, setOrder] = useState<Order | null>(null);
   const [rows, setRows] = useState<Entry[]>([]), [date, setDate] = useState(today);
+  const [printFields, setPrintFields] = useState<PrintFields>({});
   const [authorized, setAuthorized] = useState(''), [notes, setNotes] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
   const [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
@@ -97,7 +109,7 @@ export function GoodsReceivedNoteEditor() {
     if (!entries.length) { setError('Enter a received or missing quantity for at least one PO item.'); return; }
     setError(''); setSaving(true); setAttempted(true);
     try {
-      const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order.id, receipt_date: date, authorized_person: authorized, notes, lines: entries }, { timeout: 20000 });
+      const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order.id, receipt_date: date, authorized_person: authorized, notes, lines: entries, print_fields: printFields }, { timeout: 20000 });
       await reloadFinished(); navigate(`/goods-received-notes/${data.id}`);
     } catch (cause) { setError(errorText(cause)); } finally { setSaving(false); }
   }
@@ -112,6 +124,12 @@ export function GoodsReceivedNoteEditor() {
         <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order?.supplier_name ?? ''} /></Field>
         <Field label="Received by"><input className={`${field} bg-slate-50`} readOnly value={user?.name ?? ''} /></Field>
         <Field label="Authorized person (optional)"><input className={field} maxLength={200} value={authorized} onChange={e => setAuthorized(e.target.value)} /></Field>
+        {receiptPrintFields.map(([key, label]) => <Field key={key} label={label}>
+          <input className={field} value={printFields[key] ?? ''} placeholder="Use receipt default"
+            onChange={event => setPrintFields(previous => ({ ...previous, [key]: event.target.value }))} />
+        </Field>)}
+        <Field label="Reference date"><DateInput className={field} value={printFields.reference_date ?? ''}
+          onValueChange={value => setPrintFields(previous => ({ ...previous, reference_date: value || null }))} /></Field>
         <Field label="Receipt notes"><textarea className={field} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       </div></Card>
       {loading && <p role="status">Loading purchase orders…</p>}
@@ -137,10 +155,46 @@ export function GoodsReceivedNoteDetail() {
   return <div className="grn-document space-y-5">
     <div className="grn-no-print flex flex-wrap items-center justify-between gap-3 max-w-full"><Link className="text-sm text-teal underline" to="/goods-received-notes">← Goods Received Notes</Link>{note && <button className={button} onClick={() => window.print()}>Print GRN</button>}</div>
     {error ? <Card><p role="alert">{error}</p><button className="underline" onClick={() => setAttempt(value => value + 1)}>Retry</button></Card> : !note ? <p role="status">Loading GRN…</p> : <>
+      {note.print_details && <ReceiptPrint note={note} details={note.print_details} />}
+      <div className="grn-no-print space-y-4">
       <Card><p className="text-sm uppercase tracking-widest text-slate-500">Nava Pack · Goods Received Note</p><h1 className="mt-2 break-all text-2xl font-semibold text-navy">{note.number}</h1><dl className="mt-5 grid gap-4 text-sm md:grid-cols-2">{[['Date of receipt', note.receipt_date], ['Supplier', note.supplier_name], ['PO number', note.po_number], ['Received by', note.receiver_name], ['Authorized person', note.authorized_person || '—'], ['Notes', note.notes || '—']].map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{value}</dd></div>)}</dl></Card>
       <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b"><tr>{['Item / description', 'Unit', 'Ordered', 'Previously received', 'Received', 'Damaged', 'Missing', 'Added to Stock', 'Remarks'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{note.lines.map(line => <tr className="border-b" key={line.purchase_line}>{[line.stock_label || line.description, line.unit, line.quantity_ordered, line.previously_received, line.quantity_received, line.damaged_quantity, line.missing_quantity, line.quantity_accepted, line.remarks || '—'].map((value, index) => <td className="p-2" key={index}>{value}</td>)}</tr>)}</tbody></table></div><p className="mt-4 text-sm text-slate-500">Stock IN includes received quantities minus damaged goods. Missing goods remain outstanding.</p></Card>
+      </div>
       <div className="grn-no-print flex gap-4 text-sm text-teal underline flex-wrap max-w-full"><Link to={`/purchase-orders/${note.purchase_order}`}>View Purchase Order</Link><Link to="/stock">View Stock</Link></div>
-      <style>{'@media print { @page { size: A4 landscape; margin: 12mm; } aside, header, nav, .grn-no-print { display: none !important; } main { width: 100% !important; padding: 0 !important; } body { background: white !important; } .overflow-hidden, .grn-document .overflow-x-auto { overflow: visible !important; } .grn-document table { width: 100%; table-layout: fixed; font-size: 10px; } .grn-document td, .grn-document th { overflow-wrap: anywhere; } .grn-document tr { break-inside: avoid; } }'}</style>
+      <style>{'@media print { @page { size: A4 portrait; margin: 12mm; } aside, header, nav, .grn-no-print { display: none !important; } main { width: 100% !important; padding: 0 !important; } body { background: white !important; } .overflow-hidden, .grn-document .overflow-x-auto { overflow: visible !important; } .grn-document table { width: 100%; table-layout: fixed; font-size: 10px; } .grn-document td, .grn-document th { overflow-wrap: anywhere; } .grn-document tr { break-inside: avoid; } }'}</style>
     </>}
   </div>;
+}
+
+function ReceiptPrint({ note, details }: { note: GRN; details: PrintDetails }) {
+  const money = (value: string) => `${details.currency} ${Number(value).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`;
+  const totals = new Map<string, number>();
+  for (const line of note.lines) totals.set(line.unit, (totals.get(line.unit) ?? 0) + Number(line.quantity_received));
+  return <section className="space-y-3 rounded border bg-white p-4 text-sm">
+    <h1 className="text-center text-lg font-semibold">Receipt Note</h1>
+    <div className="grid grid-cols-2 gap-3 border p-3">
+      <div><strong>{details.company.legalName}</strong><p className="whitespace-pre-line">{details.company.address}</p>
+        <p>TIN {details.company.tin}</p><p>{details.company.email}</p></div>
+      <div><p>Receipt Note No. {note.number}</p><p>Dated {formatDisplayDate(note.receipt_date)}</p>
+        <p>Reference {details.reference} {formatDisplayDate(details.reference_date ?? undefined)}</p><p>Other references {details.other_references || '?'}</p></div>
+      <div><strong>Consignee (Ship to)</strong><p>{details.consignee_name}</p><p className="whitespace-pre-line">{details.consignee_address}</p>
+        <p>{details.consignee_tax_id && `TIN ${details.consignee_tax_id}`}</p><p>{details.consignee_contact}</p></div>
+      <div><strong>Supplier (Bill from)</strong><p>{note.supplier_name}</p><p className="whitespace-pre-line">{details.supplier_address}</p>
+        <p>{details.supplier_contact}</p></div>
+    </div>
+    <table data-custom-search className="w-full border-collapse border text-left">
+      <thead><tr>{['No.', 'Description of goods', 'Quantity', 'Rate', 'Per', 'Amount'].map(label =>
+        <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
+      <tbody>{note.lines.map((line, index) => <tr key={line.purchase_line}>
+        {[index + 1, line.description, `${line.quantity_received} ${line.unit}`, money(details.lines[index].rate), line.unit,
+          money(details.lines[index].amount)].map((value, cell) => <td className="border p-2" key={cell}>{value}</td>)}
+      </tr>)}</tbody>
+      <tfoot><tr><th scope="row" colSpan={2} className="border p-2">Total</th>
+        <td className="border p-2">{[...totals].map(([unit, quantity]) => `${quantity.toLocaleString('en', { maximumFractionDigits: 3 })} ${unit}`).join(' ? ')}</td>
+        <td colSpan={2} className="border p-2" /><td className="border p-2">{money(details.total)}</td></tr></tfoot>
+    </table>
+    <p>Amount chargeable in words: {amountInWords(Number(details.total), details.currency)}</p>
+    <div className="flex justify-between border-t pt-4"><p>Received by {note.receiver_name}</p>
+      <p className="text-right">For {details.company.legalName}<br />{note.authorized_person || '________________'}<br />Authorised Signatory</p></div>
+  </section>;
 }
