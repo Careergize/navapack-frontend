@@ -7,7 +7,7 @@ import { FolderTree, BookOpen, Tags, Coins, Files, Plus } from 'lucide-react';
 import { Card } from '@erp/components/ui/Card';
 import { FinanceTable } from './FinanceInsights';
 
-export type FinanceGroup={id:number;name:string;kind:string;parent_id:number|null};
+export type FinanceGroup={id:number;name:string;alias?:string;kind:string;parent_id:number|null};
 export type FinanceCurrency=CurrencyDisplay;
 export type FinanceVoucherType={id:number;name:string;base_kind:string};
 export type FinanceMasterData={erpCustomers?:{id:number;name:string}[];canCreateErpCustomer?:boolean;groups?:FinanceGroup[];costCategories?:{id:number;name:string}[];currencies?:FinanceCurrency[];voucherTypes?:FinanceVoucherType[]};
@@ -20,12 +20,12 @@ export function groupPath(group:FinanceGroup,groups:FinanceGroup[]):string {
   while(parent&&!seen.has(parent.id)){seen.add(parent.id);names.unshift(parent.name);parent=groups.find(g=>g.id===parent!.parent_id);}
   return names.join(' › ');
 }
-export function FinanceMasters({data,accounts,parties,canWrite,canConfigure,busy,onSave,onImport}:{
-  data:FinanceMasterData;accounts:Ledger[];parties:Party[];canWrite:boolean;canConfigure:boolean;busy:boolean;
+export function FinanceMasters({initialSection='groups',data,accounts,parties,canWrite,canConfigure,busy,onSave,onImport}:{
+  initialSection?:string;data:FinanceMasterData;accounts:Ledger[];parties:Party[];canWrite:boolean;canConfigure:boolean;busy:boolean;
   onSave:(kind:string,payload:Record<string,unknown>)=>Promise<boolean>;onImport:()=>void;
 }) {
-  const [tab,setTab]=useState('groups');
-  const [group,setGroup]=useState({name:'',kind:'expense',parent:''});
+  const [tab,setTab]=useState(initialSection);
+  const [group,setGroup]=useState({name:'',alias:'',kind:'expense',parent:''});
   const [ledger,setLedger]=useState({name:'',code:'',type:'account',kind:'expense',group:'',cash:false,makeSalesCustomer:!!data.canCreateErpCustomer,customerType:'B2B',creationKey:crypto.randomUUID()});
   const [link,setLink]=useState({party:'',target:'',customerType:'B2B',creationKey:crypto.randomUUID()});
   const [category,setCategory]=useState('');
@@ -57,7 +57,7 @@ export function FinanceMasters({data,accounts,parties,canWrite,canConfigure,busy
   return <div className="space-y-5"><div className="finance-section-heading"><div><span className="finance-eyebrow">ACCOUNTING MASTERS</span><h2>Organise your books</h2><p>Create reusable groups, ledgers and voucher definitions.</p></div><button className="finance-secondary" disabled={!canWrite||busy} onClick={onImport}>Link ERP customers &amp; suppliers</button></div>
     <nav className="finance-switch flex-wrap" aria-label="Finance masters">{[['groups','Groups',FolderTree,groups.length],['ledgers','Ledgers',BookOpen,accounts.length+parties.length],['cost-categories','Cost categories',Tags,data.costCategories?.length??0],['currencies','Currencies',Coins,data.currencies?.length??0],['voucher-types','Voucher types',Files,data.voucherTypes?.length??0]].map(([key,label,Icon,count])=>{const MasterIcon=Icon as typeof FolderTree;return <button key={String(key)} aria-pressed={tab===key} onClick={()=>{setTab(String(key));setFilter('');}}><MasterIcon size={16}/>{String(label)} <span className="finance-master-count">{String(count)}</span></button>;})}</nav>
     {!canConfigure&&<p className="finance-footnote">Admins manage chart groups, general ledgers, currencies, cost categories and voucher types. Accounts can create customer and supplier ledgers.</p>}
-    {tab==='groups'&&<><Card><h3 className="font-semibold">Create group</h3><p className="finance-footnote">Use a parent group for subgroups. Ledgers and their groups share the same accounting classification.</p><form className="mt-4" onSubmit={submit(async()=>{if(await onSave('groups',{name:group.name,kind:group.kind,parent:group.parent?Number(group.parent):null}))setGroup(p=>({...p,name:''}));})}><fieldset disabled={!canConfigure||busy} className="finance-form-grid"><label>Group name<input required maxLength={150} value={group.name} onChange={e=>setGroup({...group,name:e.target.value})}/></label><label>Classification<select value={group.kind} onChange={e=>setGroup({...group,kind:e.target.value,parent:''})}>{classifications.map(k=><option key={k}>{k}</option>)}</select></label><label>Parent group<select value={group.parent} onChange={e=>setGroup({...group,parent:e.target.value})}>{groupOptions(group.kind)}</select></label><button className="finance-primary"><Plus size={16}/>Create group</button></fieldset></form></Card><Card>
+    {tab==='groups'&&<><Card><h3 className="font-semibold">Create group</h3><p className="finance-footnote">Use a parent group for subgroups. Ledgers and their groups share the same accounting classification.</p><form className="mt-4" onSubmit={submit(async()=>{if(await onSave('groups',{name:group.name,alias:group.alias,kind:group.kind,parent:group.parent?Number(group.parent):null}))setGroup(p=>({...p,name:''}));})}><fieldset disabled={!canConfigure||busy} className="finance-form-grid"><label>Group name<input required maxLength={150} value={group.name} onChange={e=>setGroup({...group,name:e.target.value})}/></label><label>Alias<input maxLength={150} value={group.alias} onChange={e=>setGroup({...group,alias:e.target.value})}/></label><label>Classification<select value={group.kind} onChange={e=>setGroup({...group,kind:e.target.value,parent:''})}>{classifications.map(k=><option key={k}>{k}</option>)}</select></label><label>Parent group<select value={group.parent} onChange={e=>setGroup({...group,parent:e.target.value})}>{groupOptions(group.kind)}</select></label><button className="finance-primary"><Plus size={16}/>Create group</button></fieldset></form></Card><Card>
       <h3 className="font-semibold">Manage groups</h3>
       {canConfigure && groupEdit && <form className="my-4" onSubmit={submit(async()=>{
         const {original,name,parent}=groupEdit;

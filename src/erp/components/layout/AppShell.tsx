@@ -135,6 +135,8 @@ export function AppShell() {
   const searchItems = groups.flatMap(group => group.items.map(({ to, label }) => ({ to, label })));
   if (user?.role && SALES_VIEW_ROLES.includes(user.role)) searchItems.push({ to: '/sales', label: 'Sales workspace' });
 
+  if (pathname === '/account-erp' || pathname === '/finance' || (pathname === '/' && user?.role === 'accounts')) return <div className="prime-application"><Outlet /></div>;
+
   return <AppShellFrame navigationKey={key} searchItems={searchItems} contentTools={<WorkspaceBack items={searchItems} />}
     groups={groups.map(group => ({
       label: group.label,

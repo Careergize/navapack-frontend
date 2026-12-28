@@ -18,9 +18,9 @@ const META = new Set(['voucherIds', 'customerId', 'supplierId', 'productId', 'or
 const title = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const money = (value: unknown) => Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function FinanceMIS({ company, start, end, canConfigure, onOpen }: { company: number; start: string; end: string; canConfigure: boolean; onOpen: (tab: string) => void }) {
+export function FinanceMIS({ initialReport='', company, start, end, canConfigure, onOpen }: { initialReport?: string; company: number; start: string; end: string; canConfigure: boolean; onOpen: (tab: string) => void }) {
   const [data, setData] = useState<Data | null>(null), [error, setError] = useState('');
-  const [report, setReport] = useState(''), [filter, setFilter] = useState('');
+  const [report, setReport] = useState(initialReport), [filter, setFilter] = useState('');
   const [detail, setDetail] = useState<Doc | null>(null), [support, setSupport] = useState<Doc[] | null>(null), [drilling, setDrilling] = useState(false);
   const loadSequence = useRef(0), drillSequence = useRef(0);
   const load = async () => {
