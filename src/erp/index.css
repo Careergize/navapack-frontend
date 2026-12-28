@@ -109,16 +109,29 @@ button.sidebar-sign-out {
     flex-shrink: 0;
   }
 
-  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, .erp-sidebar-toggle, [data-date-picker-trigger])) {
+  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, .erp-sidebar-toggle, .erp-theme-toggle, .erp-sign-out, [data-date-picker-trigger])) {
     background-color: #15803d !important;
     background-image: none !important;
     border-color: #15803d !important;
     color: #fff !important;
   }
 
-  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, .erp-sidebar-toggle, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, .erp-sidebar-toggle, .erp-theme-toggle, .erp-sign-out, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #166534 !important;
     border-color: #166534 !important;
+  }
+
+  .erp-shell .erp-workspace :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-back, [data-date-picker-trigger])) {
+    background-color: #1a3764 !important;
+    background-image: linear-gradient(135deg, #1567a9 0%, #1a3764 100%) !important;
+    border-color: #1a3764 !important;
+    color: #fff !important;
+  }
+
+  .erp-shell .erp-workspace :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-back, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: #132a4d !important;
+    background-image: linear-gradient(135deg, #12568e 0%, #132a4d 100%) !important;
+    border-color: #132a4d !important;
   }
 
   :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]):is(:disabled, [aria-disabled="true"]) {
@@ -177,47 +190,37 @@ button.sidebar-sign-out {
 
 /* Shared ERP shell and operations registers */
 .erp-shell {
-  --erp-canvas: #f4f7f4;
+  --erp-canvas: #eef4fa;
+  --erp-canvas-bg: linear-gradient(155deg, #f6f9fd 0%, #eaf2fb 50%, #dfebfa 100%);
   --erp-paper: #fff;
-  --erp-line: #dce1dd;
-  --erp-ink: #202824;
-  --erp-muted: #55615a;
-  --erp-accent: #21603f;
-  --erp-selected: #e9f1eb;
+  --erp-line: #cddae9;
+  --erp-ink: #132238;
+  --erp-muted: #4b5d75;
+  --erp-accent: #1a3764;
+  --erp-selected: #e3edf8;
   min-height: 100dvh;
-  background: var(--erp-canvas);
+  background: var(--erp-canvas-bg);
   color: var(--erp-ink);
 }
-.erp-shell .erp-shell-header { position: sticky; top: 0; z-index: 40; background: var(--erp-paper); border-bottom: 1px solid var(--erp-line); }
+.erp-shell .erp-shell-header { position: sticky; top: 0; z-index: 40; background: var(--erp-header-bg); border-bottom: 1px solid var(--erp-header-border); color: var(--erp-header-ink); }
 .erp-header-inner, .erp-workspace {
   width: 100%;
   padding-inline: clamp(16px, 2.5vw, 36px);
 }
 .erp-header-inner { min-height: var(--erp-header-height); display: flex; align-items: center; gap: 12px; }
-.erp-shell .erp-workspace { padding-block: clamp(20px, 3vw, 40px); background: var(--erp-canvas); }
-.erp-shell-header button.erp-theme-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--erp-line) !important;
-  background: var(--erp-paper) !important;
-  color: var(--erp-ink) !important;
-}
-.erp-shell-header button.erp-theme-toggle:hover { background: var(--erp-selected) !important; }
-.erp-shell-header button.erp-sidebar-toggle {
+.erp-shell .erp-workspace { padding-block: clamp(20px, 3vw, 40px); background: transparent; }
+.erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle) {
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
   width: 40px;
   height: 40px;
   padding: 0;
-  border: 1px solid var(--erp-line);
-  background: var(--erp-paper);
-  color: var(--erp-ink);
+  border: 1px solid var(--erp-header-border-control);
+  background: var(--erp-header-surface);
+  color: var(--erp-header-ink);
 }
-.erp-shell-header button.erp-sidebar-toggle:hover { background: var(--erp-selected); }
+.erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle):hover { background: var(--erp-header-surface-hover); }
 .operations-dashboard { display: grid; gap: 16px; }
 .operations-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
 .operations-heading h1 { margin: 4px 0; color: var(--erp-ink); font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.15; font-weight: 600; }
