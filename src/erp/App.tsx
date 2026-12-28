@@ -1,3 +1,6 @@
+import { ErpTableSearch } from '@erp/components/ui/ErpTableSearch';
+import { TableInteractions } from '@erp/components/ui/TableInteractions';
+import { FinishedGoodsDailyReport } from '@erp/pages/Stocks/FinishedGoodsDailyReport';
 import { WorkspaceTheme } from './components/layout/WorkspaceTheme';
 import { lazy, Suspense } from 'react';
 import { MachineProduction } from '@erp/pages/MachineProduction';
@@ -109,6 +112,7 @@ function AppRoutes() {
         <Route path="/job-cards" element={<JobCardList />} />
         <Route path="/job-cards/:id" element={<JobCardDetail />} />
         <Route path="/stock" element={<StockPage />} />
+        <Route path="/stock/daily-movements" element={<FinishedGoodsDailyReport />} />
         <Route path="/raw-materials" element={<RawMaterialPage />} />
         <Route path="/machine-production" element={<MachineProduction />} />
         <Route path="/machine-preventives" element={<MachinePreventives />} />
@@ -143,7 +147,7 @@ function WorkspaceRoutes() {
     <AuthProvider>
       <FinanceAccessProvider>
       <SharedEntriesProvider>
-      <SalesOrdersProvider><ModelsProvider><CommercialProvider><QualityProvider><InventoryProvider><CostingProvider><QuotationsProvider><JobCardsProvider><InvoicesProvider><AppRoutes /></InvoicesProvider></JobCardsProvider></QuotationsProvider></CostingProvider></InventoryProvider></QualityProvider></CommercialProvider></ModelsProvider></SalesOrdersProvider>
+      <SalesOrdersProvider><ModelsProvider><CommercialProvider><QualityProvider><InventoryProvider><CostingProvider><QuotationsProvider><JobCardsProvider><InvoicesProvider><TableInteractions /><ErpTableSearch /><AppRoutes /></InvoicesProvider></JobCardsProvider></QuotationsProvider></CostingProvider></InventoryProvider></QualityProvider></CommercialProvider></ModelsProvider></SalesOrdersProvider>
       </SharedEntriesProvider>
       </FinanceAccessProvider>
     </AuthProvider>

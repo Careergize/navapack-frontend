@@ -1,3 +1,4 @@
+import { movementsByProduct, stockReportDays } from '@erp/lib/finishedStockReport';
 import { finishedReceiptDefaults, type SavedReceiptSettings } from '@erp/lib/finishedReceiptDefaults';
 import { FinishedGoodsCOPTable } from './FinishedGoodsCOPTable';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
@@ -7,66 +8,25 @@ import { StockIntelligence } from '@erp/components/StockIntelligence';
 import { api } from '@erp/lib/api';
 import { inventoryError } from '@erp/lib/rawInventoryApi';
 import { useAuth } from '@erp/context/AuthContext';
-import { findWorkItem } from '@erp/lib/parentJobCards';
-import { useJobCards } from '@erp/context/JobCardsContext';
-import { Link } from 'react-router-dom';
+import { FinishedGoodsHistory } from './FinishedGoodsHistory';
+import { Link, useSearchParams } from 'react-router-dom';
 import { reserved } from '@erp/lib/fulfillment';
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ArrowDownToLine, ChevronDown, Download, Printer, Search } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowDownToLine } from 'lucide-react';
 import { Card } from '@erp/components/ui/Card';
 import { ConfirmationDialog } from '@erp/components/ui/ConfirmationDialog';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { InventoryMovementModal } from '@erp/components/ui/InventoryMovementModal';
 import { useInventory } from '@erp/context/InventoryContext';
-import { FINISHED_BY_ID, FINISHED_CATEGORY_LABEL, finishedBalance, finishedRangeBalance, finishedGoodName, finishedGoodLabel, matchesFinishedGood, type FinishedCategory, type FinishedGood, type FinishedGoodsMovement } from '@erp/lib/finishedGoodsData';
+import { FINISHED_BY_ID, FINISHED_CATEGORY_LABEL, finishedBalance, finishedGoodName, finishedGoodLabel, type FinishedCategory, type FinishedGoodsMovement } from '@erp/lib/finishedGoodsData';
 
-type Tab = 'cop' | 'levels' | 'movements' | 'report';
 type CategoryFilter = FinishedCategory | 'all';
-const TABS: [Tab, string][] = [['cop', 'Finished goods'], ['levels', 'Availability'], ['movements', 'Movements'], ['report', 'Monthly Report']];
 
 const fmt = (value: number | null) => value === null ? 'Not recorded' : value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const TH = 'px-4 py-3 font-medium';
-const TD = 'px-4 py-3';
 const BUTTON = 'flex items-center gap-2 rounded-card border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-navy';
 
-function ReceiptCost({ movement }: { movement: FinishedGoodsMovement }) {
-  const pricing = movement.receiptPricing;
-  if (!pricing) return null;
-  const kilograms = movement.unit.toLowerCase() === 'ctn' && pricing.kgPerCarton !== undefined
-    ? movement.quantity * pricing.kgPerCarton
-    : movement.quantity;
-  const total = pricing.unitPrice * (pricing.priceBasis === 'kg' ? kilograms : pricing.cartons ?? movement.quantity);
-  return <p className="mt-1 text-xs text-gray-600">
-    {pricing.cartons !== undefined && <>{fmt(pricing.cartons)} cartons × {fmt(pricing.kgPerCarton ?? null)} kg · </>}
-    {pricing.currency} {fmt(total / kilograms)} per kg · {pricing.currency} {fmt(total)} total
-  </p>;
-}
-
-function ProductCell({ product, variant = false }: { product: FinishedGood; variant?: boolean }) {
-  return <div className="min-w-[180px] max-w-[300px]">
-    <p className="font-medium text-gray-900" title={finishedGoodLabel(product)}>{finishedGoodName(product)}</p>
-    {variant && <p className="mt-1 text-xs text-gray-500">{[product.size, product.brand, product.packingSize].filter(Boolean).join(' · ')}</p>}
-    {product.customer && <p className="mt-0.5 text-xs text-gray-500">Customer: {product.customer}</p>}
-    {product.itemDetails && product.category !== 'carrier-bags' && <p className="mt-0.5 text-xs text-gray-400">{product.subgroup}</p>}
-    {product.dataNotes.length > 0 && <details className="mt-1 text-xs text-amber-700"><summary className="cursor-pointer">Source notes</summary><p className="mt-1">{product.dataNotes.join(' ')}</p></details>}
-  </div>;
-}
-function StockStatus({ quantity }: { quantity: number | null }) {
-  const label = quantity === null ? 'Not recorded' : quantity < 0 ? 'Negative balance' : quantity === 0 ? 'Out of stock' : 'In Stock';
-  const style = quantity === null ? 'bg-gray-100 text-gray-500' : quantity <= 0 ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-700';
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${style}`}>{label}</span>;
-}
-function downloadCsv(filename: string, lines: (string | number | null)[][]) {
-  const escape = (value: string | number | null) => {
-    const text = value === null ? 'Not recorded' : String(value);
-    const safe = typeof value === 'string' && /^[=+@-]/.test(text) ? `'${text}` : text;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-  const url = URL.createObjectURL(new Blob([lines.map(line => line.map(escape).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
-}
-
 export function StockPage() {
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const stockAccess=useSharedEntryAccess('inventory-ledger');
   const stockSaveBlocked=user?.id.startsWith('demo-')?'Sign in with a real backend account to record Stock IN.':stockAccess.error?`Stock IN is unavailable: ${stockAccess.error}`:!stockAccess.loaded?'Loading shared stock records. Stock IN will be available after loading finishes.':!stockAccess.writable?'Your backend account does not have permission to save the stock ledger.':'';
@@ -81,67 +41,46 @@ export function StockPage() {
     return latest;
   }, [finishedMovements]);
 
-  const { cards, load } = useJobCards();
-  useEffect(() => { void load(); }, [load]);
-  const [tab, setTab] = useState<Tab>('cop');
   const CATEGORIES = Object.entries(finishedCategories);
   const [newCategory, setNewCategory] = useState('');
   const [addingCategory, setAddingCategory] = useState(false);
   const [savingCategory, setSavingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState('');
-  const [category, setCategory] = useState<CategoryFilter>('all');
+  const [category, setCategory] = useState<CategoryFilter>(() => params.get('category') ?? 'all');
   const [confirmCategoryDelete, setConfirmCategoryDelete] = useState(false);
-  const [query, setQuery] = useState('');
-  const [brand, setBrand] = useState('all');
-  const [unit, setUnit] = useState('all');
-  const [month, setMonth] = useState('2026-09');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [model, setModel] = useState('all');
-  const [movementType, setMovementType] = useState('all');
-  const [limit, setLimit] = useState(25);
+  const [brand, setBrand] = useState(() => params.get('brand') ?? 'all');
+  const [unit, setUnit] = useState(() => params.get('unit') ?? 'all');
+  const [from, setFrom] = useState(() => params.get('from') ?? '');
+  const [to, setTo] = useState(() => params.get('to') ?? '');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [direction, setDirection] = useState<'IN' | null>(null);
   const [receiptSettings, setReceiptSettings] = useState<Record<string,SavedReceiptSettings>>({});
   const [receiptInputsLoading, setReceiptInputsLoading] = useState(false);
   const [notice, setNotice] = useState('');
-  const balances = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, finishedBalance(product, finishedMovements)])), [FINISHED_GOODS, finishedMovements]);
-  const report = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, from && to ? finishedRangeBalance(product, finishedMovements, from, to) : finishedBalance(product, finishedMovements, month)])), [FINISHED_GOODS, finishedMovements, month, from, to]);
+  const indexed = useMemo(() => movementsByProduct(finishedMovements), [finishedMovements]);
+  const balances = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, finishedBalance(product, indexed.get(product.id) ?? [])])), [FINISHED_GOODS, indexed]);
   const inCategory = FINISHED_GOODS.filter(product => category === 'all' || product.category === category);
   const brands = [...new Map(inCategory.filter(product => product.brand).map(product => [product.brand.toLowerCase(), product.brand])).values()].sort((a, b) => a.localeCompare(b));
   const units = [...new Set(inCategory.map(product => product.unit))].sort();
-  const products = inCategory.filter(product => matchesFinishedGood(product, query) && (brand === 'all' || product.brand.toLowerCase() === brand.toLowerCase()) && (unit === 'all' || product.unit === unit) && (model === 'all' || finishedMovements.some(m => m.productId === product.id && (m.modelName ?? findWorkItem(cards, m.manufacturingItemId ?? m.jobCardId ?? '')?.modelName) === model)));
-  const ids = new Set(products.map(product => product.id));
-  const movements = finishedMovements.filter(movement => ids.has(movement.productId) && (movementType === 'all' || movement.type === movementType) && (!from || movement.date >= from) && (!to || movement.date <= to) && (model === 'all' || (movement.modelName ?? findWorkItem(cards, movement.manufacturingItemId ?? movement.jobCardId ?? '')?.modelName) === model))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  const outOfStock = [...balances.values()].filter(balance => balance.currentStock !== null && balance.currentStock <= 0).length;
-  const kpis = [
-    { label: 'Finished Goods', value: `${FINISHED_GOODS.length} variants`, hint: 'Distinct source variants · ctn and kg tracked separately' },
-    { label: 'Carrier Bags', value: `${FINISHED_GOODS.filter(product => product.category === 'carrier-bags').length} variants`, hint: 'Brands, packing sizes and customer configurations' },
-    { label: 'Flat Bags', value: `${FINISHED_GOODS.filter(product => product.category === 'flat-bags').length} variants`, hint: 'Includes plain, printed, garbage and laundry bags' },
-    { label: 'Out of Stock', value: String(outOfStock), hint: 'Recorded balances at or below zero · product thresholds configured separately' },
-  ];
-  const resetList = () => { setLimit(25); setExpanded(null); };
-  const exportReport = () => downloadCsv(`finished-goods-${category}-${month}.csv`, [
-    ['Product ID', 'Product', 'Category', 'Customer', 'Size', 'Brand', 'Pieces', 'Packaging', 'Unit', 'Opening Stock', 'Total IN', 'Total OUT', 'Closing Stock'],
-    ...products.map(product => {
-      const row = report.get(product.id)!;
-      return [product.id, finishedGoodName(product), finishedCategories[product.category] ?? product.category, product.customer, product.size, product.brand, finishedPieces[product.id] ?? product.pieces ?? null, product.packingSize, product.unit, row.openingStock, row.stockIn, row.stockOut, row.currentStock];
-    }),
-  ]);
-  const count = tab === 'movements' ? movements.length : products.length;
+  const products = inCategory.filter(product => (brand === 'all' || product.brand.toLowerCase() === brand.toLowerCase())
+    && (unit === 'all' || product.unit === unit));
+  const available = new Map(products.map(product => {
+    const physical = balances.get(product.id)?.currentStock ?? null;
+    return [product.id, physical === null ? null : physical - reserved(ledger, product.id)];
+  }));
+  const dailyParams = new URLSearchParams({ from, to, ...(category !== 'all' && { category }),
+    ...(brand !== 'all' && { brand }), ...(unit !== 'all' && { unit }) });
+  const historyProduct = products.find(product => product.id === expanded);
   if (finishedLoading) return <p role="status" className="p-6">Loading finished-goods stock…</p>;
   if (finishedError) return <Card><p role="alert" className="text-red-700">{finishedError}</p><button className="mt-3 underline" onClick={() => void reloadFinished()}>Reload stock</button></Card>;
   return <div className="space-y-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between print:hidden">
-      <div><h1 className="text-2xl font-semibold text-navy">Stock</h1><p className="mt-1 text-sm text-gray-500">Receive finished goods and review stock levels, movements and monthly reports. Sales dispatch is in Sales Management.</p></div>
+      <div><h1 className="text-2xl font-semibold text-navy">Finished Goods</h1></div>
       <div className="flex items-center gap-2 flex-wrap max-w-full">{user?.role === "admin" ? <button type="button" disabled={!!stockSaveBlocked||receiptInputsLoading} onClick={async () => { setReceiptInputsLoading(true); setNotice(''); try { const [{data}] = await Promise.all([api.get<{rows:{productId:string;settings:SavedReceiptSettings}[]}>('/finished-stock/cop/'), reloadFinished()]); setReceiptSettings(Object.fromEntries(data.rows.map(row=>[row.productId,row.settings]))); setDirection('IN'); } catch(cause) { setNotice(inventoryError(cause)); } finally { setReceiptInputsLoading(false); } }} className={BUTTON+' disabled:opacity-50'}><ArrowDownToLine size={16} />Stock IN</button> : <Link to="/job-cards" className={BUTTON}><ArrowDownToLine size={16} />Receive Approved Batch</Link>}</div>
     </header>
     {stockSaveBlocked&&<Card><p role={stockAccess.error?'alert':'status'}>{stockSaveBlocked}</p>{stockAccess.error&&stockAccess.retry&&<button type="button" className="mt-2 underline" onClick={stockAccess.retry}>Retry loading stock records</button>}</Card>}
-    {tab !== 'cop' && <section aria-label="Stock summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4 print:hidden">{kpis.map(card => <Card key={card.label}><p className="text-sm text-gray-500">{card.label}</p><p className="mt-1 text-2xl font-semibold text-navy">{card.value}</p><p className="mt-1 text-xs text-gray-500">{card.hint}</p></Card>)}</section>}
     {notice && <p role="status" className="rounded-card bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</p>}
-    {tab !== 'cop' && <details className="rounded-card border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Stock alerts, product conversions & costing summary</summary><StockIntelligence/></details>}
-    <div role="tablist" aria-label="Stock views" className="flex gap-6 border-b border-gray-200 print:hidden flex-wrap max-w-full">{TABS.map(([id, label]) => <button key={id} type="button" role="tab" id={`stock-tab-${id}`} aria-selected={tab === id} aria-controls={`stock-panel-${id}`} onClick={() => { setTab(id); resetList(); }} className={`-mb-px border-b-2 pb-3 text-sm font-medium ${tab === id ? 'border-navy text-navy' : 'border-transparent text-gray-500 hover:text-navy'}`}>{label}</button>)}</div>
+    <details className="rounded-card border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Stock alerts, product conversions & costing summary</summary><StockIntelligence/></details>
     <div className="flex flex-wrap items-end gap-3 print:hidden">
     {canAddFinishedCategory && (addingCategory ? (
       <form className="flex flex-wrap items-end gap-3 print:hidden" onSubmit={async event => {
@@ -172,7 +111,7 @@ export function StockPage() {
           setCategory(event.target.value);
           setBrand('all');
           setUnit('all');
-          resetList();
+          setExpanded(null);
         }}>
           <option value="all">All categories</option>
           {CATEGORIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
@@ -195,7 +134,7 @@ export function StockPage() {
             setCategory('all');
             setBrand('all');
             setUnit('all');
-            resetList();
+            setExpanded(null);
             await reloadFinished();
           } catch (error) {
             setCategoryError(inventoryError(error));
@@ -209,57 +148,22 @@ export function StockPage() {
       </ConfirmationDialog>}
     </div>
     <div className="flex flex-wrap items-end gap-3 print:hidden">
-      <div className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input aria-label="Search finished goods" type="search" placeholder="Search finished goods..." value={query} onChange={event => { setQuery(event.target.value); resetList(); }} className={`${ENTRY_INPUT} pl-9`} /></div>
-      <select aria-label="Brand" value={brand} onChange={event => { setBrand(event.target.value); resetList(); }} className={`${ENTRY_INPUT} !w-auto max-w-[220px]`}><option value="all">All brands</option>{brands.map(value => <option key={value}>{value}</option>)}</select>
-      <select aria-label="Unit" value={unit} onChange={event => { setUnit(event.target.value); resetList(); }} className={`${ENTRY_INPUT} !w-auto`}><option value="all">All units</option>{units.map(value => <option key={value}>{value}</option>)}</select>
-      {(tab === 'movements' || tab === 'report') && <><label>From<DateInput aria-label="Movement start date" value={from} onValueChange={dateValue => setFrom(dateValue)} className={ENTRY_INPUT} /></label><label>To<DateInput aria-label="Movement end date" value={to} onValueChange={dateValue => setTo(dateValue)} className={ENTRY_INPUT} /></label><select aria-label="Model filter" value={model} onChange={e => setModel(e.target.value)} className={ENTRY_INPUT}><option value="all">All models (includes unlinked stock)</option>{[...new Set(finishedMovements.map(m => m.modelName ?? findWorkItem(cards, m.manufacturingItemId ?? m.jobCardId ?? '')?.modelName).filter((name): name is string => !!name))].map(name => <option key={name}>{name}</option>)}</select></>}
-      {(tab === 'movements' || tab === 'report') && <select aria-label="Movement type" value={movementType} onChange={event => { setMovementType(event.target.value); resetList(); }} className={`${ENTRY_INPUT} !w-auto`}><option value="all">IN and OUT</option><option value="IN">IN only</option><option value="OUT">OUT only</option></select>}
-      {tab === 'report' && <label className="flex items-center gap-2 text-sm text-gray-500">Month<input aria-label="Report month" type="month" value={month} onChange={event => { if (event.target.value) setMonth(event.target.value); setExpanded(null); }} className={ENTRY_INPUT} /></label>}
+      <select aria-label="Brand" value={brand} onChange={event => { setBrand(event.target.value); setExpanded(null); }} className={`${ENTRY_INPUT} !w-auto max-w-[220px]`}><option value="all">All brands</option>{brands.map(value => <option key={value}>{value}</option>)}</select>
+      <select aria-label="Unit" value={unit} onChange={event => { setUnit(event.target.value); setExpanded(null); }} className={`${ENTRY_INPUT} !w-auto`}><option value="all">All units</option>{units.map(value => <option key={value}>{value}</option>)}</select>
     </div>
-    {tab !== 'cop' && <p className="text-xs text-gray-500">Packing retains the workbook’s packing stock groups in kg, separately from packed bag variants in cartons. Its May 2026 template has no recorded quantities. Carrier and Flat Bag movements are dated September, with two Flat Bag entries on October 1.</p>}
-    <div role="tabpanel" id={`stock-panel-${tab}`} aria-labelledby={`stock-tab-${tab}`} className="space-y-4">
-      {tab === 'report' && <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold text-navy">Finished goods — {from && to ? `${from} to ${to}` : month}</h2><p className="mt-1 text-xs text-gray-500">Closing = Opening + Total IN − Total OUT. Expand a product for daily movements. IN/OUT filter narrows details; balance totals always include both.</p></div><div className="flex gap-2 print:hidden flex-wrap max-w-full"><button type="button" onClick={exportReport} className={BUTTON}><Download size={16} />Export CSV</button><button type="button" onClick={() => { setLimit(products.length); requestAnimationFrame(() => window.print()); }} className={BUTTON}><Printer size={16} />Print report</button></div></div>}
-      {tab === 'cop' && <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements} />}
-      {tab !== 'cop' && <div className="overflow-x-auto rounded-card border border-gray-200 bg-white">
-        {tab === 'movements' ? <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500"><tr>{['Date', 'Product / Variant', 'Category', 'Movement', 'Quantity', 'Unit', 'Reference', 'Customer / Destination'].map(label => <th key={label} scope="col" className={TH}>{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-gray-100">{movements.slice(0, limit).map(movement => {
-            const product = FINISHED_BY_ID.get(movement.productId)!;
-            return <tr key={movement.id} className="hover:bg-gray-50"><td className={`${TD} whitespace-nowrap text-gray-500`}>{formatDisplayDate(movement.date)}</td><td className={TD}><ProductCell product={product} variant /></td><td className={TD}>{finishedCategories[product.category] ?? product.category}</td><td className={TD}><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${movement.type === 'IN' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{movement.type}</span></td><td className={`${TD} text-right tabular-nums`}>{fmt(movement.quantity)}</td><td className={TD}>{movement.unit}</td><td className={TD}>{movement.reference || '—'}{movement.goodsReceivedNoteId && <Link className="ml-2 underline" to={`/goods-received-notes/${movement.goodsReceivedNoteId}`}>GRN</Link>}{movement.purchaseOrderId && <Link className="ml-2 underline" to={`/purchase-orders/${movement.purchaseOrderId}`}>Purchase Order</Link>}{movement.salesOrderId && <Link className="ml-2 underline" to={`/sales-orders/${movement.salesOrderId}`}>Sales Order</Link>}{movement.jobCardId && <Link className="ml-2 underline" to={`/job-cards/${movement.jobCardId}`}>Job Card</Link>}{movement.batch && <p className="text-xs">{movement.batch}</p>}{movement.receiptPricing && <ReceiptCost movement={movement} />}{movement.remarks && <p className="mt-1 text-xs text-gray-400">{movement.remarks}</p>}</td><td className={TD}>{movement.customer || '—'}</td></tr>;
-          })}{!movements.length && <tr><td colSpan={8} className="p-10 text-center text-gray-500">No finished-goods movements match your filters.</td></tr>}</tbody>
-        </table> : <table className="w-full min-w-[850px] text-left text-sm">
-          <thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500"><tr>{(tab === 'levels' ? ['Product / Item', 'Category', 'Size', 'Brand', 'Packaging', 'Available', 'Avg. kg / carton', 'Price / carton', 'Unit', 'Status', 'Total Amount'] : ['Product / Variant', 'Category', 'Opening Stock', 'Total IN', 'Total OUT', 'Closing Stock', 'Unit', 'Details']).map(label => <th key={label} scope="col" className={TH}>{label}</th>)}</tr></thead>
-          <tbody className="divide-y divide-gray-100">{products.slice(0, limit).map(product => {
-            const row = tab === 'report' ? report.get(product.id)! : balances.get(product.id)!;
-            const pricing = cartonReceipts.get(product.id)?.receiptPricing;
-            const kgPerCarton = pricing?.kgPerCarton;
-            const cartonPrice = pricing && kgPerCarton !== undefined
-              ? (pricing.priceBasis === 'kg' ? pricing.unitPrice * kgPerCarton : pricing.unitPrice)
-              : null;
-            const available = row.currentStock === null ? null : row.currentStock - reserved(ledger, product.id);
-            const totalAmount = available !== null && kgPerCarton !== undefined && cartonPrice !== null
-              ? available * cartonPrice
-              : null;
-            const daily = finishedMovements.filter(movement => movement.productId === product.id && (from && to ? movement.date >= from && movement.date <= to : movement.date.startsWith(month)) && (movementType === 'all' || movement.type === movementType)).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
-            return <Fragment key={product.id}>
-              <tr className="hover:bg-gray-50"><td className={TD}><ProductCell product={product} variant={tab === 'report'} /></td><td className={`${TD} text-gray-500`}>{finishedCategories[product.category] ?? product.category}</td>
-                {tab === 'levels' ? <><td className={TD}>{product.size || '—'}</td><td className={TD}>{product.brand || '—'}</td><td className={TD}>{product.packingSize || '—'}</td></> : [row.openingStock, row.stockIn, row.stockOut].map((value, index) => <td key={index} className={`${TD} text-right tabular-nums text-gray-600`}>{fmt(value)}</td>)}
-                {tab === 'levels' ? <>
-                  <td className={`${TD} text-right font-semibold tabular-nums text-navy`}>{fmt(available)}</td>
-                  <td className={TD}>{kgPerCarton === undefined ? '—' : fmt(kgPerCarton)}</td>
-                  <td className={`${TD} whitespace-nowrap`}>{pricing && cartonPrice !== null ? `${pricing.currency} ${fmt(cartonPrice)}` : '—'}</td>
-                </> : <td className={`${TD} text-right font-semibold tabular-nums text-navy`}>{fmt(row.currentStock)}</td>}
-                <td className={TD}>{product.unit}</td><td className={TD}>{tab === 'levels' ? <StockStatus quantity={row.currentStock} /> : <button type="button" aria-expanded={expanded === product.id} aria-controls={`daily-${product.id}`} aria-label={`Daily movements for ${finishedGoodLabel(product)}`} onClick={() => setExpanded(expanded === product.id ? null : product.id)} className="flex items-center gap-1 whitespace-nowrap text-xs font-medium text-navy hover:underline"><ChevronDown size={14} />Daily movements</button>}</td>
-                {tab === 'levels' && <td className={`${TD} whitespace-nowrap font-bold`}>{pricing && totalAmount !== null ? `${pricing.currency} ${(pricing.currency === 'UGX' ? totalAmount.toLocaleString('en-UG', { maximumFractionDigits: 2 }) : fmt(totalAmount))}` : '—'}</td>}
-              </tr>
-              {tab === 'report' && expanded === product.id && <tr><td colSpan={8} id={`daily-${product.id}`} className="bg-gray-50 p-4"><p className="mb-2 text-xs text-gray-500">Source: {product.sourceSheet}, row {product.sourceRow}. Reference opening: {formatDisplayDate(product.openingDate)}.</p>{daily.length ? <table aria-label={`Daily movements for ${finishedGoodLabel(product)}`} className="w-full text-left text-xs"><thead><tr>{['Date', 'Movement', 'Quantity', 'Unit', 'Reference', 'Customer / Destination'].map(label => <th scope="col" key={label} className="px-3 py-2 font-medium text-gray-500">{label}</th>)}</tr></thead><tbody>{daily.map(movement => <tr key={movement.id}><td className="px-3 py-2">{formatDisplayDate(movement.date)}</td><td className="px-3 py-2">{movement.type}</td><td className="px-3 py-2">{fmt(movement.quantity)}</td><td className="px-3 py-2">{movement.unit}</td><td className="px-3 py-2">{movement.reference || '—'}{movement.goodsReceivedNoteId && <Link className="ml-2 underline" to={`/goods-received-notes/${movement.goodsReceivedNoteId}`}>GRN</Link>}{movement.purchaseOrderId && <Link className="ml-2 underline" to={`/purchase-orders/${movement.purchaseOrderId}`}>Purchase Order</Link>}{movement.salesOrderId && <Link className="ml-2 underline" to={`/sales-orders/${movement.salesOrderId}`}>Sales Order</Link>}{movement.jobCardId && <Link className="ml-2 underline" to={`/job-cards/${movement.jobCardId}`}>Job Card</Link>}{movement.batch && <p className="text-xs">{movement.batch}</p>}</td><td className="px-3 py-2">{movement.customer || '—'}</td></tr>)}</tbody></table> : <p className="text-sm text-gray-500">No daily movements in this month.</p>}</td></tr>}
-            </Fragment>;
-          })}{!products.length && <tr><td colSpan={tab === 'levels' ? 11 : 8} className="p-10 text-center text-gray-500">No finished goods match your filters.</td></tr>}</tbody>
-        </table>}
-        <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3 text-sm text-gray-500 print:hidden"><p aria-live="polite">Showing {Math.min(limit, count)} of {count}</p>{limit < count && <button type="button" onClick={() => setLimit(limit + 25)} className="font-medium text-navy hover:underline">Show more</button>}</div>
-      </div>}
-    </div>
-    <p className="text-xs text-gray-500">Entries are saved in the shared database with retained history. Unrecorded opening balances remain unknown; sales orders do not deduct physical stock.</p>
+    <section aria-label="Stock movement report" className="flex flex-wrap items-end gap-3 print:hidden">
+      <label>From<DateInput aria-label="Daily report start date" value={from} onValueChange={setFrom} className={ENTRY_INPUT} /></label>
+      <label>To<DateInput aria-label="Daily report end date" value={to} onValueChange={setTo} className={ENTRY_INPUT} /></label>
+      {stockReportDays(from, to).length
+        ? <Link className={BUTTON} to={`/stock/daily-movements?${dailyParams}`}>View daily movements</Link>
+        : <button className={BUTTON} type="button" disabled>View daily movements</button>}
+      {from && to && !stockReportDays(from, to).length && <p role="alert">Choose a valid date range of up to 366 days.</p>}
+    </section>
+    <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements}
+      available={available} onHistory={setExpanded} />
+    {historyProduct && <FinishedGoodsHistory key={historyProduct.id} product={historyProduct}
+      movements={indexed.get(historyProduct.id) ?? []} available={available.get(historyProduct.id) ?? null}
+      latestPricing={cartonReceipts.get(historyProduct.id)?.receiptPricing} onClose={() => setExpanded(null)} />}
     {direction && <InventoryMovementModal finishedGoods saveBlockedReason={stockSaveBlocked} direction={direction} title="Finished Goods" categories={CATEGORIES} initialCategory={category === 'all' ? 'carrier-bags' : category}
       options={FINISHED_GOODS.map(product => ({ id: product.id, name: finishedGoodLabel(product), category: product.category, unit: product.unit, openingDate: product.openingDate, available: balances.get(product.id)!.currentStock === null ? null : balances.get(product.id)!.currentStock! - reserved(ledger, product.id),
         pieces: finishedPieces[product.id] ?? product.pieces, customer: product.customer, receiptDefaults: finishedReceiptDefaults(product.unit, receiptSettings[product.id], cartonReceipts.get(product.id)?.receiptPricing),

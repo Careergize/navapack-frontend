@@ -1,3 +1,4 @@
+import { stockPeriod } from './finishedStockReport';
 import { FINISHED_GOODS_REFERENCE, FINISHED_MOVEMENTS_REFERENCE } from './finishedGoodsReference';
 
 export type FinishedCategory = string;
@@ -72,7 +73,6 @@ export function replaceFinishedCatalog(products: FinishedGood[] = FINISHED_GOODS
   FINISHED_BY_ID.clear();
   for (const product of products) FINISHED_BY_ID.set(product.id, product);
 }
-const round = (value: number) => Math.round(value * 1e6) / 1e6;
 export const finishedGoodName = (product: FinishedGood) => product.itemDetails || product.subgroup;
 // Full identity stays visible wherever a variant is selected or referenced.
 export const finishedGoodLabel = (product: FinishedGood) =>
@@ -84,16 +84,10 @@ export function matchesFinishedGood(product: FinishedGood, query: string) {
   return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word)) || normalize(text).includes(normalize(query));
 }
 export function finishedBalance(product: FinishedGood, movements: FinishedGoodsMovement[], month?: string) {
-  const ledger = movements.filter(movement => movement.productId === product.id);
-  const inMonth = month ? ledger.filter(movement => movement.date.startsWith(month)) : ledger;
-  const stockIn = round(inMonth.filter(movement => movement.type === 'IN').reduce((sum, movement) => sum + movement.quantity, 0));
-  const stockOut = round(inMonth.filter(movement => movement.type === 'OUT').reduce((sum, movement) => sum + movement.quantity, 0));
-  if (product.openingStock === null || (month && `${month}-01` < product.openingDate)) {
-    return { openingStock: null, stockIn, stockOut, currentStock: null };
-  }
-  const openingStock = round(product.openingStock + (month ? ledger.filter(movement => movement.date < `${month}-01`)
-    .reduce((sum, movement) => sum + (movement.type === 'IN' ? movement.quantity : -movement.quantity), 0) : 0));
-  return { openingStock, stockIn, stockOut, currentStock: round(openingStock + stockIn - stockOut) };
+  if (!month) return stockPeriod(product, movements);
+  const [year, monthNumber] = month.split('-').map(Number);
+  const end = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  return stockPeriod(product, movements, `${month}-01`, end);
 }
 export function findFinishedGood(itemId: string | undefined, name: string, unit: string) {
   const byId = itemId ? FINISHED_BY_ID.get(itemId) : undefined;
@@ -106,11 +100,5 @@ export function findFinishedGood(itemId: string | undefined, name: string, unit:
 }
 
 export function finishedRangeBalance(product: FinishedGood, movements: FinishedGoodsMovement[], from: string, to: string) {
-  const ledger = movements.filter(m => m.productId === product.id && m.unit === product.unit);
-  const inRange = ledger.filter(m => m.date >= from && m.date <= to);
-  const stockIn = round(inRange.filter(m => m.type === 'IN').reduce((sum, m) => sum + m.quantity, 0));
-  const stockOut = round(inRange.filter(m => m.type === 'OUT').reduce((sum, m) => sum + m.quantity, 0));
-  if (!from || !to || to < from || product.openingStock === null || from < product.openingDate) return { openingStock: null, stockIn, stockOut, currentStock: null };
-  const openingStock = round(product.openingStock + ledger.filter(m => m.date < from).reduce((sum, m) => sum + (m.type === 'IN' ? m.quantity : -m.quantity), 0));
-  return { openingStock, stockIn, stockOut, currentStock: round(openingStock + stockIn - stockOut) };
+  return stockPeriod(product, movements, from, to);
 }

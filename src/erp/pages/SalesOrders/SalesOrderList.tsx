@@ -1,3 +1,4 @@
+import { matchesTableSearch } from '@erp/lib/tableSearch';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { SalesOrderApprovalButton } from './SalesOrderApprovalButton';
 import { useAuth } from '@erp/context/AuthContext';
@@ -165,11 +166,17 @@ export function SalesOrderList() {
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const rows = orders.filter(
       (o) =>
         (statusFilter === "all" || o.status === statusFilter) &&
-        (!q || o.orderNumber.toLowerCase().includes(q) || o.customerName.toLowerCase().includes(q) || o.marketingPersonName?.toLowerCase().includes(q) || o.quotationNumber?.toLowerCase().includes(q)),
+        matchesTableSearch(query, [
+          o.orderNumber, o.date, formatDisplayDate(o.date), o.quotationNumber, o.quotationRevision, o.quotationNumber ? '' : 'Direct order',
+          o.customerName, o.customerType, o.marketingPersonName, o.requisitionOrder, o.status,
+          o.status === 'Draft' && !o.salesOrderApproval ? 'Pending Approval' : '',
+          o.salesOrderApproval ? 'Approved' : '', o.orderTotal, o.orderTotal === undefined ? '' : formatMoney(o.orderTotal), o.currency,
+          o.items?.length ?? 0, o.jobCardIds, o.items?.map(item => [item.itemName, item.specifications, item.quantity, item.unit, item.fulfillmentSource,
+            item.fulfillmentSource === 'stock' ? 'Existing stock' : item.fulfillmentSource]),
+        ]),
     );
     return rows.sort((a, b) => {
       switch (sort) {
@@ -319,7 +326,7 @@ export function SalesOrderList() {
           </div>
         ) : (
           <div className="max-h-[70vh] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-navy" role="region" aria-label="Sales order register" tabIndex={0}>
-            <table className="w-full min-w-[960px] border-separate border-spacing-0 text-left text-sm">
+            <table data-custom-search className="w-full min-w-[960px] border-separate border-spacing-0 text-left text-sm">
               <caption className="sr-only">Sales Orders with source quotations, approved amounts and fulfillment status</caption>
               <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <tr>{['Order / source', 'Customer', 'Items', 'Order total', 'Fulfillment', 'Status', 'Actions'].map((label, i) => <th key={i} scope="col" className={`sticky top-0 z-20 border-b border-gray-200 bg-gray-50 px-4 py-3 font-semibold ${label === 'Order total' ? 'text-right' : ''} ${label === 'Actions' ? 'right-0 z-30 w-28 border-l border-gray-200 text-center' : ''}`}>{label || <span className="sr-only">Open order</span>}</th>)}</tr>
