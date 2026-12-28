@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { matchesTableSearch } from '@erp/lib/tableSearch';
-import { TableSearch } from './TableSearch';
+import { DateInput } from '../../../components/DateInput';
 
 type SearchTarget = { table: HTMLTableElement; host: HTMLDivElement; id: number };
 
 function SearchRows({ table }: { table: HTMLTableElement }) {
   const [query, setQuery] = useState('');
+  const [column, setColumn] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [count, setCount] = useState(0);
+  const headers = Array.from(table.tHead?.rows[0]?.cells ?? [], cell => cell.textContent?.trim() ?? '');
+  const dateColumn = headers.findIndex(label => /\bdate\b/i.test(label));
+  const filtering = Boolean(query.trim() || from || to);
 
   useEffect(() => {
     function filterRows() {
@@ -18,8 +24,13 @@ function SearchRows({ table }: { table: HTMLTableElement }) {
         for (const row of body.rows) {
           // Full-width rows normally contain an empty state or details for the preceding row.
           const fullWidth = row.cells.length === 1 && row.cells[0].colSpan > 1;
-          const matchesRow = fullWidth ? parentMatches : matchesTableSearch(query, Array.from(row.cells, cell => cell.innerText));
-          row.toggleAttribute('data-table-search-hidden', Boolean(query.trim()) && !matchesRow);
+          const cells = Array.from(row.cells, cell => cell.textContent?.trim() ?? '');
+          const rawDate = cells[dateColumn] ?? '';
+          const displayDate = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(rawDate);
+          const date = displayDate ? `${displayDate[3]}-${displayDate[2]}-${displayDate[1]}` : /^\d{4}-\d{2}-\d{2}/.exec(rawDate)?.[0];
+          const inRange = (!from && !to) || (!!date && (!from || date >= from) && (!to || date <= to));
+          const matchesRow = fullWidth ? parentMatches : inRange && matchesTableSearch(query, column ? [cells[Number(column)]] : cells);
+          row.toggleAttribute('data-table-search-hidden', filtering && !matchesRow);
           if (!fullWidth) {
             parentMatches = matchesRow;
             if (matchesRow) matches += 1;
@@ -29,19 +40,26 @@ function SearchRows({ table }: { table: HTMLTableElement }) {
       setCount(matches);
     }
     filterRows();
-    if (!query.trim()) return;
+    if (!filtering) return;
     const observer = new MutationObserver(filterRows);
     observer.observe(table, { childList: true, characterData: true, subtree: true });
     return () => {
       observer.disconnect();
       table.querySelectorAll('[data-table-search-hidden]').forEach(row => row.removeAttribute('data-table-search-hidden'));
     };
-  }, [table, query]);
+  }, [table, query, column, from, to, filtering, dateColumn]);
 
   return (
     <>
-      <TableSearch label="Search table columns" onSearch={setQuery} />
-      {query.trim() && <p className="mt-1 text-sm text-gray-600" role="status">{count} matching {count === 1 ? 'row' : 'rows'}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <input type="search" aria-label="Search table" placeholder="Search table" className="rounded border px-3 py-2" value={query} onChange={event => setQuery(event.target.value)} />
+        <select aria-label="Filter category" className="rounded border px-3 py-2" value={column} onChange={event => setColumn(event.target.value)}>
+          <option value="">All columns</option>
+          {headers.map((label, index) => label && <option key={index} value={index}>{label}</option>)}
+        </select>
+        {dateColumn >= 0 && <><label>From <DateInput value={from} onValueChange={setFrom} /></label><label>To <DateInput value={to} onValueChange={setTo} /></label></>}
+      </div>
+      {filtering && <p className="mt-1 text-sm text-gray-600" role="status">{count} matching {count === 1 ? 'row' : 'rows'}</p>}
     </>
   );
 }
@@ -69,8 +87,8 @@ export function ErpTableSearch() {
         const host = document.createElement('div');
         host.className = 'my-3 px-3 print:hidden';
         const parent = table.parentElement;
-        const anchor = parent && parent.children.length === 1 && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowX) ? parent : table;
-        anchor.after(host);
+        const anchor = parent && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowX) ? parent : table;
+        anchor.before(host);
         active.set(table, { table, host, id: nextId++ });
         changed = true;
       }

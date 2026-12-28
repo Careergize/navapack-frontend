@@ -110,7 +110,8 @@ export function GoodsReceivedNoteEditor() {
     setError(''); setSaving(true); setAttempted(true);
     try {
       const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order.id, receipt_date: date, authorized_person: authorized, notes, lines: entries, print_fields: printFields }, { timeout: 20000 });
-      await reloadFinished(); navigate(`/goods-received-notes/${data.id}`);
+      void reloadFinished().catch(() => undefined);
+      navigate(`/goods-received-notes/${data.id}`, { replace: true });
     } catch (cause) { setError(errorText(cause)); } finally { setSaving(false); }
   }
   if (demo) return <Card>Sign in with a Django account to record a GRN.</Card>;
@@ -132,6 +133,7 @@ export function GoodsReceivedNoteEditor() {
           onValueChange={value => setPrintFields(previous => ({ ...previous, reference_date: value || null }))} /></Field>
         <Field label="Receipt notes"><textarea className={field} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       </div></Card>
+      <Link className="text-sm underline" to="/purchase-orders/new-for-receipt">Create a purchase order for this receiving workflow</Link>
       {loading && <p role="status">Loading purchase orders…</p>}
       {order && !order.can_receive && <Card>This PO has already been received, or its earlier items have no stock links. Its quantities cannot be added to Stock again.</Card>}
       {!!rows.length && <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-navy">Goods received against PO</h2><button type="button" className="text-sm text-teal underline" onClick={() => setRows(previous => previous.map(row => ({ ...row, quantity_received: order!.lines.find(line => line.id === row.purchase_line)!.quantity_remaining!, damaged_quantity: '0', missing_quantity: '0' })))}>Receive all outstanding</button></div>

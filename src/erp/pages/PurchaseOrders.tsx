@@ -3,7 +3,7 @@ import { DateInput } from '../../components/DateInput';
 import { SalesOrderEntry } from './Sales/SalesOrderEntry';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { api } from '@erp/lib/api';
 import { useAuth } from '@erp/context/AuthContext';
 import { Card } from '@erp/components/ui/Card';
@@ -49,24 +49,30 @@ export function PurchaseOrders() {
   const [canCreate, setCanCreate] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState('');
+  const query = '';
   const demo = user?.id.startsWith('demo-');
   async function load(more = false) {
     setLoading(true); setError('');
     try {
       const { data } = await api.get<{ results: Order[]; next: string | null; can_create: boolean }>(more && next ? next : '/purchase-orders/', { timeout: 15000 });
-      if(!more){const shared=await api.get('/accounting/purchase-orders/',{headers:{'X-Accounting-Company':'1'}});setSharedOrders(shared.data.orders);}
       setOrders(previous => more ? [...previous, ...data.results] : data.results);
       setNext(data.next); setCanCreate(data.can_create);
     } catch (cause) { setError(message(cause)); }
     finally { setLoading(false); }
   }
-  useEffect(() => { if (!demo) void load(); else setLoading(false); }, [user?.id]);
+  useEffect(() => {
+    if (demo) { setLoading(false); return; }
+    void load();
+    const controller = new AbortController();
+    void api.get('/accounting/purchase-orders/', { headers: { 'X-Accounting-Company': '1' }, signal: controller.signal })
+      .then(({ data }) => setSharedOrders(data.orders))
+      .catch(() => { if (!controller.signal.aborted) setSharedOrders([]); });
+    return () => controller.abort();
+  }, [user?.id]);
   const filtered = orders.filter(order => `${order.number} ${order.supplier_name} ${order.supplier_reference}`.toLowerCase().includes(query.toLowerCase()));
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold text-navy">Purchase Orders</h1><p className="mt-1 text-sm text-slate-500">Supplier orders and expected deliveries.</p></div>{canCreate && <Link className={button} to="/purchase-orders/new"><Plus className="mr-1 inline" size={16} />New Purchase Order</Link>}</div>
     {demo ? <Card><p>Sign in with a Django account to enter and save purchase orders.</p></Card> : <>
-      <Card><div className="flex flex-wrap items-center gap-3"><Search size={18} /><input aria-label="Search loaded purchase orders" className={`${input} max-w-md`} placeholder="Search loaded orders by number or supplier" value={query} onChange={event => setQuery(event.target.value)} /><button className="text-sm underline" disabled={loading} onClick={() => void load()}>Reload</button></div></Card>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
       {sharedOrders.length>0&&<Card><h2 className="mb-3 font-semibold">AccountERP purchase orders</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Order number','Order date','Required date','Supplier','Item','Ordered quantity','Unit price','Discount (%)','Currency'].map(label=><th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{sharedOrders.filter(order=>`${order.number} ${order.customer} ${order.item}`.toLowerCase().includes(query.toLowerCase())).map(order=><tr key={order.id} className="border-t">{[order.number,order.date,order.requiredDate,order.customer,order.item,`${order.quantity} ${order.unit}`,order.unitPrice,order.discount,order.currency].map((value,i)=><td className="p-2" key={i}>{value}</td>)}</tr>)}</tbody></table></div></Card>}
       <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['PO number', 'Supplier', 'Order date', 'Expected delivery', 'Total before tax', 'Status'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(order => <tr className="border-b" key={order.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/purchase-orders/${order.id}`}>{order.number}</Link></td><td className="p-3">{order.supplier_name}</td><td className="p-3">{formatDisplayDate(order.order_date)}</td><td className="p-3">{formatDisplayDate(order.delivery_date) || '—'}</td><td className="p-3">{order.currency} {order.total}</td><td className="p-3 capitalize">{order.status.replaceAll('_', ' ')}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading purchase orders…</p> : !error && filtered.length === 0 ? <p className="p-6 text-center text-slate-500">{query ? 'No matching loaded orders.' : 'No purchase orders yet.'}</p> : null}{next && <button className="mt-4 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
@@ -76,7 +82,8 @@ export function PurchaseOrders() {
 
 export function PurchaseOrderEditor() {
   const {user}=useAuth();
-  return <div className="space-y-5"><Link className="text-sm underline" to="/purchase-orders">Back to Purchase Orders</Link><h1 className="text-2xl font-semibold text-navy">New Purchase Order</h1>{user&&!user.id.startsWith('demo-')?<SalesOrderEntry kind="purchase"/>:<Card>Sign in with a Django account to save purchase orders.</Card>}</div>;
+  const navigate = useNavigate();
+  return <div className="space-y-5"><Link className="text-sm underline" to="/purchase-orders">Back to Purchase Orders</Link><h1 className="text-2xl font-semibold text-navy">New Purchase Order</h1>{user&&!user.id.startsWith('demo-')?<SalesOrderEntry kind="purchase" onSaved={() => navigate('/purchase-orders', { replace: true })}/>:<Card>Sign in with a Django account to save purchase orders.</Card>}</div>;
 }
 
 export function LegacyPurchaseOrderEditor() {
@@ -95,9 +102,9 @@ export function LegacyPurchaseOrderEditor() {
     if (draft.lines.some(line => line.stock_mode === 'existing' && !line.stock_item)) { setError('Choose an existing stock item for each From stock line, or select Manual entry.'); return; }
     setError(''); setSaving(true); setAttempted(true);
     try {
-      const { data } = await api.post<Order>('/purchase-orders/', { ...draft, delivery_date: draft.delivery_date || null }, { timeout: 20000 });
-      await reloadFinished();
-      navigate(`/purchase-orders/${data.id}`);
+      await api.post<Order>('/purchase-orders/', { ...draft, delivery_date: draft.delivery_date || null }, { timeout: 20000 });
+      void reloadFinished().catch(() => undefined);
+      navigate('/purchase-orders', { replace: true });
     } catch (cause) { setError(message(cause)); }
     finally { setSaving(false); }
   }

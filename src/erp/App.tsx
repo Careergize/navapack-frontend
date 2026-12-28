@@ -13,7 +13,7 @@ import { ActivityHistory } from '@erp/pages/ActivityHistory';
 import { SharedEntriesProvider } from '@erp/context/SharedEntriesContext';
 import { CommercialProvider } from '@erp/context/CommercialContext';
 import { ProcurementPlanner } from '@erp/pages/ProcurementPlanner';
-import { PurchaseOrders, PurchaseOrderEditor, PurchaseOrderDetail } from '@erp/pages/PurchaseOrders';
+import { PurchaseOrders, PurchaseOrderEditor, PurchaseOrderDetail, LegacyPurchaseOrderEditor } from '@erp/pages/PurchaseOrders';
 import { GoodsReceivedNotes, GoodsReceivedNoteEditor, GoodsReceivedNoteDetail } from '@erp/pages/GoodsReceivedNotes';
 import { ModelManager } from '@erp/pages/Masters/ModelManager';
 import { QuotationsProvider } from '@erp/context/QuotationsContext';
@@ -108,6 +108,7 @@ function AppRoutes() {
         <Route path="/goods-received-notes/new" element={<GoodsReceivedNoteEditor />} />
         <Route path="/goods-received-notes/:id" element={<GoodsReceivedNoteDetail />} />
         <Route path="/purchase-orders/new" element={<PurchaseOrderEditor />} />
+        <Route path="/purchase-orders/new-for-receipt" element={<LegacyPurchaseOrderEditor />} />
         <Route path="/purchase-orders/:id" element={<PurchaseOrderDetail />} />
         <Route path="/sales-orders/new" element={<SalesOrderList />} />
         <Route path="/sales-orders/:id/dispatch/:dispatchId/print" element={<DispatchPrint />} />
