@@ -123,15 +123,38 @@ button.sidebar-sign-out {
 
   .erp-shell .erp-workspace :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-back, [data-date-picker-trigger])) {
     background-color: #1a3764 !important;
-    background-image: linear-gradient(135deg, #1567a9 0%, #1a3764 100%) !important;
-    border-color: #1a3764 !important;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.05) 48%, rgba(0, 0, 0, 0.16) 100%),
+      linear-gradient(180deg, #1f5494 0%, #1a3764 54%, #102444 100%) !important;
+    border: 1px solid #0e203c !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      inset 0 -2px 0 rgba(7, 16, 33, 0.42),
+      0 4px 12px -2px rgba(17, 38, 71, 0.45),
+      0 2px 4px -1px rgba(17, 38, 71, 0.25) !important;
     color: #fff !important;
+    transition: transform 140ms ease, box-shadow 160ms ease, filter 160ms ease;
   }
 
   .erp-shell .erp-workspace :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-back, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #132a4d !important;
-    background-image: linear-gradient(135deg, #12568e 0%, #132a4d 100%) !important;
-    border-color: #132a4d !important;
+    background-image:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(0, 0, 0, 0.18) 100%),
+      linear-gradient(180deg, #245fa6 0%, #1b3f73 54%, #12294d 100%) !important;
+    border-color: #0b1b33 !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.44),
+      inset 0 -2px 0 rgba(7, 16, 33, 0.45),
+      0 7px 16px -3px rgba(17, 38, 71, 0.50),
+      0 3px 6px -1px rgba(17, 38, 71, 0.28) !important;
+    transform: translateY(-1px);
+  }
+
+  .erp-shell .erp-workspace :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-back, [data-date-picker-trigger])):active:not(:disabled):not([aria-disabled="true"]) {
+    box-shadow:
+      inset 0 2px 4px rgba(6, 15, 30, 0.48),
+      0 1px 2px rgba(17, 38, 71, 0.28) !important;
+    transform: translateY(1px);
   }
 
   :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]):is(:disabled, [aria-disabled="true"]) {
@@ -190,25 +213,28 @@ button.sidebar-sign-out {
 
 /* Shared ERP shell and operations registers */
 .erp-shell {
-  --erp-canvas: #eef4fa;
-  --erp-canvas-bg: linear-gradient(155deg, #f6f9fd 0%, #eaf2fb 50%, #dfebfa 100%);
+  --erp-canvas: #dce8f6;
+  --erp-canvas-bg: linear-gradient(180deg, #c9dcef 0%, #e1ecf8 28%, #f2f7fd 62%, #ffffff 100%);
   --erp-paper: #fff;
   --erp-line: #cddae9;
   --erp-ink: #132238;
-  --erp-muted: #4b5d75;
+  --erp-muted: #3d506b;
   --erp-accent: #1a3764;
   --erp-selected: #e3edf8;
   min-height: 100dvh;
   background: var(--erp-canvas-bg);
   color: var(--erp-ink);
 }
-.erp-shell .erp-shell-header { position: sticky; top: 0; z-index: 40; background: var(--erp-header-bg); border-bottom: 1px solid var(--erp-header-border); color: var(--erp-header-ink); }
+.erp-shell .erp-shell-header { position: sticky; top: 0; z-index: 40; background: var(--erp-header-bg); border-bottom: 1px solid var(--erp-header-border); color: var(--erp-header-ink); box-shadow: var(--erp-header-shadow); }
 .erp-header-inner, .erp-workspace {
   width: 100%;
   padding-inline: clamp(16px, 2.5vw, 36px);
 }
 .erp-header-inner { min-height: var(--erp-header-height); display: flex; align-items: center; gap: 12px; }
 .erp-shell .erp-workspace { padding-block: clamp(20px, 3vw, 40px); background: transparent; }
+.erp-workspace :is(.operations-queue, .operations-register, .bg-white:is([class*="rounded-"], .border)):not(input, select, textarea, button, a, td, th, tr) {
+  box-shadow: var(--erp-surface-shadow);
+}
 .erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle) {
   display: inline-grid;
   place-items: center;
@@ -219,8 +245,11 @@ button.sidebar-sign-out {
   border: 1px solid var(--erp-header-border-control);
   background: var(--erp-header-surface);
   color: var(--erp-header-ink);
+  box-shadow: var(--erp-control-shadow);
+  transition: background 160ms ease, box-shadow 160ms ease, transform 140ms ease;
 }
-.erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle):hover { background: var(--erp-header-surface-hover); }
+.erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle):hover { background: var(--erp-header-surface-hover); transform: translateY(-1px); }
+.erp-shell-header :is(button.erp-theme-toggle, button.erp-sidebar-toggle):active { transform: translateY(1px); }
 .operations-dashboard { display: grid; gap: 16px; }
 .operations-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
 .operations-heading h1 { margin: 4px 0; color: var(--erp-ink); font-size: clamp(1.75rem, 3vw, 2.5rem); line-height: 1.15; font-weight: 600; }
