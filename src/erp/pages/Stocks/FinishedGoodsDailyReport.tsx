@@ -1,3 +1,6 @@
+import { useAuth } from '@erp/context/AuthContext';
+import { useSharedEntriesPending } from '@erp/context/SharedEntriesContext';
+import { FinishedMovementCorrection } from './FinishedMovementCorrection';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useInventory } from '@erp/context/InventoryContext';
@@ -36,6 +39,12 @@ export function FinishedGoodsDailyReport() {
   const returnParams = new URLSearchParams(params);
   returnParams.delete('tab');
   const { finishedProducts, finishedMovements, finishedCategories, finishedLoading, finishedError, reloadFinished } = useInventory();
+  const { user } = useAuth();
+  const pending = useSharedEntriesPending();
+  const canEdit = Boolean(user && !user.id.startsWith('demo-') && ['accounts', 'admin'].includes(user.role));
+  const [format, setFormat] = useState<'csv' | 'xlsx'>('xlsx');
+  const [editing, setEditing] = useState<{ id: string; item: string }>();
+  const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [descending, setDescending] = useState(false);
   const [page, setPage] = useState(0);
@@ -44,9 +53,9 @@ export function FinishedGoodsDailyReport() {
   const days = useMemo(() => stockReportDays(from, to), [from, to]);
   const dateLabels = useMemo(() => days.map(formatDisplayDate), [days]);
 
+  const indexed = useMemo(() => movementsByProduct(finishedMovements), [finishedMovements]);
   const rows = useMemo(() => {
     if (!days.length) return [];
-    const indexed = movementsByProduct(finishedMovements);
     return finishedProducts.filter(product =>
       (!category || product.category === category) &&
       (!brand || product.brand.toLowerCase() === brand.toLowerCase()) &&
@@ -60,7 +69,7 @@ export function FinishedGoodsDailyReport() {
       return { id: product.id, item: finishedGoodLabel(product), category: finishedCategories[product.category] ?? product.category,
         unit: product.unit, opening: totals.openingStock, closing: totals.currentStock, daily };
     });
-  }, [category, brand, unit, days, finishedProducts, finishedMovements, finishedCategories, from, to]);
+  }, [category, brand, unit, days, finishedProducts, indexed, finishedCategories, from, to]);
 
   const filtered = useMemo(() => rows.filter(row => !query.trim() || matchesTableSearch(query, [
     row.id, row.item, row.category, row.unit, quantity(row.opening), quantity(row.closing), row.daily, row.daily.map(quantity), days, dateLabels,
@@ -107,11 +116,18 @@ export function FinishedGoodsDailyReport() {
       : <>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p>{formatDisplayDate(from)} to {formatDisplayDate(to)}</p>
-          <div className="flex flex-wrap gap-2">
-            <button className={button} disabled={exporting || !filtered.length} onClick={() => void exportReport('xlsx')}>Download Excel</button>
-            <button className={button} disabled={exporting || !filtered.length} onClick={() => void exportReport('csv')}>Download CSV</button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="text-sm">Format <select className={button} value={format}
+              onChange={event => setFormat(event.target.value === 'csv' ? 'csv' : 'xlsx')}>
+              <option value="xlsx">Excel (.xlsx)</option>
+              <option value="csv">CSV (.csv)</option>
+            </select></label>
+            <button className={button} disabled={exporting || !filtered.length} onClick={() => void exportReport(format)}>
+              {exporting ? 'Preparing download?' : 'Download'}
+            </button>
           </div>
         </div>
+        {notice && <p role="status" className="text-emerald-700">{notice}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div tabIndex={0} role="region" aria-label="Scrollable daily stock table" className="max-w-full overflow-x-auto rounded border">
           <table data-custom-search className="w-full border-separate border-spacing-0 text-sm">
@@ -127,7 +143,10 @@ export function FinishedGoodsDailyReport() {
             </thead>
             <tbody>
               {visible.map(row => <tr key={row.id}>
-                <th scope="row" className={`${cell} sticky left-0 bg-white text-left whitespace-normal`}>{row.item}</th>
+                <th scope="row" className={`${cell} sticky left-0 bg-white text-left whitespace-normal`}><span className="block">{row.item}</span>
+                  {canEdit && <button type="button" className="mt-1 text-xs font-medium underline" disabled={pending}
+                    aria-label={`Edit movements for ${row.item}`} onClick={() => { setNotice(''); setEditing(row); }}>Edit</button>}
+                </th>
                 {[...row.daily.map(quantity), row.id, row.category, row.unit, quantity(row.opening), quantity(row.closing)]
                   .map((value, index) => <td key={index} className={`${cell} ${index < row.daily.length || index >= row.daily.length + 3 ? 'text-right tabular-nums' : ''}`}>{value}</td>)}
               </tr>)}
@@ -144,6 +163,14 @@ export function FinishedGoodsDailyReport() {
           </div>
         </div>
       </>}
+      {editing && <FinishedMovementCorrection productId={editing.id} label={editing.item}
+        movements={(indexed.get(editing.id) ?? []).filter(movement => movement.date >= from && movement.date <= to)
+          .slice().sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))}
+        onClose={() => setEditing(undefined)} onSaved={() => {
+          setEditing(undefined);
+          setNotice('Stock movement corrected.');
+          void reloadFinished();
+        }} />}
     </section>
   );
 }

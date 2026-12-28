@@ -1,3 +1,6 @@
+import { FinishedMovementCorrection } from './FinishedMovementCorrection';
+import { useInventory } from '@erp/context/InventoryContext';
+import { useSharedEntriesPending } from '@erp/context/SharedEntriesContext';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { DateInput } from '../../../components/DateInput';
 import { api } from '@erp/lib/api';
@@ -15,6 +18,10 @@ export function EditFinishedGoodModal({id,categories,calculated,onClose,onSaved}
   const dialog = useRef<HTMLDialogElement>(null), titleId = useId();
   const {units,error:unitsError} = useUnits();
   const refreshShared = useRefreshSharedEntry();
+  const { finishedMovements } = useInventory();
+  const pending = useSharedEntriesPending();
+  const [editingMovement, setEditingMovement] = useState(false);
+  const [movementNotice, setMovementNotice] = useState('');
   const [loaded,setLoaded] = useState<Loaded>(), [product,setProduct] = useState<Product>(), [settings,setSettings] = useState<Settings>();
   const [error,setError] = useState(''), [loading,setLoading] = useState(true), [saving,setSaving] = useState(false), [retry,setRetry] = useState(0);
   useEffect(()=>{dialog.current?.showModal();return()=>dialog.current?.close();},[]);
@@ -58,5 +65,22 @@ export function EditFinishedGoodModal({id,categories,calculated,onClose,onSaved}
       <section className="rounded border bg-gray-50 p-4"><h3 className="font-medium">Calculated values · recalculate after saving</h3><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['quantity','Stock quantity'],['totalKG','Total kg'],['pricePerKG','Price / kg'],['withoutVAT','Without VAT'],['led','LED'],['margin','Margin'],['cop','COP / unit'],['totalCOP','Total COP']] as const).map(([key,label])=><label key={key} className="text-sm">{label}<input readOnly className={ENTRY_INPUT} value={calculated?.[key]??''} placeholder="Not calculated"/></label>)}</div><p className="mt-3 text-xs">These values come from stock movements and the calculation inputs. USD rate comes from Masters.</p></section>
       <footer className="flex justify-end gap-3"><button type="button" disabled={saving} onClick={close} className="rounded border px-4 py-2">Cancel</button><button disabled={saving} className="rounded bg-navy px-4 py-2 text-white">{saving?'Saving…':'Save changes'}</button></footer>
     </form>}
+    {loaded && <section className="mt-5 space-y-2 border-t pt-4">
+      <h3 className="font-semibold">Stock IN / OUT</h3>
+      {movementNotice && <p role="status" className="text-sm">{movementNotice}</p>}
+      <button type="button" disabled={saving || pending} className="rounded border px-3 py-2"
+        onClick={() => setEditingMovement(true)}>Review and correct movements</button>
+    </section>}
+    {editingMovement && <FinishedMovementCorrection productId={id} label={loaded?.product.itemDetails ?? id}
+      movements={finishedMovements.filter(movement => movement.productId === id)
+        .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id))}
+      onClose={() => setEditingMovement(false)}
+      onSaved={() => {
+        setEditingMovement(false);
+        void refreshShared('inventory-ledger').then(
+          () => setMovementNotice('Stock movement corrected.'),
+          () => setMovementNotice('Stock movement saved. Reopen Finished Goods to refresh the balances.'),
+        );
+      }} />}
   </dialog>;
 }

@@ -61,6 +61,7 @@ export interface FinishedGoodsMovement {
   batch?: string;
   dispatchId?: string;
   reversalOf?: string;
+  lastCorrection?: { id: string; reason: string; previousQuantity: number; previousDate: string; previousCorrectionId: string | null };
 }
 // TODO: Replace finished-goods mock data with backend inventory API.
 export let FINISHED_GOODS = FINISHED_GOODS_REFERENCE;
