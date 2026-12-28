@@ -7,7 +7,6 @@ type SearchTarget = { table: HTMLTableElement; host: HTMLDivElement; id: number 
 
 function SearchRows({ table }: { table: HTMLTableElement }) {
   const [query, setQuery] = useState('');
-  const [column, setColumn] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [count, setCount] = useState(0);
@@ -29,7 +28,7 @@ function SearchRows({ table }: { table: HTMLTableElement }) {
           const displayDate = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(rawDate);
           const date = displayDate ? `${displayDate[3]}-${displayDate[2]}-${displayDate[1]}` : /^\d{4}-\d{2}-\d{2}/.exec(rawDate)?.[0];
           const inRange = (!from && !to) || (!!date && (!from || date >= from) && (!to || date <= to));
-          const matchesRow = fullWidth ? parentMatches : inRange && matchesTableSearch(query, column ? [cells[Number(column)]] : cells);
+          const matchesRow = fullWidth ? parentMatches : inRange && matchesTableSearch(query, cells);
           row.toggleAttribute('data-table-search-hidden', filtering && !matchesRow);
           if (!fullWidth) {
             parentMatches = matchesRow;
@@ -47,16 +46,12 @@ function SearchRows({ table }: { table: HTMLTableElement }) {
       observer.disconnect();
       table.querySelectorAll('[data-table-search-hidden]').forEach(row => row.removeAttribute('data-table-search-hidden'));
     };
-  }, [table, query, column, from, to, filtering, dateColumn]);
+  }, [table, query, from, to, filtering, dateColumn]);
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-2">
-        <input type="search" aria-label="Search table" placeholder="Search table" className="rounded border px-3 py-2" value={query} onChange={event => setQuery(event.target.value)} />
-        <select aria-label="Filter category" className="rounded border px-3 py-2" value={column} onChange={event => setColumn(event.target.value)}>
-          <option value="">All columns</option>
-          {headers.map((label, index) => label && <option key={index} value={index}>{label}</option>)}
-        </select>
+      <div className="flex flex-wrap items-end gap-3 rounded-card border border-slate-200 bg-white p-3">
+        <label className="text-sm font-medium">Search table<input type="search" placeholder="Search" className="mt-1 block h-10 rounded-md border border-slate-300 px-3" value={query} onChange={event => setQuery(event.target.value)} /></label>
         {dateColumn >= 0 && <><label>From <DateInput value={from} onValueChange={setFrom} /></label><label>To <DateInput value={to} onValueChange={setTo} /></label></>}
       </div>
       {filtering && <p className="mt-1 text-sm text-gray-600" role="status">{count} matching {count === 1 ? 'row' : 'rows'}</p>}
@@ -89,6 +84,7 @@ export function ErpTableSearch() {
         const parent = table.parentElement;
         const anchor = parent && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowX) ? parent : table;
         anchor.before(host);
+        anchor.classList.add('erp-searchable-table-frame');
         active.set(table, { table, host, id: nextId++ });
         changed = true;
       }
@@ -109,7 +105,12 @@ export function ErpTableSearch() {
   }, []);
 
   return <>
-    <style>{'tr[data-table-search-hidden] { display: none !important; }'}</style>
+    <style>{`
+      tr[data-table-search-hidden] { display: none !important; }
+      .erp-searchable-table-frame { border: 1px solid rgb(148 163 184 / .45); border-radius: .5rem; }
+      .erp-searchable-table-frame thead { border-bottom: 1px solid rgb(148 163 184 / .45); }
+      .erp-searchable-table-frame tbody tr + tr { border-top: 1px solid rgb(148 163 184 / .25); }
+    `}</style>
     {targets.map(({ table, host, id }) => createPortal(<SearchRows table={table} />, host, id))}
   </>;
 }
