@@ -277,7 +277,7 @@ export function AccountingPage() {
   const [purchases,setPurchases]=useState<Purchase[]>([]),[selectedPurchase,setSelectedPurchase]=useState(''),[billQty,setBillQty]=useState<Record<string,string>>({});
   const [billTaxes,setBillTaxes]=useState<Record<string,string>>({});
   const [search,setSearch]=useState('');
-  const update=(k:string,v:string)=>setFields(p=>({...p,[k]:v}));
+  const update=(k:string,v:string)=>setFields(p=>({...p,[k]:v,...(k==='currency'?{fx:v===boot?.book?.currency?'1':''}:{})}));
   const load=useCallback(async()=>{
     const seq=++sequence.current;setError('');setReport(null);
     selectAccountingCompany(company);
@@ -352,7 +352,7 @@ export function AccountingPage() {
   },[receiptLookupKey,voucherParty,voucherCurrency,receiptDate]);
   const fxCurrency = tab === 'Purchase Bills' ? purchases.find(p=>String(p.id)===selectedPurchase)?.currency : voucherCurrency;
   const managedFx = usesUsdMaster(fxCurrency,boot?.book?.currency) || (!!fxCurrency && fxCurrency === boot?.book?.currency);
-  const effectiveFx = managedFx ? masterExchangeRate(masterRates,fxCurrency ?? '',boot?.book?.currency ?? '',fields.date) : fields.fx;
+  const effectiveFx = managedFx ? (fields.fx || masterExchangeRate(masterRates,fxCurrency ?? '',boot?.book?.currency ?? '',fields.date)) : fields.fx;
   const submit=async(e:FormEvent)=>{
     e.preventDefault();
     if(kind==='bill' && addingSupplier)return;
@@ -394,7 +394,7 @@ export function AccountingPage() {
     if(mode==='month'){setStart(value+'-01');const [y,m]=value.split('-').map(Number);setEnd(`${value}-${new Date(y,m,0).getDate()}`);}
     else {const y=Number(value),m=boot?.book?.fiscalMonth??1;setStart(`${y}-${String(m).padStart(2,'0')}-01`);const d=new Date(m===1?y:y+1,m-1,0);setEnd(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);}
   };
-  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<FormInput className={input} type={type} required={required} readOnly={key==='fx'&&managedFx} placeholder={key==='fx'&&managedFx?'Set USD rate in Masters':undefined} value={key==='fx'?effectiveFx:fields[key]??''} step={type==='number'?'any':undefined} onValueChange={dateValue => update(key,dateValue)} /></label>;
+  const label=(name:string,key:string,type='text',required=true)=><label className="text-sm" key={key}>{name}<FormInput className={input} type={type} required={required} placeholder={key==='fx'&&managedFx?'Enter a document-specific rate or use the saved default':undefined} value={key==='fx'?effectiveFx:fields[key]??''} step={type==='number'?'any':undefined} onValueChange={dateValue => update(key,dateValue)} /></label>;
   const accountSelect=(name:string,key:string,choices:Account[])=><label className="text-sm">{name}<select className={input} required value={fields[key]} onChange={e=>update(key,e.target.value)}><option value="">Select account</option>{choices.map(a=><option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select></label>;
   const cash=boot?.accounts.filter(a=>a.cash)??[];
   const expenseAccounts=boot?.accounts.filter(a=>(!a.control&&!a.cash&&['asset','expense'].includes(a.kind))||(kind==='bill'&&a.code.split(':').at(-1)==='2300'))??[];

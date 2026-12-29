@@ -60,8 +60,6 @@ export function StockPage() {
   const indexed = useMemo(() => movementsByProduct(finishedMovements), [finishedMovements]);
   const balances = useMemo(() => new Map(FINISHED_GOODS.map(product => [product.id, finishedBalance(product, indexed.get(product.id) ?? [])])), [FINISHED_GOODS, indexed]);
   const inCategory = FINISHED_GOODS.filter(product => category === 'all' || product.category === category);
-  const brands = [...new Map(inCategory.filter(product => product.brand).map(product => [product.brand.toLowerCase(), product.brand])).values()].sort((a, b) => a.localeCompare(b));
-  const units = [...new Set(inCategory.map(product => product.unit))].sort();
   const products = inCategory.filter(product => (brand === 'all' || product.brand.toLowerCase() === brand.toLowerCase())
     && (unit === 'all' || product.unit === unit));
   const available = new Map(products.map(product => {
@@ -105,18 +103,6 @@ export function StockPage() {
         {categoryError && <p role="alert" className="text-sm text-red-700">{categoryError}</p>}
       </form>
     ) : <button type="button" className={BUTTON + ' print:hidden'} onClick={() => setAddingCategory(true)}>Add category</button>)}
-      <label className="text-sm font-medium text-gray-700">
-        Category
-        <select className={ENTRY_INPUT} value={category} onChange={event => {
-          setCategory(event.target.value);
-          setBrand('all');
-          setUnit('all');
-          setExpanded(null);
-        }}>
-          <option value="all">All categories</option>
-          {CATEGORIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
       {user?.role === 'admin' && category !== 'all' && finishedCategories[category] && !Object.prototype.hasOwnProperty.call(FINISHED_CATEGORY_LABEL, category) && (
         <button type="button" className={BUTTON} onClick={() => { setCategoryError(''); setConfirmCategoryDelete(true); }}>Delete category</button>
       )}
@@ -147,20 +133,30 @@ export function StockPage() {
         {categoryError && <p role="alert" className="text-red-700">{categoryError}</p>}
       </ConfirmationDialog>}
     </div>
-    <div className="flex flex-wrap items-end gap-3 print:hidden">
-      <select aria-label="Brand" value={brand} onChange={event => { setBrand(event.target.value); setExpanded(null); }} className={`${ENTRY_INPUT} !w-auto max-w-[220px]`}><option value="all">All brands</option>{brands.map(value => <option key={value}>{value}</option>)}</select>
-      <select aria-label="Unit" value={unit} onChange={event => { setUnit(event.target.value); setExpanded(null); }} className={`${ENTRY_INPUT} !w-auto`}><option value="all">All units</option>{units.map(value => <option key={value}>{value}</option>)}</select>
-    </div>
-    <section aria-label="Stock movement report" className="flex flex-wrap items-end gap-3 print:hidden">
+    <section aria-label="Stock movement report" className="flex flex-wrap items-end gap-3 rounded-card border border-slate-200 bg-white p-4 print:hidden">
+      {(user?.role === 'admin' || user?.role === 'accounts') && <Link className={BUTTON} to="/stock/accounting-reconciliation">Accounting reconciliation</Link>}
       <label>From<DateInput aria-label="Daily report start date" value={from} onValueChange={setFrom} className={ENTRY_INPUT} /></label>
       <label>To<DateInput aria-label="Daily report end date" value={to} onValueChange={setTo} className={ENTRY_INPUT} /></label>
       {stockReportDays(from, to).length
-        ? <Link className={BUTTON} to={`/stock/daily-movements?${dailyParams}`}>View daily movements</Link>
-        : <button className={BUTTON} type="button" disabled>View daily movements</button>}
+        ? <Link className={BUTTON} to={`/stock/daily-movements?${dailyParams}`}>View stock movements</Link>
+        : <button className={BUTTON} type="button" disabled>View stock movements</button>}
       {from && to && !stockReportDays(from, to).length && <p role="alert">Choose a valid date range of up to 366 days.</p>}
     </section>
     <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements}
-      available={available} onHistory={setExpanded} />
+      available={available} onHistory={setExpanded} categoryFilter={
+        <label className="text-sm font-medium text-gray-700">
+          Category
+          <select className="mt-1 block h-10 rounded-md border border-slate-300 bg-white px-3" value={category} onChange={event => {
+            setCategory(event.target.value);
+            setBrand('all');
+            setUnit('all');
+            setExpanded(null);
+          }}>
+            <option value="all">All categories</option>
+            {CATEGORIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+      } />
     {historyProduct && <FinishedGoodsHistory key={historyProduct.id} product={historyProduct}
       movements={indexed.get(historyProduct.id) ?? []} available={available.get(historyProduct.id) ?? null}
       latestPricing={cartonReceipts.get(historyProduct.id)?.receiptPricing} onClose={() => setExpanded(null)} />}

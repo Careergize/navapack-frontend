@@ -3,7 +3,11 @@ import type { RawMaterial, RawMaterialMovement } from './rawMaterialData';
 import type { ProcurementItem } from './procurement';
 
 export interface RawStockValuation { amount: string; currency: string; materialCount: number }
-export interface RawInventorySnapshot { stockValuation?: RawStockValuation | null; materials: RawMaterial[]; movements: RawMaterialMovement[]; plans: ProcurementItem[]; canPost: boolean; canPlan: boolean }
+export interface RawInventorySnapshot { stockValuation?: RawStockValuation | null; materials: RawMaterial[]; movements: RawMaterialMovement[]; plans: ProcurementItem[]; canPost: boolean; canPlan: boolean; canCreateMaterial?: boolean }
+export type RawMaterialCreateInput = Pick<RawMaterial, 'name' | 'family' | 'category' | 'unit'> & { opening_date: string; requestId: string };
+export async function postRawMaterial(input: RawMaterialCreateInput) {
+  return (await api.post<RawMaterial>('/raw-inventory/', input, { timeout: 15000 })).data;
+}
 export async function fetchRawInventory() {
   return (await api.get<RawInventorySnapshot>('/raw-inventory/', {timeout:15000})).data;
 }

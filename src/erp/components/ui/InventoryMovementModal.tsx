@@ -1,37 +1,58 @@
 import type { ReceiptDefaults } from '@erp/lib/finishedReceiptDefaults';
 import { DateInput } from '../../../components/DateInput';
-import { useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
+import { useConfirmSharedSave, useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { ENTRY_INPUT, SearchSelect } from './SearchSelect';
 import { rawBagKilograms } from '@erp/lib/rawBagReceipt';
 import { useUnits } from '@erp/lib/unitsApi';
-import type { FinishedReceiptPricing } from '@erp/lib/finishedGoodsData';
+import { finishedGoodLabel, type FinishedReceiptPricing } from '@erp/lib/finishedGoodsData';
+import { useInventory } from '@erp/context/InventoryContext';
+import type { RawCategory } from '@erp/lib/rawMaterialData';
+import { RawMaterialQuickCreate } from './RawMaterialQuickCreate';
+import { FinishedItemQuickCreate } from './FinishedItemQuickCreate';
 
 export interface InventoryOption { receiptDefaults?: ReceiptDefaults; id: string; name: string; category: string; unit: string; available: number | null; openingDate?: string; detail?: string; fields?: [string, string][]; pieces?: number | null; customer?: string }
-export interface InventoryEntry { requestId?: string; bagCount?: number; kgPerBag?: string; sourceCategory?: 'LOCAL' | 'IMPORTED'; movementPurpose?: 'transfer' | 'waste' | 'adjustment'; date: string; materialId: string; quantity: number; reference: string; remarks: string; customer?: string; pieces?: number; receiptPricing?: FinishedReceiptPricing }
+export type RawReceiptDraft = {
+  sourceCategory: 'LOCAL' | 'IMPORTED'; category: string; selectedUnit: string; materialId: string;
+  name: string; bags: string; kgPerBag: string; date: string; quantity: string; reference: string;
+  remarks: string; requestId: string; costingId: string;
+};
+export interface InventoryEntry { costingId?: string; requestId?: string; bagCount?: number; kgPerBag?: string; sourceCategory?: 'LOCAL' | 'IMPORTED'; movementPurpose?: 'transfer' | 'waste' | 'adjustment'; date: string; materialId: string; quantity: number; reference: string; remarks: string; customer?: string; pieces?: number; receiptPricing?: FinishedReceiptPricing }
+const rawBagDefault = (category: string) => category === 'virgin' ? '25' : category === 'recycled' ? '40' : '';
 const today = () => new Date().toLocaleDateString('en-CA');
-export function InventoryMovementModal({ direction, title, options, categories, initialCategory, onClose, onSave, finishedGoods = false, rawMaterials = false, saveBlockedReason = '', saveNotice = 'Entries are saved to the shared backend. Wait for save confirmation.' }: {
+export function InventoryMovementModal({ direction, title, options, categories, initialCategory, onClose, onSave, finishedGoods = false, rawMaterials = false, rawDraft, onAddCosting, saveBlockedReason = '', saveNotice = 'Entries are saved to the shared backend. Wait for save confirmation.' }: {
   direction: 'IN' | 'OUT'; title: string; options: InventoryOption[]; categories: [string, string][];
+  rawDraft?: RawReceiptDraft; onAddCosting?: (draft: RawReceiptDraft) => void;
   initialCategory: string; onClose: () => void; onSave: (entry: InventoryEntry) => void | Promise<void>; finishedGoods?: boolean; rawMaterials?: boolean; saveNotice?: string; saveBlockedReason?: string;
 }) {
   const confirmSave = useConfirmSharedSave();
-  const [sourceCategory, setSourceCategory] = useState<'' | 'LOCAL' | 'IMPORTED'>('');
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [bags, setBags] = useState(''), [kgPerBag, setKgPerBag] = useState('');
-  const [category, setCategory] = useState(initialCategory);
-  const [name, setName] = useState('');
-  const [materialId, setMaterialId] = useState('');
-  const [date, setDate] = useState(today);
-  const [quantity, setQuantity] = useState('');
+  const { canCreateRawMaterial, canCreateFinishedItem } = useInventory();
+  const [creatingRaw, setCreatingRaw] = useState(false);
+  const [creatingFinished, setCreatingFinished] = useState(false);
+  const [sourceCategory, setSourceCategory] = useState<'' | 'LOCAL' | 'IMPORTED'>(rawDraft?.sourceCategory ?? '');
+  const [selectedUnit, setSelectedUnit] = useState(rawDraft?.selectedUnit ?? '');
+  const [costingId, setCostingId] = useState(rawDraft?.costingId ?? '');
+  const [imported] = useSharedEntry<{ id: string; description: string }[]>('import-prices', []);
+  const [local] = useSharedEntry<{ id: string; label: string }[]>('rm-prices', []);
+  const importAccess = useSharedEntryAccess('import-prices');
+  const localAccess = useSharedEntryAccess('rm-prices');
+  const costingOptions = sourceCategory === 'IMPORTED'
+    ? imported.map(row => ({ id: row.id, label: row.description })) : local;
+  const [bags, setBags] = useState(rawDraft?.bags ?? ''), [kgPerBag, setKgPerBag] = useState(rawDraft?.kgPerBag ?? rawBagDefault(initialCategory));
+  const [category, setCategory] = useState(rawDraft?.category ?? initialCategory);
+  const [name, setName] = useState(rawDraft?.name ?? '');
+  const [materialId, setMaterialId] = useState(rawDraft?.materialId ?? '');
+  const [date, setDate] = useState(() => rawDraft?.date ?? today());
+  const [quantity, setQuantity] = useState(rawDraft?.quantity ?? '');
   const [receiptUnit, setReceiptUnit] = useState<'kg' | 'carton'>('kg');
   const [cartons, setCartons] = useState('');
   const [kgPerCarton, setKgPerCarton] = useState('');
   const [unitPrice, setUnitPrice] = useState('');
   const [currency, setCurrency] = useState('UGX');
-  const requestId=useRef(crypto.randomUUID());
-  const [reference, setReference] = useState(() => finishedGoods && direction === 'IN' ? `SIN-${requestId.current}` : '');
-  const [remarks, setRemarks] = useState('');
+  const requestId=useRef(rawDraft?.requestId ?? crypto.randomUUID());
+  const [reference, setReference] = useState(() => finishedGoods && direction === 'IN' ? `SIN-${requestId.current}` : rawDraft?.reference ?? '');
+  const [remarks, setRemarks] = useState(rawDraft?.remarks ?? '');
   const [movementPurpose,setMovementPurpose]=useState<'transfer'|'waste'|'adjustment'>('transfer');
   const [customer, setCustomer] = useState('');
   const [pieces, setPieces] = useState('');
@@ -39,7 +60,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
   const [saving,setSaving]=useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = creatingRaw ? () => setCreatingRaw(false) : creatingFinished ? () => setCreatingFinished(false) : onClose;
   const locked = useRef(false);
   const selected = options.find(option => option.id === materialId);
   const unit = selected?.unit.trim().toLowerCase();
@@ -97,25 +118,57 @@ export function InventoryMovementModal({ direction, title, options, categories, 
     locked.current = true;
     setSaving(true);setError('');
     try {
-      await onSave({ requestId:requestId.current,...(byBag ? { bagCount: Number(bags), kgPerBag } : {}),...(rawMaterials && direction === 'IN' && sourceCategory ? {sourceCategory} : {}),movementPurpose: finishedGoods && direction==='OUT' ? movementPurpose : undefined, date, materialId, quantity: stockQuantity, receiptPricing, reference: reference.trim(), remarks: remarks.trim(), ...(finishedGoods ? { customer: customer.trim(), ...(direction === 'IN' && pieces !== '' ? { pieces: Number(pieces) } : {}) } : {}) });
+      await onSave({ requestId:requestId.current,...(byBag ? { bagCount: Number(bags), kgPerBag } : {}),...(rawMaterials && direction === 'IN' && sourceCategory ? {sourceCategory, ...(costingId ? { costingId } : {})} : {}),movementPurpose: finishedGoods && direction==='OUT' ? movementPurpose : undefined, date, materialId, quantity: stockQuantity, receiptPricing, reference: reference.trim(), remarks: remarks.trim(), ...(finishedGoods ? { customer: customer.trim(), ...(direction === 'IN' && pieces !== '' ? { pieces: Number(pieces) } : {}) } : {}) });
       await confirmSave();
       onClose();
     } catch(e) { setError(e instanceof Error?e.message:'Unable to save. Reload the store before retrying.'); }
     finally {locked.current=false;setSaving(false);}
   };
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" onMouseDown={event => { if (event.target === event.currentTarget&&!locked.current) onClose(); }}>
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" onMouseDown={event => { if (event.target === event.currentTarget&&!locked.current) close.current(); }}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-card bg-white shadow-xl">
-      <div className="flex items-center justify-between border-b border-gray-200 p-5"><h2 id="inventory-dialog-title" className="text-lg font-semibold text-navy">{title} — Stock {direction}</h2><button data-button-icon disabled={saving} type="button" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
-      <form onSubmit={submit} className="space-y-4 p-5">
+      <div className="flex items-center justify-between border-b border-gray-200 p-5"><h2 id="inventory-dialog-title" className="text-lg font-semibold text-navy">{title} — Stock {direction}</h2><button data-button-icon disabled={saving} type="button" aria-label="Close" onClick={() => { if (!locked.current) close.current(); }}><X size={20} /></button></div>
+      {creatingRaw ? <RawMaterialQuickCreate initialName={name} initialCategory={category as RawCategory} openingDate={date}
+        onCancel={() => setCreatingRaw(false)} onBusyChange={busy => { locked.current = busy; setSaving(busy); }}
+        onSaved={material => {
+          if (material.category !== category && !kgPerBag) setKgPerBag(rawBagDefault(material.category));
+          setCategory(material.category);
+          setName(material.name);
+          setMaterialId(material.id);
+          setSelectedUnit(current => current === 'bag' && material.unit.toLowerCase() === 'kg' ? 'bag' : material.unit);
+          setError('');
+          setCreatingRaw(false);
+        }} /> : creatingFinished ? <FinishedItemQuickCreate name={name} category={category} openingDate={date}
+        onCancel={() => setCreatingFinished(false)} onBusyChange={busy => { locked.current = busy; setSaving(busy); }}
+        onSaved={item => {
+          setName(finishedGoodLabel(item));
+          setMaterialId(item.id);
+          setReceiptUnit(item.unit.toLowerCase() === 'ctn' ? 'carton' : 'kg');
+          setCustomer(current => current || item.customer);
+          setError('');
+          setCreatingFinished(false);
+        }} /> : <form onSubmit={submit} className="space-y-4 p-5">
         <fieldset disabled={saving} className="space-y-4">
         <p className="text-xs text-gray-500">{saveNotice}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm text-gray-600">Date<DateInput required value={date} min={selected?.openingDate} onValueChange={dateValue => setDate(dateValue)} className={`${ENTRY_INPUT} mt-1`} /></label>
-          <label className="text-sm text-gray-600">{finishedGoods ? 'Category' : 'Material Category'}<select value={category} onChange={event => { setCategory(event.target.value); setSelectedUnit(''); setMaterialId(''); setName(''); setPieces(''); setCustomer(''); }} className={`${ENTRY_INPUT} mt-1`}>{categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="text-sm text-gray-600">{finishedGoods ? 'Category' : 'Material Category'}<select value={category} onChange={event => { setCategory(event.target.value); if (rawMaterials && direction === 'IN') setKgPerBag(rawBagDefault(event.target.value)); setSelectedUnit(''); setMaterialId(''); setName(''); setPieces(''); setCustomer(''); }} className={`${ENTRY_INPUT} mt-1`}>{categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         </div>
-        {rawMaterials && direction === 'IN' && <label className="block text-sm text-gray-600">Source category<select required value={sourceCategory} onChange={e => setSourceCategory(e.target.value as typeof sourceCategory)} className={ENTRY_INPUT}><option value="">Select category</option><option value="LOCAL">Local</option><option value="IMPORTED">Imported</option></select></label>}
+        {rawMaterials && direction === 'IN' && <label className="block text-sm text-gray-600">Source category<select required value={sourceCategory} onChange={e => { setSourceCategory(e.target.value as typeof sourceCategory); setCostingId(''); }} className={ENTRY_INPUT}><option value="">Select category</option><option value="LOCAL">Local</option><option value="IMPORTED">Imported</option></select></label>}
+        {rawMaterials && direction === 'IN' && sourceCategory && <div className="space-y-2">
+          <label className="block text-sm">Saved costing record<select value={costingId} onChange={event => setCostingId(event.target.value)} className={ENTRY_INPUT}>
+            <option value="">Use manual receipt details</option>
+            {costingOptions.map(row => <option key={row.id} value={row.id}>{row.label}</option>)}
+          </select></label>
+          {onAddCosting && (sourceCategory === 'IMPORTED' ? importAccess.writable : localAccess.writable) &&
+            <button type="button" className="text-sm underline" onClick={() => onAddCosting({
+              sourceCategory, category, selectedUnit, materialId, name, bags, kgPerBag, date, quantity, reference, remarks,
+              requestId: requestId.current, costingId,
+            })}>Add {sourceCategory === 'IMPORTED' ? 'Imported' : 'Local'} Material</button>}
+        </div>}
         {rawMaterials && <RawMaterialUnitSelect value={selectedUnit} inventoryUnit={selected?.unit} allowBags={canUseBags} onChange={setSelectedUnit} />}
         <div><label htmlFor="inventory-material" className="mb-1 block text-sm text-gray-600">{finishedGoods ? 'Product / Variant' : 'Material / Grade'}</label><SearchSelect inputId="inventory-material" label={finishedGoods ? 'Product / Variant' : 'Material / Grade'} value={name} options={options.filter(option => option.category === category && (!byBag || option.unit.trim().toLowerCase() === 'kg')).map(option => ({ ...option, detail: option.detail ?? option.unit }))} onChange={value => { setName(value); setMaterialId(''); setPieces(''); setCustomer(''); if (finishedGoods && direction==='IN') { setCartons(''); setQuantity(''); setKgPerCarton(''); setUnitPrice(''); setCurrency('UGX'); } }} onSelect={option => { const record = options.find(item => item.id === option.id)!; setName(option.name); setMaterialId(option.id); if (rawMaterials) setSelectedUnit(current => current === 'bag' && record.unit.trim().toLowerCase() === 'kg' ? 'bag' : record.unit); setPieces(record.pieces == null ? '' : String(record.pieces)); setCustomer(record.customer ?? ''); if (finishedGoods && direction === 'IN') { setCartons(''); setQuantity(''); setReceiptUnit(record.unit.trim().toLowerCase()==='ctn'?'carton':'kg'); setKgPerCarton(record.receiptDefaults?.kgPerCarton == null ? '' : String(record.receiptDefaults.kgPerCarton)); setUnitPrice(record.receiptDefaults?.unitPrice == null ? '' : String(record.receiptDefaults.unitPrice)); setCurrency(record.receiptDefaults?.currency ?? 'UGX'); setError(''); } }} /></div>
+        {rawMaterials && direction === 'IN' && canCreateRawMaterial && <button type="button" className="text-sm underline" onClick={() => setCreatingRaw(true)}>Add missing raw material</button>}
+        {finishedGoods && direction === 'IN' && canCreateFinishedItem && <button type="button" className="text-sm underline" onClick={() => setCreatingFinished(true)}>Add missing finished item</button>}
         {finishedGoods && selected && <section aria-label="Full item details" className="rounded-card border bg-white p-3"><h3 className="text-sm font-medium text-gray-600">Selected item · full details</h3><p className="mt-1 whitespace-normal break-words text-sm font-semibold text-gray-900">{selected.name}</p></section>}
         {selected?.fields && <div className="grid gap-3 rounded-card bg-gray-50 p-3 sm:grid-cols-2">{selected.fields.map(([label, value]) => <div key={label} className="text-sm text-gray-600"><span className="block">{label}</span><span className="font-medium text-gray-900">{value}</span></div>)}</div>}
         {finishedGoods && <div><label className="block text-sm text-gray-600">Pieces<input type="number" min="1" step="1" readOnly={direction === 'OUT'} disabled={!selected} value={pieces} placeholder="Not recorded" onChange={event => setPieces(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label><p className="mt-1 text-xs text-gray-500">Pieces per package, when applicable. Stock quantity remains in the selected unit.</p></div>}
@@ -147,7 +200,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
         {saveBlockedReason&&<p role="status" className="text-sm text-amber-800">{saveBlockedReason}</p>}{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2 flex-wrap max-w-full"><button type="button" onClick={onClose} className="rounded-card border border-gray-200 px-4 py-2 text-sm">Cancel</button><button type="submit" disabled={saving||!!saveBlockedReason} className="rounded-card bg-navy px-4 py-2 text-sm font-medium text-white">{saving?'Saving…':`Save Stock ${direction}`}</button></div>
         </fieldset>
-      </form>
+      </form>}
     </div>
   </div>;
 }
