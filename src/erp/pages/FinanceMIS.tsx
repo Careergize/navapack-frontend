@@ -18,7 +18,7 @@ const META = new Set(['voucherIds', 'customerId', 'supplierId', 'productId', 'or
 const title = (key: string) => key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
 const money = (value: unknown) => Number(value ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function FinanceMIS({ initialReport='', company, start, end, canConfigure, onOpen }: { initialReport?: string; company: number; start: string; end: string; canConfigure: boolean; onOpen: (tab: string) => void }) {
+export function FinanceMIS({ initialReport='', company, start, end, canConfigure, onOpen, onStockSummary }: { initialReport?: string; company: number; start: string; end: string; canConfigure: boolean; onOpen: (tab: string) => void; onStockSummary:()=>void }) {
   const [data, setData] = useState<Data | null>(null), [error, setError] = useState('');
   const [report, setReport] = useState(initialReport), [filter, setFilter] = useState('');
   const [detail, setDetail] = useState<Doc | null>(null), [support, setSupport] = useState<Doc[] | null>(null), [drilling, setDrilling] = useState(false);
@@ -59,7 +59,7 @@ export function FinanceMIS({ initialReport='', company, start, end, canConfigure
     setData(null); setError(''); setDetail(null); setSupport(null); drillSequence.current++; void load();
     return () => { loadSequence.current++; drillSequence.current++; };
   }, [company, start, end]);
-  const openReport = (name: string) => { drillSequence.current++; setDrilling(false); setReport(name); setDetail(null); setSupport(null); setFilter(''); setError(''); };
+  const openReport = (name: string) => { if(name==='Stock Summary'){onStockSummary();return;} drillSequence.current++; setDrilling(false); setReport(name); setDetail(null); setSupport(null); setFilter(''); setError(''); };
   const stockDocument = (m: Row): Doc => ({
     id: Number(m.id), number: String(m.number), date: m.date, kind: m.kind, partyName: String(m.godown ?? ''),
     currency: data!.currency, total: m.value, accountingDocument: m.accountingDocument,

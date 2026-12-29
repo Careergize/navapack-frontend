@@ -85,7 +85,7 @@
 .prime-accounting-picker li[aria-selected=true] { background:#ffca32; }
 #finance-workspace.finance-gold .gold-voucher-receipt{background:#f2fbff;}.prime-cash-account{padding:24px 0 3px;}.prime-cash-account>.gold-current-balance{margin:0 0 0 129px;}.prime-single-entry{flex:1;min-height:300px;}.prime-single-entry td:first-child{width:85%;}.prime-single-entry td:last-child{width:15%;text-align:right;}.prime-single-entry input[type=number]{text-align:right;}.prime-single-entry thead th{background:transparent!important;}.prime-single-entry .gold-current-balance{margin-left:35px;}.prime-single-entry tfoot{border-top:1px solid #bbb;}
 .gold-voucher-sheet[data-mode=accounting] .gold-invoice-grid :is(th,td):is(:nth-child(2),:nth-child(3),:nth-child(4)){display:none;}
-.prime-native-master{font:12px Tahoma,Arial,sans-serif;min-height:550px;}.prime-native-master label{display:grid;grid-template-columns:120px minmax(150px,300px);align-items:center;gap:8px;margin:4px 0;}.prime-native-master input{background:transparent;border:0;min-height:20px;}.prime-native-master-name{padding:0 0 45px;border-bottom:1px solid #ccc;}.prime-native-master-columns{display:grid;grid-template-columns:1fr 1fr;min-height:420px;}.prime-native-master-columns>div{padding:15px 10px;}.prime-native-master-columns>div+div{border-left:1px solid #ccc;}.prime-native-master-columns h3{font-weight:bold;margin:0 0 8px;}.prime-native-master-columns h3:not(:first-child){margin-top:45px;}.prime-native-under{display:grid;grid-template-columns:120px minmax(150px,300px);gap:8px;align-items:center;}.prime-under-parent{font-style:italic;padding-left:128px;}.prime-native-master footer{border-top:1px solid #ccc;padding-top:8px;}.prime-native-master footer button{padding:3px 25px;}
+.prime-native-master{font:12px Tahoma,Arial,sans-serif;min-height:550px;}.prime-native-master label{display:grid;grid-template-columns:120px minmax(150px,300px);align-items:center;gap:8px;margin:4px 0;}.prime-native-master input,.prime-native-master textarea{background:transparent;border:0;min-height:20px;}.prime-native-master textarea{resize:vertical;border:1px solid #d4dce2;}.prime-native-master-name{padding:0 0 45px;border-bottom:1px solid #ccc;}.prime-native-master-columns{display:grid;grid-template-columns:1.05fr 1fr;min-height:520px;}.prime-native-master-columns>div{padding:15px 10px;}.prime-native-master-columns>div+div{border-left:1px solid #ccc;}.prime-native-master-columns h3{font-weight:bold;margin:0 0 8px;}.prime-native-master-columns h3:not(:first-child){margin-top:20px;}.prime-native-under{display:grid;grid-template-columns:120px minmax(150px,300px);gap:8px;align-items:center;}.prime-under-parent{font-style:italic;padding-left:128px;}.prime-native-master-options{margin-top:16px;padding-top:10px;border-top:1px solid #ccc;max-width:620px;}.prime-native-master .prime-check-row{display:grid;grid-template-columns:minmax(220px,1fr) 24px;align-items:center;gap:10px;margin:5px 0;}.prime-native-master .prime-check-row input{width:15px;height:15px;min-height:15px;}.prime-native-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:0 12px;}.prime-native-detail-grid label{grid-template-columns:minmax(80px,120px) minmax(120px,1fr);}.prime-opening-balance{display:grid;grid-template-columns:minmax(120px,1fr) 60px;gap:6px;}.prime-opening-balance input{border-bottom:1px solid #b8c5cf;}.prime-native-master footer{border-top:1px solid #ccc;padding-top:8px;}.prime-native-master footer button{padding:3px 25px;}
 .prime-posting-notice{position:fixed;right:4px;bottom:65px;width:150px;padding:5px;color:#73581d;background:#fff6d9;font-size:10px;z-index:31;}.prime-posting-notice button{font-size:10px!important;padding:2px!important;min-height:18px!important;}.prime-posting-notice p{line-height:13px;}
 #finance-workspace.finance-gold .gold-voucher-party{padding:3px 0 4px;}
 #finance-workspace.finance-gold .gold-voucher-pair{grid-template-columns:125px minmax(200px,300px);gap:4px;min-height:20px;}
@@ -116,3 +116,83 @@
 .prime-editor-dialog{margin:80px auto;width:min(1100px,94vw);max-height:calc(100dvh - 110px);border:1px solid #6494b7;background:#fffaf3;color:#111;padding:0;font:12px Tahoma,Arial,sans-serif;}.prime-editor-dialog::backdrop{background:#142b4255;}.prime-editor-dialog>header{position:sticky;top:0;background:#2c67a5;color:white;padding:5px 12px;display:flex;justify-content:space-between;align-items:center;z-index:2;}.prime-editor-dialog>header h2{font-size:13px;font-weight:400;}.prime-editor-dialog>header button{background:transparent;color:white;border:0;}.prime-editor-dialog>div{padding:15px;}.prime-editor-dialog :is(input,select,textarea){border:1px solid #a4b8c6;background:#fff9e8;color:#111;border-radius:0;padding:4px;}.prime-editor-dialog button{background:#e3f1fc;border:1px solid #a0bcd2;color:#143a58;border-radius:0;}.prime-editor-dialog :is(button,input,select):focus-visible{outline:1px solid #7a9db7;background:#ffe9a6;}.prime-accounting-picker>.prime-picker-heading{position:sticky;top:0;background:#2c67a5;color:white;padding:4px 7px;z-index:1;}
 
 .prime-pnl-columns{display:grid;grid-template-columns:1fr 1fr;min-height:calc(100dvh - 220px);background:white;}.prime-pnl-column{display:flex;flex-direction:column;}.prime-pnl-column+.prime-pnl-column{border-left:1px solid #b5c2cc;}.prime-pnl-head{display:flex;justify-content:space-between;align-items:flex-end;padding:5px 12px;border-bottom:1px solid #aab7c1;}.prime-pnl-head>strong{letter-spacing:3px;font-size:12px;}.prime-pnl-head>div{display:flex;flex-direction:column;align-items:center;min-width:150px;line-height:17px;}.prime-pnl-body{flex:1;padding:18px 0;}.prime-pnl .pnl-section{border:0;box-shadow:none;margin:0;padding:0;}.prime-pnl .pnl-section>summary{display:flex;justify-content:space-between;padding:4px 12px;cursor:pointer;font-size:12px;}.prime-pnl .pnl-section>summary:focus-visible,.prime-pnl .pnl-section>summary:hover,.prime-pnl-balance:focus{background:#ffca32;outline:none;}.prime-pnl .pnl-section>p{padding:2px 25px;font-size:11px;}.prime-pnl .pnl-section>button{margin:0!important;border:0!important;background:transparent!important;padding:3px 25px!important;min-height:22px!important;}.prime-pnl-balance{display:flex;justify-content:space-between;padding:3px 12px;min-height:22px;font-size:12px;}.prime-pnl-column>.prime-pnl-balance{border-top:1px solid #aab7c1;}.prime-pnl-basis{display:flex;justify-content:space-between;padding:5px 12px;background:#e3f1fc;color:#385e78;font-size:11px;}.prime-pnl-warning{margin:4px 0;padding:5px 10px;background:#fff2cf;color:#704e0d;font-size:11px;}.prime-pnl-support{padding:7px 12px;font-size:11px;color:#516879;}.prime-pnl-support>summary{cursor:pointer;}.prime-pnl-support p{padding-top:6px;}@media(max-width:680px){.prime-pnl-head{flex-wrap:wrap;}.prime-pnl-head>div{min-width:0;align-items:flex-start;}.prime-pnl-columns{min-width:500px;}.prime-pnl{overflow:auto;}.prime-pnl-basis{min-width:500px;}}
+
+/* Voucher entry menus */
+.prime-voucher-functions .prime-voucher-side-gap { height:18px; flex:none; }
+#finance-workspace.finance-gold .prime-voucher-functions button { margin-top:0; }
+#finance-workspace.finance-gold .prime-voucher-functions button:last-child { margin-top:auto; }
+.prime-voucher-type-list,.prime-voucher-detail-list { display:flex; flex-direction:column; gap:2px; max-height:55vh; overflow:auto; }
+.prime-voucher-type-list button,.prime-voucher-detail-list button { display:flex; justify-content:space-between; width:100%; text-align:left; padding:5px 8px; border:1px solid #c4d6e0; background:#eef6fa; }
+.prime-voucher-type-list h3 { font-size:12px; margin:5px 0 2px; padding:4px; background:#d5e8f3; }
+.prime-voucher-type-list small { color:#547286; }
+.prime-voucher-status { background:#fff0ae; padding:4px 8px; font-weight:bold; }
+.prime-editor-dialog label:has(textarea) { display:flex; flex-direction:column; gap:4px; }
+
+.prime-editor-dialog.prime-compact[open] { margin:auto; width:min(560px,94vw); max-height:80vh; background:#fff; }
+.prime-editor-dialog.prime-compact>header { background:#d8eaf5; color:#17374e; }
+.prime-editor-dialog.prime-compact>header button { color:#17374e; }
+.prime-editor-dialog.prime-compact form label,.prime-editor-dialog.prime-compact .prime-editor-content>label {
+  display:grid; grid-template-columns:minmax(115px,1fr) minmax(140px,1.2fr); align-items:center; gap:8px; margin:6px 0;
+}
+#finance-workspace .prime-editor-dialog.prime-compact :is(input:not([type=checkbox]),textarea,select),
+.prime-editor-dialog.prime-compact :is(input:not([type=checkbox]),textarea,select) {
+  background:#fff9df!important; color:#111!important; border:1px solid #96acbc!important; padding:4px!important; width:100%;
+}
+.prime-editor-dialog.prime-compact button[aria-pressed=true] { background:#ffcc32!important; color:#111!important; }
+.prime-editor-dialog.prime-compact .prime-voucher-detail-list button { display:block; width:100%; text-align:left; padding:5px; }
+.prime-editor-dialog:has(.prime-voucher-config)[open] { margin:auto; width:min(850px,94vw); max-height:85vh; background:#fff; }
+.prime-voucher-config { padding:8px 12px; }
+.prime-voucher-config h3 { font-weight:600; padding:7px 0 3px; border-top:1px solid #aebdca; }
+.prime-config-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:4px 0; }
+.prime-config-indent { padding-left:18px; }
+.prime-voucher-config footer { display:flex; gap:8px; border-top:1px solid #aebdca; margin-top:12px; padding-top:8px; }
+.gold-voucher-sheet[data-show-balances=false] .gold-current-balance,
+.gold-voucher-sheet[data-show-balances=false] .gold-ledger-voucher small { display:none; }
+.gold-voucher-sheet[data-stripe=true] :is(.gold-ledger-voucher,.gold-invoice-grid) tbody tr:nth-child(even) { background:#e6f1f8; }
+.prime-voucher-picker .prime-picker-create { display:flex; justify-content:flex-end; padding:2px 8px; }
+.prime-voucher-picker .prime-picker-create button { font:inherit; background:transparent; border:0; color:#1b405a; cursor:pointer; }
+.prime-voucher-picker [role=option] small,.prime-voucher-picker [role=option]>span:nth-child(2) { display:none; }
+
+@media screen {
+  #finance-workspace.finance-gold[data-screen=Transactions] {
+    --voucher-side:clamp(145px,10.4vw,220px);
+    position:fixed; inset:0; width:100vw; max-width:none; margin:0!important; z-index:40; overflow:auto;
+    padding:0 var(--voucher-side) 28px 0; border:0; background:#fffaf3;
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-topbar {
+    height:78px; min-height:78px; margin-right:calc(-1 * var(--voucher-side));
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-titlebar {
+    display:grid; grid-template-columns:1fr 1fr 1fr; height:21px; line-height:21px;
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-titlebar>span:nth-child(2) { text-align:center; grid-column:2; }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-section-back { top:78px; right:calc(var(--voucher-side) + 3px); }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-voucher-functions {
+    position:fixed; top:78px; right:0; bottom:28px; width:var(--voucher-side); overflow:auto;
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-voucher-sheet { min-height:calc(100dvh - 127px); padding:0 4px 8px; }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-voucher-modebar { display:none; }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-voucher-heading { padding-top:3px; }
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-voucher-sheet>form,
+  #finance-workspace.finance-gold[data-screen=Transactions] .gold-voucher-sheet>form>fieldset {
+    min-height:calc(100dvh - 127px);
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-voucher-form-body {
+    display:flex; flex-direction:column; min-height:calc(100dvh - 127px);
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-single-entry { display:flex; flex-direction:column; }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-single-entry table {
+    flex:1; display:grid; grid-template-rows:auto 1fr auto; width:100%;
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-single-entry :is(thead,tbody,tfoot) {
+    display:table; width:100%; table-layout:fixed; align-self:start;
+  }
+  #finance-workspace.finance-gold[data-screen=Transactions] .prime-single-entry th:first-child { width:85%; }
+}
+.prime-editor-dialog:has(.prime-go-menu)[open] { margin:70px auto auto; width:min(650px,94vw); }
+.prime-go-menu>input { width:100%; }
+.prime-go-list { margin:8px 0; max-height:55vh; overflow:auto; background:#e5f1fa; border:1px solid #9ab5c8; }
+.prime-go-list button { display:block; width:100%; text-align:left; padding:4px 10px; border:0; background:transparent; }
+.prime-go-list button.prime-go-heading { background:#cfe4f3; font-weight:bold; color:#17374e; }
+.prime-go-list button:not(.prime-go-heading) { padding-left:24px; }
+.prime-go-list button:hover,.prime-go-list button.prime-go-selected { background:#ffcc32; }

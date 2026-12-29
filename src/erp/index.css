@@ -109,14 +109,14 @@ button.sidebar-sign-out {
     flex-shrink: 0;
   }
 
-  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, [data-date-picker-trigger])) {
+  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .prime-chart-screen *, .prime-day-screen *, .ps-screen *, .ss-screen *, .erp-sidebar-heading, [data-date-picker-trigger])) {
     background-color: #15803d !important;
     background-image: none !important;
     border-color: #15803d !important;
     color: #fff !important;
   }
 
-  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .erp-sidebar-heading, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
+  :is(button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"], a[class*="rounded"][class*="px-"][class*="py-"]):not(:where(#finance-workspace *, .prime-chart-screen *, .prime-day-screen *, .ps-screen *, .ss-screen *, .erp-sidebar-heading, [data-date-picker-trigger])):hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #166534 !important;
     border-color: #166534 !important;
   }

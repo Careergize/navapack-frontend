@@ -6,10 +6,11 @@ interface Props {
   label: string; value: string; options: SearchOption[]; error?: string; inputId?: string;
   onChange: (value: string) => void; onSelect: (option: SearchOption) => void;
   onAdvance?: () => void;
+  onCreate?: () => void;
   panelMode?: 'dropdown' | 'accounting';
 }
 export const ENTRY_INPUT = 'block w-full rounded-card border border-gray-200 px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy';
-export function SearchSelect({ label, value, options, error, inputId, onChange, onSelect, onAdvance, panelMode = 'dropdown' }: Props) {
+export function SearchSelect({ label, value, options, error, inputId, onChange, onSelect, onAdvance, onCreate, panelMode = 'dropdown' }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0, width: 260, maxHeight: 224 });
@@ -23,6 +24,11 @@ export function SearchSelect({ label, value, options, error, inputId, onChange, 
     const positionPanel = () => {
       const rect = input.current?.getBoundingClientRect();
       if (!rect) return;
+      if (panelMode==='accounting' && input.current?.closest('.prime-master-screen')) {
+        const width=Math.min(300,window.innerWidth-16),top=100;
+        setPosition({left:Math.max(8,Math.min(rect.right+8,window.innerWidth-width-8)),top,width,maxHeight:Math.max(120,window.innerHeight-top-30)});
+        return;
+      }
       const workspace=input.current?.closest('#finance-workspace');
       if(panelMode==='accounting'&&workspace&&window.innerWidth>680){
         const bounds=workspace.getBoundingClientRect(),rail=parseFloat(getComputedStyle(workspace).paddingRight)||158;
@@ -58,8 +64,10 @@ export function SearchSelect({ label, value, options, error, inputId, onChange, 
     <input ref={input} id={inputId} aria-label={label} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open && matches[highlighted] ? `${id}-${highlighted}` : undefined} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
       autoComplete="off" value={value} onFocus={() => { setOpen(true); setSearching(false); setActive(0); }} onBlur={() => setOpen(false)}
       onChange={event => { onChange(event.target.value); setSearching(true); setOpen(true); setActive(0); }} onKeyDown={keydown} className={ENTRY_INPUT} />
-    {open && createPortal(<ul id={`${id}-list`} role="listbox" aria-label={`${label} choices`} style={panelMode==='accounting'?{...position,height:position.maxHeight}:position} className={panelMode==='accounting'?'prime-accounting-picker':'fixed z-[60] overflow-auto rounded-card border border-gray-200 bg-white shadow-lg'}>
+    {open && createPortal(<ul id={`${id}-list`} role="listbox" aria-label={`${label} choices`} style={panelMode==='accounting'?{...position,height:position.maxHeight}:position} className={panelMode==='accounting'?('prime-accounting-picker'+(onCreate?' prime-voucher-picker':'')):'fixed z-[60] overflow-auto rounded-card border border-gray-200 bg-white shadow-lg'}>
       {panelMode==='accounting'&&<li role="presentation" className="prime-picker-heading">{label.toLowerCase().includes('stock')?'List of Stock Items':label.toLowerCase().includes('group')?'List of Groups':'List of Ledger Accounts'}</li>}
+      {onCreate&&<li role="presentation" className="prime-picker-create" onMouseDown={event=>event.preventDefault()}>
+        <button type="button" onClick={()=>{setOpen(false);onCreate();}}>Create</button></li>}
       {matches.length ? matches.map((option, index) => <li key={option.id} id={`${id}-${index}`} role="option" aria-selected={index === highlighted} onMouseDown={event => event.preventDefault()} onClick={() => choose(option)} className={`cursor-pointer px-3 py-2 text-sm ${index === highlighted ? 'bg-sky-50 text-navy' : 'text-gray-700 hover:bg-gray-50'}`}><span className="block whitespace-normal break-words font-medium">{option.name}</span>{option.detail && <span className="mt-0.5 block whitespace-normal break-words text-xs text-gray-500">{option.detail}</span>}</li>) : <li className="px-3 py-3 text-sm text-gray-500">No matching results</li>}
     </ul>, input.current?.closest('dialog') ?? document.body)}
     {error && <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-red-600">{error}</p>}

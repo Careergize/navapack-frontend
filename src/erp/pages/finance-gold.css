@@ -113,6 +113,8 @@
 .gold-mis-metrics span { color:#496752; font-size:12px; }
 #finance-workspace.finance-gold .gold-chart-bars { width:100%; height:140px; min-height:140px; padding:0; border-radius:0; background:#fff; border:0; border-bottom:1px solid #333; align-items:flex-end; }
 #finance-workspace.finance-gold table tbody tr:focus { outline:2px solid #15803d; outline-offset:-2px; background:#ffcc32; }
+#finance-workspace.finance-gold[data-screen=Masters]>.finance-period { display:none; }
+#finance-workspace.finance-gold .finance-masters[data-active-tab=ledgers]>.finance-section-heading { display:none; }
 @media(max-width:1100px) { .gold-report-directory { grid-template-columns:repeat(2,minmax(0,1fr)); }.gold-mis-metrics{grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media(max-width:600px) { .gold-report-directory { grid-template-columns:1fr; }.gold-mis-metrics strong{font-size:14px;} }
 @media print { .gold-report-toolbar { display:none!important; }.gold-report-directory { display:block; } }

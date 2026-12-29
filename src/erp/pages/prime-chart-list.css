@@ -1,0 +1,138 @@
+.prime-chart-screen {
+  position:fixed; inset:0; z-index:60; display:flex; flex-direction:column;
+  background:#fafafa; color:#111; font:14px Arial,Helvetica,sans-serif; text-align:left;
+}
+.prime-chart-screen * { box-sizing:border-box; }
+.prime-chart-screen button { font:inherit; color:inherit; border:0; border-radius:0; box-shadow:none; cursor:pointer; background:transparent; padding:0; min-height:0; height:auto; display:inline-block; align-self:auto; justify-self:auto; white-space:nowrap; }
+.prime-chart-screen button:disabled { opacity:.5; cursor:default; }
+.pc-header { height:78px; flex:none; background:#263d39; color:#fff; display:flex; align-items:center; gap:20px; padding:5px 10px; position:relative; }
+.pc-brand { font-size:23px; line-height:1; min-width:145px; font-weight:600; }
+.pc-brand small { display:block; font-size:15px; font-weight:400; margin-top:4px; }
+.pc-header > button { position:absolute; top:5px; left:34%; padding:6px 14px; background:#e0f1fa; color:#243c47; }
+.pc-header nav { display:flex; justify-content:space-around; align-items:end; flex:1; height:100%; padding:0 4% 7px 0; }
+.pc-header nav button { color:white; text-decoration:underline; text-underline-offset:3px; }
+.pc-title { height:21px; flex:none; display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; background:#87bce1; font-size:14px; }
+.pc-title strong { padding-left:5px; }
+.pc-title span { text-align:center; font-weight:bold; }
+.pc-title button { justify-self:end; font-size:20px; line-height:18px; padding-right:5px; }
+.pc-body { display:flex; flex:1; min-height:0; }
+.pc-main { flex:1; min-width:0; overflow:auto; position:relative; }
+.pc-list-title { display:flex; justify-content:space-between; padding:3px 4px 0; min-height:22px; }
+.pc-under { padding:0 4px 3px; border-bottom:1px solid #c3c3c3; }
+.pc-under span { margin-left:9px; }
+.pc-under button { font-weight:bold; padding:0 4px; }
+.pc-columns { display:grid; grid-template-columns:5% minmax(130px,1fr) 18% minmax(125px,8%); align-items:center; }
+.pc-column-head { border-top:1px solid #bdbdbd; border-bottom:1px solid #bdbdbd; font-weight:bold; margin-bottom:16px; min-height:19px; }
+.pc-columns span { padding:0 4px; }
+.pc-columns:not(.pc-no-balance) span:last-child { text-align:right; white-space:nowrap; }
+.pc-columns.pc-no-balance { grid-template-columns:5% minmax(130px,1fr) 18%; }
+.pc-ledger-line,.pc-tree-line { min-height:18px; line-height:18px; cursor:default; }
+.pc-ledger-line:hover,.pc-tree-line:hover { background:#eee; }
+.prime-chart-screen .pc-active,.prime-chart-screen .pc-active:hover { background:#ffcb31; }
+.pc-tree-line { padding-right:4px; }
+.pc-root { margin-top:15px; margin-bottom:6px; font: bold 18px Georgia,serif; text-decoration:underline; }
+.pc-group-name { font-weight:bold; }
+.pc-ledger-name { font-style:italic; }
+.pc-count { position:sticky; bottom:0; background:#fafafa; border-top:1px solid #bbb; padding:3px 4px; font-weight:bold; }
+.pc-side { width:clamp(145px,10.4vw,220px); flex:none; background:#d4eaf8; border-left:1px solid #b4c9d5; display:flex; flex-direction:column; gap:4px; padding:4px; overflow:auto; }
+.prime-chart-screen .pc-side button { display:flex; gap:4px; align-items:center; text-align:left; min-height:24px; padding:2px 4px; border:1px solid #c5d9e4; background:#f8fbfd; color:#3b5970; }
+.pc-side button span { color:#172c3d; }
+.pc-side button.pc-gap { margin-top:25px; }
+.pc-side button.pc-side-bottom { margin-top:auto; }
+.pc-footer { display:flex; flex:none; min-height:28px; background:#d4eaf8; border-top:1px solid #afc4d1; gap:4px; padding:3px 5px; }
+.prime-chart-screen .pc-footer button { border:1px solid #bfd2df; background:#f7fbfd; min-width:130px; text-align:left; padding:2px 6px; color:#294457; }
+.prime-chart-screen button:hover:not(:disabled) { background:#ffdc75; color:#111; }
+.pc-input-line { padding:5px; display:flex; gap:12px; align-items:center; border-bottom:1px solid #ccc; }
+.pc-input-line input,.pc-input-line select { font:inherit; border:1px solid #9aabb5; background:white; padding:3px 6px; color:#111; }
+.pc-input-line button { text-decoration:underline; }
+.pc-empty { padding:8px; }
+.pc-menu-shade { position:absolute; inset:0; display:grid; place-items:center; background:#0003; }
+.pc-create-menu { min-width:240px; padding:12px; background:#f4f8fb; border:1px solid #839bab; }
+.pc-create-menu strong,.pc-create-menu button { display:block; width:100%; text-align:left; padding:5px; }
+.pc-create-menu label { display:flex; align-items:center; gap:8px; padding:7px 5px; }
+
+/* The master editor uses the same full-screen workspace as the chart. */
+.prime-editor-dialog.prime-master-screen[open] {
+  --master-side:clamp(145px,10.4vw,220px);
+  position:fixed; inset:0; margin:0; width:100vw; height:100dvh; max-width:none;
+  max-height:none; padding:0; border:0; background:#fafafa; color:#111;
+  font:14px Arial,Helvetica,sans-serif; overflow:hidden;
+}
+.prime-master-screen .prime-master-brand {
+  height:78px; padding:7px 10px; background:#263d39; color:white;
+  display:flex; flex-direction:column; justify-content:center; line-height:1.1;
+}
+.prime-master-brand strong { font-size:23px; font-weight:600; }
+.prime-master-brand span { font-size:15px; margin-top:4px; }
+.prime-editor-dialog.prime-master-screen>header {
+  position:relative; top:auto; height:21px; margin-right:var(--master-side); padding:0 5px; background:#87bce1;
+  color:#111; display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center;
+}
+.prime-editor-dialog.prime-master-screen>header h2 { font: bold 14px Arial, sans-serif; margin:0; }
+.prime-master-screen>header span { text-align:center; font-weight:bold; }
+.prime-master-screen>header button { justify-self:end; border:0; padding:0; min-height:0; font-size:20px; line-height:18px; background:transparent; }
+.prime-editor-dialog.prime-master-screen>.prime-editor-content {
+  position:absolute; inset:99px var(--master-side) 28px 0; padding:0; overflow:auto;
+}
+.prime-master-screen .prime-native-master,.prime-master-screen .prime-native-master fieldset {
+  height:100%; min-height:0; display:flex; flex-direction:column; margin:0; padding:0; border:0;
+}
+.prime-master-screen .prime-native-master fieldset { flex:1; min-height:0; }
+.prime-master-screen .prime-native-master-name { padding:2px 5px 30px; flex:none; }
+.prime-master-screen .prime-native-master label { margin:2px 0; }
+.prime-master-screen .prime-native-master-name label { grid-template-columns:85px minmax(120px,370px); }
+.prime-editor-dialog.prime-master-screen :is(input:not([type=checkbox]),textarea,select) {
+  background:transparent; border:0; border-radius:0; padding:2px 4px; min-height:20px;
+}
+.prime-editor-dialog.prime-master-screen :is(input,textarea,select):focus {
+  background:#ffe7a1; outline:1px solid #b99c47;
+}
+.prime-master-screen .prime-native-master-columns { flex:1; min-height:0; }
+.prime-master-screen .prime-native-master-columns>div { padding:5px; }
+.prime-master-screen .prime-native-master-columns>div+div { border-left:0; }
+.prime-master-screen .prime-native-under { grid-template-columns:31% minmax(120px,370px); }
+.prime-master-screen .prime-under-parent { padding-left:31%; font-style:italic; }
+.prime-master-screen .prime-native-master-options { margin-top:18px; padding:8px 0; }
+.prime-master-screen .prime-native-master .prime-check-row { grid-template-columns:minmax(160px,1fr) 24px; }
+.prime-master-screen .prime-native-ledger-details h3 { font: bold 14px Arial,sans-serif; text-decoration:underline; margin:8px 0; }
+.prime-master-screen .prime-native-ledger-details label { grid-template-columns:26% 1fr; }
+.prime-master-screen .prime-native-detail-grid { display:block; }
+.prime-master-screen .prime-master-opening { border-top:1px solid #ccc; padding:3px 5px; }
+.prime-master-screen .prime-master-opening label { display:flex; justify-content:center; align-items:center; gap:12px; }
+.prime-master-screen .prime-opening-balance { display:flex; width:180px; }
+.prime-master-screen .prime-opening-balance input { width:115px; text-align:right; }
+.prime-master-screen .prime-native-master footer { padding:2px 5px; border:0; }
+.prime-master-screen .prime-native-master footer button,.prime-master-screen .prime-master-actions button {
+  border:1px solid #b7cbd8; border-radius:0; background:#f7fbfd; color:#294457;
+  min-height:24px; padding:2px 7px; font:inherit; box-shadow:none;
+}
+.prime-master-screen .prime-master-actions {
+  position:absolute; top:78px; right:0; bottom:0; width:var(--master-side);
+  background:#d4eaf8; border-left:1px solid #b4c9d5; display:flex; flex-direction:column; gap:4px; padding:4px;
+}
+.prime-master-screen .prime-master-actions button { justify-content:flex-start; text-align:left; }
+.prime-master-screen .prime-master-actions button:hover,.prime-master-screen .prime-native-master footer button:hover { background:#ffcb31; color:#111; }
+.prime-master-screen .prime-accounting-picker { z-index:100; }
+.prime-editor-dialog.prime-master-group[open] { background:rgba(65,75,85,.32); }
+.prime-editor-dialog.prime-master-group>.prime-editor-content {
+  inset:99px auto auto 0; width:49.2%; max-height:calc(100dvh - 127px);
+  background:#fafafa; border-right:1px solid #aaa; border-bottom:1px solid #aaa;
+}
+.prime-master-group .prime-native-master,.prime-master-group .prime-native-master fieldset { height:auto; }
+.prime-master-group .prime-native-master-name { padding:3px 5px 26px; }
+.prime-master-group .prime-native-master-columns { display:block; }
+.prime-master-group .prime-native-under { grid-template-columns:85px minmax(120px,370px); }
+.prime-master-group .prime-native-master-options { margin-top:10px; max-width:none; }
+.prime-master-group .prime-native-master .prime-check-row { grid-template-columns:minmax(190px,320px) 55px; }
+.prime-master-group .prime-native-master footer {
+  position:fixed; bottom:0; left:0; right:var(--master-side); height:28px;
+  background:#d4eaf8; border-top:1px solid #afc4d1; display:flex; align-items:center; gap:8px;
+}
+@media(max-width:700px) {
+  .pc-header > button { display:none; }
+  .pc-brand { min-width:80px; }
+  .pc-side { width:120px; }
+  .pc-columns { grid-template-columns:45px minmax(100px,1fr) 105px 100px; }
+  .pc-main { overflow:auto; }
+  .pc-footer { flex-wrap:wrap; }
+}

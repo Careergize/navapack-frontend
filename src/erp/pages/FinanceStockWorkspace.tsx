@@ -4,14 +4,16 @@ import { api } from '@erp/lib/api';
 import { Card } from '@erp/components/ui/Card';
 import { FinanceTable } from './FinanceInsights';
 import { financeErrorMessage } from '@erp/lib/financeApiErrors';
+import { PrimeStockMasters } from './PrimeStockMasters';
+import { PrimeStockSummary } from './PrimeStockSummary';
 type Row=Record<string,unknown>;
-type Master={id:number;kind:string;name:string;job_worker:string};
-type Product={id:number;name:string;unit:string;serialised:boolean;batchRequired:boolean};
+type Master={id:number;kind:string;name:string;alias?:string;formal_name?:string;parent_id:number|null;job_worker:string};
+type Product={id:number;name:string;sku:string;unit:string;unitId:number;groupId:number|null;categoryId:number|null;valuation:string;reorder:string;sourceReference:string;alias?:string;openingQuantity:string;openingRate:string;openingValue:string;hasMovements:boolean;serialised:boolean;batchRequired:boolean};
 type Data={masters:Master[];products:(Product&Row)[];summary:Row[];ageing:Row[];movements:Row[];orders:Row[];prices:Row[];batchProfit:Row[];negativeStock:Row[];currency:string;basis:string};
 const table=(rows:Row[])=><FinanceTable rows={rows} columns={Object.keys(rows[0]??{}).map(k=>[k,k])}/>;
 const today=()=>new Date().toLocaleDateString('en-CA');
 const menu=[['items','Stock Items'],['group','Stock Groups'],['category','Stock Categories'],['unit','Units'],['godown','Godowns'],['batches','Batch Management'],['expiry','Expiry Tracking'],['serials','Serial Numbers'],['valuation','Stock Valuation'],['transfer','Stock Transfers'],['journal','Stock Journals'],['physical','Physical Stock'],['reorder','Reorder Levels'],['prices','Price Lists / Discounts'],['summary','Stock Summary'],['ageing','Stock Ageing'],['job','Job Work'],['purchase','Purchase Orders'],['sale','Sales Orders'],['delivery','Delivery Notes'],['receipt','Receipt Notes'],['movement','Stock Movement Analysis'],['negative','Negative Stock'],['profit','Batch-wise Profitability'],['godown-report','Godown-wise Reports'],['documents','Transfer Documents'],['additional-cost','Additional Cost Allocation']];
-export function FinanceStockWorkspace({initialView='summary',company,parties,canWrite,asOf}:{initialView?:string;company:number;parties:{id:number;name:string;kind:string}[];canWrite:boolean;asOf:string}) {
+export function FinanceStockWorkspace({initialView='summary',initialCreate=false,company,companyName='NavaPack',parties,canWrite,asOf,fromDate=asOf,onCompany,onCloseMaster,onExitWorkspace}:{initialView?:string;initialCreate?:boolean;company:number;companyName?:string;parties:{id:number;name:string;kind:string}[];canWrite:boolean;asOf:string;fromDate?:string;onCompany:()=>void;onCloseMaster?:()=>void;onExitWorkspace?:()=>void}) {
   const [tab,setTab]=useState(initialView),[data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState<number|null>(null);
   const [fields,setFields]=useState<Record<string,string>>({date:today(),requiredDate:today(),start:today(),end:today(),quantity:'',valuation:'average',discount:'0',reorder:'0'});
   const [serialised,setSerialised]=useState(false),[batchRequired,setBatchRequired]=useState(false),[command,setCommand]=useState(()=>crypto.randomUUID());
@@ -21,7 +23,13 @@ export function FinanceStockWorkspace({initialView='summary',company,parties,can
   const go=(value:string)=>{setTab(value);setEditing(null);setError('');setNotice('');setCommand(crypto.randomUUID());};
   const text=(label:string,key:string,type='text',required=true)=><label key={key}>{label}<FormInput type={type} required={required} value={fields[key]??''} min={type==='number'?'0':undefined} step={type==='number'?'any':undefined} onValueChange={dateValue => change(key,dateValue)}/></label>;
   const select=(label:string,key:string,rows:{id:string|number;name:string}[],required=true)=><label key={key}>{label}<select required={required} value={fields[key]??''} onChange={e=>change(key,e.target.value)}><option value="">Select {label.toLowerCase()}</option>{rows.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>;
+  if(tab==='summary')return <PrimeStockSummary company={company} companyName={companyName} start={fromDate} end={asOf}
+    onCompany={onCompany} onExit={()=>onCloseMaster?onCloseMaster():onExitWorkspace?.()} onMaster={go}/>;
   if(!data)return <Card>{error?<p role="alert">{error}</p>:<p>Loading inventory...</p>}</Card>;
+  if(['items','group','category','unit','godown'].includes(tab))return <PrimeStockMasters
+    key={tab} initialKind={tab as 'items'|'group'|'category'|'unit'|'godown'} initialCreate={initialCreate} companyName={companyName}
+    masters={data.masters} products={data.products} currency={data.currency} canWrite={canWrite}
+    onReload={async()=>{const result=await api.get<Data>('/accounting/stock-workspace/',{params:{asOf}});setData(result.data);}} onExit={()=>onCloseMaster?onCloseMaster():go('summary')} onCompany={onCompany}/>;
   const masters=(kind:string)=>data.masters.filter(m=>m.kind===kind);
   const product=data.products.find(p=>String(p.id)===fields.product);
   const basicMasters=['group','category','unit','godown'].includes(tab);
