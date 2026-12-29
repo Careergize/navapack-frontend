@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment as ReactFragment, useEffect, useMemo, useState } from 'react';
 import { api } from '@erp/lib/api';
-import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 import type { DetailedProfitLossData, StockRow } from './FinanceProfitLoss';
 import './prime-profit-loss.css';
 
@@ -8,14 +7,19 @@ type Section = DetailedProfitLossData['sections'][number];
 type Ledger = Section['accounts'][number] & { reportGroup?: string };
 type Entry = Ledger['entries'][number];
 type Line = { label: string; value: number; action?: () => void; emphasis?: boolean; debit?:number; credit?:number };
-type Drill = { title: string; accounts?: Ledger[]; groupPath?: string; ledger?: Ledger; stock?: 'opening' | 'closing'; stockGroup?:string; stockItem?:string; stockMonth?:{start:string;end:string}; entry?: Entry; voucherDocument?:number; returnMonthly?:boolean };
+type Drill = { title: string; accounts?: Ledger[]; groupPath?: string; ledger?: Ledger; stock?: 'opening' | 'closing'; stockGroup?:string; stockItem?:string; stockMonth?:{start:string;end:string}; stockMonthly?:boolean; stockPeriod?:{start:string;end:string}; entry?: Entry; voucherDocument?:number; returnMonthly?:boolean };
 type StockPeriod = {start:string;end:string;opening:{quantity:string;value:string};inward:{quantity:string;value:string};outward:{quantity:string;value:string};closing:{quantity:string;value:string}};
 type StockVoucher = {id:number;document:number|null;date:string;number:string;kind:string;particulars:string;inward:{quantity:string;value:string};outward:{quantity:string;value:string};closing:{quantity:string;value:string}};
+type StockMovement = {id:number;groupId:number|null;unit:string;opening:{quantity:string;value:string};inward:{quantity:string;value:string};outward:{quantity:string;value:string};closing:{quantity:string;value:string}};
 type VoucherDetail = {number:string;date:string;kind:string;currency:string;partyName:string;notes:string;total:string;
   journal:{id:number;accountName:string;debit:string;credit:string}[]};
 type Config = { percentages: boolean; excludeZero: boolean; detailed: boolean; vertical: boolean; gross: boolean; aliases: boolean; base: boolean; stripe: boolean };
 const initialConfig: Config = { percentages:false, excludeZero:false, detailed:false, vertical:false, gross:true, aliases:false, base:false, stripe:false };
 const money = (n: number | string) => Number(n).toLocaleString('en-IN', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const formatDisplayDate = (s:string) => {
+  const date=new Date(s+'T12:00:00Z');
+  return Number.isNaN(date.getTime())?s:date.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit',timeZone:'UTC'}).replaceAll(' ','-');
+};
 const quantity = (n:number|string) => Number(n).toLocaleString('en-IN',{maximumFractionDigits:6});
 const amount = (rows: Ledger[]) => rows.reduce((sum, row) => sum + Number(row.amount), 0);
 const signedBalance = (rows: Ledger[]) => rows.reduce((n,a)=>n+a.entries.reduce((s,e)=>s+Number(e.debit)-Number(e.credit),0),0);
@@ -60,6 +64,7 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
   const [stockError,setStockError]=useState('');
   const [stockOpening,setStockOpening]=useState<{quantity:string;value:string}|null>(null);
   const [stockItemWise,setStockItemWise]=useState(false);
+  const [stockMovements,setStockMovements]=useState<StockMovement[]>([]);
   const drill = stack.at(-1);
   const section = (key:string) => data.sections.find(s=>s.key===key);
   const push = (value:Drill) => {setStack(s=>[...s,{...value,returnMonthly:drillMonthly}]);setIndex(0);setSide(0);setDialog(null);setDrillMonthly(false);setDrillLedgerWise(false);};
@@ -145,7 +150,26 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
   const stockValue=(r:StockRow)=>Number(drill?.stock==='opening'?r.openingValue:r.closingValue);
   const stockQty=(r:StockRow)=>Number(drill?.stock==='opening'?r.openingQuantity:r.closingQuantity);
   const stockGroups=[...new Set(stockRows.map(r=>r.groupName||'Ungrouped'))].sort();
-  const stockDrillRows:Line[]=drill?.stockItem?(drill.stockMonth?stockVouchers.map(v=>({label:v.number,value:Number(v.closing.value),
+  const displayedStock=stockRows.filter(r=>drill?.stockGroup===undefined||(r.groupName||'Ungrouped')===drill.stockGroup);
+  const stockTotals=displayedStock.reduce((n,r)=>({opening:n.opening+Number(r.openingValue),closing:n.closing+Number(r.closingValue),
+    openingQty:n.openingQty+Number(r.openingQuantity),closingQty:n.closingQty+Number(r.closingQuantity)}),{opening:0,closing:0,openingQty:0,closingQty:0});
+  const stockUnits=[...new Set(displayedStock.map(r=>r.unit))];
+  const movementLabels=drill?.stockGroup!==undefined||stockItemWise?
+    stockRows.filter(r=>stockMovements.some(m=>m.id===r.productId)).map(r=>r.name):
+    [...new Set(stockRows.filter(r=>stockMovements.some(m=>m.id===r.productId)).map(r=>r.groupName||'Ungrouped'))].sort();
+  const movementRows=movementLabels.map(label=>{
+    const items=stockMovements.filter(m=>stockRows.some(r=>r.productId===m.id&&
+      ((drill?.stockGroup!==undefined||stockItemWise)?r.name===label:(r.groupName||'Ungrouped')===label)));
+    const sum=(key:'inward'|'outward'|'closing')=>({quantity:new Set(items.map(m=>m.unit)).size===1?items.reduce((n,m)=>n+Number(m[key].quantity),0):0,
+      value:items.reduce((n,m)=>n+Number(m[key].value),0),unit:items[0]?.unit??''});
+    return {label,inward:sum('inward'),outward:sum('outward'),closing:sum('closing')};
+  });
+  const stockDrillRows:Line[]=drill?.stockMonthly?stockPeriods.map(p=>({label:new Date(p.start+'T12:00:00Z').toLocaleDateString('en-GB',{month:'long',timeZone:'UTC'}),value:Number(p.closing.value),
+    action:()=>push({...drill,title:'Stock Group Summary',stockMonthly:false,stockPeriod:{start:p.start,end:p.end}})})):
+    drill?.stockPeriod&&!drill.stockItem?movementRows.map(r=>({label:r.label,value:r.closing.value,
+      action:()=>{const item=stockRows.find(s=>s.name===r.label);if(item?.productId)push({title:'Stock Item Vouchers',stock:drill.stock,stockItem:String(item.productId),stockMonth:drill.stockPeriod});
+        else push({...drill,stockGroup:r.label});}})):
+    drill?.stockItem?(drill.stockMonth?stockVouchers.map(v=>({label:v.number,value:Number(v.closing.value),
     action:v.document?()=>push({title:'Stock Voucher '+v.number,voucherDocument:v.document!}):undefined})):stockPeriods.map(p=>({label:formatDisplayDate(p.start),value:Number(p.closing.value),
     action:()=>push({...drill,title:'Stock Item Vouchers',stockMonth:{start:p.start,end:p.end}})}))):
     drill?.stockGroup!==undefined?stockRows.filter(r=>(r.groupName||'Ungrouped')===drill.stockGroup).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>({label:r.name,value:stockValue(r),
@@ -189,11 +213,22 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
     return()=>{active=false;};
   },[drill]);
   useEffect(()=>{
-    let active=true;setStockPeriods([]);setStockVouchers([]);setStockOpening(null);setStockError('');
-    if(!drill?.stockItem)return;
+    let active=true;setStockPeriods([]);setStockVouchers([]);setStockOpening(null);setStockMovements([]);setStockError('');
+    if(!drill?.stockItem&&!drill?.stockMonthly&&!drill?.stockPeriod)return;
     const load=async()=>{
       try {
-        if(drill.stockMonth){
+        if(drill.stockMonthly||drill.stockPeriod){
+          const groupId=data.stock?.rows.find(r=>(r.groupName||'Ungrouped')===drill.stockGroup)?.groupId;
+          const groupFilter=drill.stockGroup!==undefined?{group:groupId??'ungrouped',direct:1}:{};
+          const params=drill.stockPeriod?{...drill.stockPeriod}:{start:data.start,end:data.end,interval:'monthly'};
+          let r=await api.get<{periods:StockPeriod[];products:StockMovement[];fiscalMonth:number}>('/accounting/stock-summary/',{params:{...params,...groupFilter}});
+          if(drill.stockMonthly){
+            const month=r.data.fiscalMonth||4,d=new Date(data.start+'T00:00:00Z'),year=d.getUTCFullYear()-(d.getUTCMonth()+1<month?1:0);
+            const start=new Date(Date.UTC(year,month-1,1)).toISOString().slice(0,10),end=new Date(Date.UTC(year+1,month-1,0)).toISOString().slice(0,10);
+            r=await api.get('/accounting/stock-summary/',{params:{start,end,interval:'monthly',...groupFilter}});
+          }
+          if(active){setStockPeriods(r.data.periods);setStockMovements(r.data.products);}
+        } else if(drill.stockMonth){
           const r=await api.get<{vouchers:StockVoucher[];products:{opening:{quantity:string;value:string}}[]}>('/accounting/stock-summary/',{params:{...drill.stockMonth,item:drill.stockItem,vouchers:1}});
           if(active){setStockVouchers(r.data.vouchers);setStockOpening(r.data.products[0]?.opening??null);}
         } else {
@@ -206,7 +241,7 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
         }
       }catch{if(active)setStockError('Unable to load stock details.');}
     };void load();return()=>{active=false;};
-  },[drill,data.start,data.end]);
+  },[drill,data.start,data.end,data.stock?.rows]);
   const openConfig=()=>{setDraft(config);setDialog('Configuration');};
   const openPeriod=()=>{setFrom(data.start);setTo(data.end);setDialog('Period');};
   const openColumn=(mode:'new'|'alter'|'delete'|'auto')=>{
@@ -236,11 +271,13 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
     switch(key){
       case 'F2':openPeriod();return true;
       case 'F3':case 'k':setCompanySearch('');setDialog('Company');return true;
-      case 'F4':if(drill?.stock)setDialog(drill.stockItem||drill.stockGroup!==undefined?'Select Stock Item':'Select Stock Group');
+      case 'F4':if(drill?.stock)setDialog(drill.stockItem?'Select Stock Item':'Select Stock Group');
         else if(drill?.accounts||drill?.ledger)setDialog(drill.ledger?'Select Ledger':'Select Group');return true;
-      case 'F5':if(drill?.stock&&!drill.stockItem&&drill.stockGroup===undefined){setStockItemWise(v=>!v);setIndex(0);}
+      case 'F5':if(drill?.stock&&!drill.stockItem&&!drill.stockMonthly&&drill.stockGroup===undefined){setStockItemWise(v=>!v);setIndex(0);}
         else if(drill?.accounts){setDrillLedgerWise(v=>!v);setDrillMonthly(false);setIndex(0);}return true;
-      case 'F6':if(drill?.accounts||drill?.ledger){setDrillMonthly(v=>!v);setIndex(0);}return true;
+      case 'F6':if(drill?.stock&&!drill.stockItem&&!drill.stockPeriod){setStack(s=>s.map((d,i)=>i===s.length-1?{...d,stockMonthly:!d.stockMonthly,
+        title:d.stockMonthly&&d.stockGroup===undefined?(d.stock==='opening'?'Opening Stock Summary':'Closing Stock Summary'):'Stock Group Summary'}:d));setIndex(0);}
+        else if(drill?.accounts||drill?.ledger){setDrillMonthly(v=>!v);setIndex(0);}return true;
       case 'F8':setDialog('Valuation');return true;
       case 'F12':openConfig();return true;
       case 'F1':setDialog('Help');return true;
@@ -321,11 +358,27 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
     </header>
     <div className="ppr-body"><main className="ppr-main">
       <div className="ppr-title"><b>{drill?.title??(monthly?'Profit & Loss Monthly Summary':'Profit & Loss A/c')}</b><strong>{data.company}</strong><button onClick={back} aria-label="Close report">×</button></div>
-      {drill?<><div className="ppr-heading"><b>{drill.stockItem?stockRows.find(r=>r.productId===Number(drill.stockItem))?.name:drill.stockGroup??drill.groupPath?.split(' / ').at(-1)??drill.ledger?.name??(drill.stock?'Particulars':drill.title)}</b>
+      {!drill&&data.warnings.length>0&&<details className="ppr-warnings"><summary>Report warnings ({data.warnings.length})</summary>
+        {data.warnings.map(w=><p key={w}>{w}</p>)}</details>}
+      {drill?<>{(!drill.stock||drill.stockItem)&&<div className="ppr-heading"><b>{drill.stockItem?stockRows.find(r=>r.productId===Number(drill.stockItem))?.name:drill.stockGroup??drill.groupPath?.split(' /').at(-1)??drill.ledger?.name??(drill.stock?'Particulars':drill.title)}</b>
         <div><strong>{data.company}</strong><span>{drill.stockMonth?formatDisplayDate(drill.stockMonth.start)+' to '+formatDisplayDate(drill.stockMonth.end):formatDisplayDate(data.start)+' to '+formatDisplayDate(data.end)}</span></div></div>
+      }
         {drill.stock?<>
           {stockError&&<p role="alert">{stockError}</p>}
-          {drill.stockItem?<>
+          {drill.stockMonthly?<>
+            <div className="ppr-stock-grid ppr-stock-movement-heading"><b>P a r t i c u l a r s</b><div><strong>Inwards</strong><strong>Outwards</strong><strong>Closing Balance</strong><span>Quantity</span><span>Value</span><span>Quantity</span><span>Value</span><span>Quantity</span><span>Value</span></div></div>
+            <div className="ppr-drill">{stockPeriods[0]&&<div className="ppr-stock-grid"><i>Opening Balance</i><span/><span/><span/><span/><b>{stockUnits.length===1&&Number(stockPeriods[0].opening.quantity)?quantity(stockPeriods[0].opening.quantity)+' '+stockUnits[0]:''}</b><b>{money(stockPeriods[0].opening.value)}</b></div>}
+              {stockPeriods.map((p,i)=><div key={p.start} className={'ppr-stock-grid'+(index===i?' ppr-selected':'')} onClick={()=>{activate(i,0);stockDrillRows[i]?.action?.();}}>
+                <span>{stockDrillRows[i]?.label}</span><b>{Number(p.inward.quantity)&&stockUnits.length===1?quantity(p.inward.quantity)+' '+stockUnits[0]:''}</b><b>{Number(p.inward.value)?money(p.inward.value):''}</b>
+                <b>{Number(p.outward.quantity)&&stockUnits.length===1?quantity(p.outward.quantity)+' '+stockUnits[0]:''}</b><b>{Number(p.outward.value)?money(p.outward.value):''}</b>
+                <b>{Number(p.closing.quantity)&&stockUnits.length===1?quantity(p.closing.quantity)+' '+stockUnits[0]:''}</b><b>{money(p.closing.value)}</b></div>)}</div>
+            <div className="ppr-stock-grid ppr-detail-total"><b>Grand Total</b><span/><b>{money(stockPeriods.reduce((n,p)=>n+Number(p.inward.value),0))}</b><span/><b>{money(stockPeriods.reduce((n,p)=>n+Number(p.outward.value),0))}</b><span/><b>{money(stockPeriods.at(-1)?.closing.value??0)}</b></div>
+          </>:drill.stockPeriod&&!drill.stockItem?<>
+            <div className="ppr-stock-grid ppr-stock-movement-heading"><b>P a r t i c u l a r s</b><div><strong>Inwards</strong><strong>Outwards</strong><strong>Closing Balance</strong><span>Quantity</span><span>Value</span><span>Quantity</span><span>Value</span><span>Quantity</span><span>Value</span></div></div>
+            <div className="ppr-drill">{movementRows.map((r,i)=><div key={r.label} className={'ppr-stock-grid'+(index===i?' ppr-selected':'')} onClick={()=>{activate(i,0);stockDrillRows[i]?.action?.();}}>
+              <span>{r.label}</span>{(['inward','outward','closing'] as const).map(k=><ReactFragment key={k}><b>{r[k].quantity?quantity(r[k].quantity)+' '+r[k].unit:''}</b><b>{r[k].value?money(r[k].value):''}</b></ReactFragment>)}</div>)}</div>
+            <div className="ppr-stock-grid ppr-detail-total"><b>Grand Total</b>{(['inward','outward','closing'] as const).map(k=><ReactFragment key={k}><span/><b>{money(movementRows.reduce((n,r)=>n+r[k].value,0))}</b></ReactFragment>)}</div>
+          </>:drill.stockItem?<>
             {drill.stockMonth?<>
               <div className="ppr-stock-voucher ppr-stock-voucher-groups"><span/><b>Inwards</b><b>Outwards</b><b>Closing Balance</b></div>
               <div className="ppr-stock-voucher ppr-detail-head"><b>Date</b><b>Particulars</b><b>Vch Type</b><b>Vch No.</b><b>Qty</b><b>Value</b><b>Qty</b><b>Value</b><b>Qty</b><b>Value</b></div>
@@ -346,17 +399,25 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
               <b>{Number(p.inward.quantity)||''}</b><b>{Number(p.inward.value)?money(p.inward.value):''}</b><b>{Number(p.outward.quantity)||''}</b><b>{Number(p.outward.value)?money(p.outward.value):''}</b>
               <b>{quantity(p.closing.quantity)}</b><b>{money(p.closing.value)}</b></div>)}</div></>}
           </>:<>
-            <div className="ppr-stock-grid ppr-detail-head"><b>P a r t i c u l a r s</b><b>Opening Qty</b><b>Rate</b><b>Opening Value</b><b>Closing Qty</b><b>Rate</b><b>Closing Value</b></div>
+            <div className="ppr-stock-company">{drill.stockGroup&&<i>{drill.stockGroup}</i>}<strong>{data.company}</strong><span>{drill.stockPeriod?formatDisplayDate(drill.stockPeriod.start)+' to '+formatDisplayDate(drill.stockPeriod.end):data.start===data.end?'For '+formatDisplayDate(data.end):formatDisplayDate(data.start)+' to '+formatDisplayDate(data.end)}</span></div>
+            {drill.stockGroup===undefined?<>
+              <div className="ppr-stock-single-heading"><b>P a r t i c u l a r s</b><div><strong>{drill.stock==='opening'?'Opening Balance':'Closing Balance'}</strong><span>Quantity</span><span>Rate</span><span>Value</span></div></div>
+              <div className="ppr-drill">{stockDrillRows.map((r,i)=><div key={r.label} className={'ppr-stock-single'+(index===i?' ppr-selected':'')}
+                onClick={()=>{activate(i,0);r.action?.();}}><span>{r.label}</span><b/><b/><b>{money(r.value)}</b></div>)}</div>
+              <div className="ppr-stock-single ppr-detail-total"><b>Grand Total</b><span/><span/><b>{money(drill.stock==='opening'?stockTotals.opening:stockTotals.closing)}</b></div>
+            </>:<>
+            <div className="ppr-stock-group-heading"><b>P a r t i c u l a r s</b><div><strong>Opening Balance</strong><strong>Closing Balance</strong><span>Quantity</span><span>Rate</span><span>Value</span><span>Quantity</span><span>Rate</span><span>Value</span></div></div>
             <div className="ppr-drill">{stockDrillRows.map((r,i)=>{
               const members=stockRows.filter(s=>drill.stockGroup!==undefined||stockItemWise?s.name===r.label:(s.groupName||'Ungrouped')===r.label);
               const units=[...new Set(members.map(s=>s.unit))], unit=units.length===1?units[0]:'';
               const oq=members.reduce((n,s)=>n+Number(s.openingQuantity),0),cq=members.reduce((n,s)=>n+Number(s.closingQuantity),0);
               const ov=members.reduce((n,s)=>n+Number(s.openingValue),0),cv=members.reduce((n,s)=>n+Number(s.closingValue),0);
               return <div key={r.label} className={'ppr-stock-grid'+(index===i?' ppr-selected':'')} onClick={()=>{activate(i,0);r.action?.();}}>
-                <span>{r.label}</span><b>{unit&&oq?oq+' '+unit:''}</b><b>{unit&&oq?money(ov/oq):''}</b><b>{ov?money(ov):''}</b>
-                <b>{unit&&cq?cq+' '+unit:''}</b><b>{unit&&cq?money(cv/cq):''}</b><b>{cv?money(cv):''}</b></div>;
+                <span>{r.label}</span><b>{unit&&oq?quantity(oq)+' '+unit:''}</b><b>{unit&&oq?money(ov/oq):''}</b><b>{ov?money(ov):''}</b>
+                <b>{unit&&cq?quantity(cq)+' '+unit:''}</b><b>{unit&&cq?money(cv/cq):''}</b><b>{cv?money(cv):''}</b></div>;
             })}</div>
-            <div className="ppr-stock-grid ppr-detail-total"><b>Grand Total</b><span/><span/><b>{money(opening)}</b><span/><span/><b>{money(closing)}</b></div>
+            <div className="ppr-stock-grid ppr-detail-total"><b>Grand Total</b><b>{stockUnits.length===1&&stockTotals.openingQty?quantity(stockTotals.openingQty)+' '+stockUnits[0]:''}</b><span/><b>{money(stockTotals.opening)}</b><b>{stockUnits.length===1&&stockTotals.closingQty?quantity(stockTotals.closingQty)+' '+stockUnits[0]:''}</b><span/><b>{money(stockTotals.closing)}</b></div>
+            </>}
           </>}
         </>:drillMonthly?<><div className="ppr-detail-head"><b>Month</b><b>Debit</b><b>Credit</b></div>
           <div className="ppr-drill">{drillMonths.map((r,i)=><div key={r.label}
@@ -409,9 +470,9 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
         <button onClick={()=>handleAction('r')}>R: Remove Line</button><button onClick={()=>handleAction('u')}>U: Restore Line</button></footer>
     </main><aside className="ppr-side">
       {sideAction('F2','Period',!onPeriod)}{sideAction('F3','Company',!onCompany&&!onSwitchCompany)}
-      {sideAction('F4',drill?.stock?(drill.stockItem||drill.stockGroup!==undefined?'Stock Item':'Stock Group'):drill?.accounts?'Group':drill?.ledger?'Ledger':'',!drill?.stock&&!drill?.accounts&&!drill?.ledger)}
-      {sideAction('F5',drill?.stock&&!drill.stockItem&&drill.stockGroup===undefined?(stockItemWise?'Group-wise':'Stock Item-wise'):drill?.accounts?(drillLedgerWise?'Group-wise':'Ledger-wise'):'',!drill?.accounts&&!(drill?.stock&&!drill.stockItem&&drill.stockGroup===undefined))}
-      {sideAction('F6',drill?.accounts||drill?.ledger?(drillMonthly?'Summary':'Monthly'):'',!drill?.accounts&&!drill?.ledger)}
+      {sideAction('F4',drill?.stock?(drill.stockItem?'Stock Item':'Stock Group'):drill?.accounts?'Group':drill?.ledger?'Ledger':'',!drill?.stock&&!drill?.accounts&&!drill?.ledger)}
+      {sideAction('F5',drill?.stock&&!drill.stockItem&&!drill.stockMonthly&&drill.stockGroup===undefined?(stockItemWise?'Group-wise':'Stock Item-wise'):drill?.accounts?(drillLedgerWise?'Group-wise':'Ledger-wise'):'',!drill?.accounts&&!(drill?.stock&&!drill.stockItem&&!drill.stockMonthly&&drill.stockGroup===undefined))}
+      {sideAction('F6',drill?.stock&&!drill.stockItem?(drill.stockMonthly?'Summary':'Monthly'):drill?.accounts||drill?.ledger?(drillMonthly?'Summary':'Monthly'):'',(!drill?.accounts&&!drill?.ledger&&!drill?.stock)||!!drill?.stockItem||!!drill?.stockPeriod)}
       {sideAction('F7','',true)}{sideAction('F8',drill?'':'Valuation',!!drill)}{sideAction('F9','',true)}{sideAction('F10','',true)}
       <i/>{sideAction('b','Basis of Values')}{sideAction('h','Change View')}{sideAction('j','Exception Reports')}{sideAction('l','Save View')}
       <i/>{sideAction('f','Apply Filter')}{sideAction('e','Export')}<i/>
@@ -429,7 +490,7 @@ export function PrimeProfitLossReport({ data, onPeriod, onCompany, companies, on
         {(companies??[]).filter(c=>c.company.toLowerCase().includes(companySearch.toLowerCase())).map(c=><button key={c.id} onClick={()=>{onSwitchCompany?.(c.id);setDialog(null);setStack([]);setComparisons([]);}}>{c.company===data.company?'♦ ':''}{c.company}</button>)}
         {!onSwitchCompany&&<button onClick={()=>{setDialog(null);onCompany?.();}}>Manage companies</button>}</>:
       dialog==='Select Group'?<div className="ppr-choice-list">{groupChoices.map(name=><button key={name} onClick={()=>selectDrill(name)}>{name}</button>)}</div>:
-      dialog==='Select Stock Group'?<div className="ppr-choice-list">{stockGroups.map(g=><button key={g} onClick={()=>{setStack(s=>[...s.slice(0,-1),{title:'Stock Group Summary',stock:drill?.stock,stockGroup:g}]);setDialog(null);setIndex(0);}}>{g}</button>)}</div>:
+      dialog==='Select Stock Group'?<div className="ppr-choice-list">{stockGroups.map(g=><button key={g} onClick={()=>{setStack(s=>[...s.slice(0,-1),{...drill!,title:'Stock Group Summary',stockGroup:g}]);setDialog(null);setIndex(0);}}>{g}</button>)}</div>:
       dialog==='Select Stock Item'?<div className="ppr-choice-list">{stockRows.filter(r=>r.productId&&(drill?.stockGroup===undefined||r.groupName===drill.stockGroup)).map(r=><button key={r.item} onClick={()=>{setStack(s=>[...s.slice(0,-1),{title:'Stock Item Monthly Summary',stock:drill?.stock,stockGroup:r.groupName,stockItem:String(r.productId)}]);setDialog(null);setIndex(0);}}>{r.name}</button>)}</div>:
       dialog==='Select Ledger'?<div className="ppr-choice-list">{allLedgers.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(a=><button key={a.code} onClick={()=>selectDrill(a.code,true)}>{a.name}</button>)}</div>:
       dialog==='Period'?<form onSubmit={e=>{e.preventDefault();if(from>to){setMessage('From must be before To.');return;}onPeriod?.(from,to);setDialog(null);setStack([]);setMonthly(null);}}>

@@ -51,7 +51,7 @@ import { FinanceGoldBalance } from './FinanceGoldBalance';
 type Row = Record<string, unknown>;
 type Account = { code: string; name: string; kind: string; cash: boolean; control: boolean; pnl_section?: string; group_id?: number | null; opening_balance?:string };
 type Party = { id: number; name: string; kind: string; group_id?: number | null; opening_balance?:string; alias?:string; source?:string|null; contact?:string; gstin?:string; tax_registration?:string };
-type Book = { id?:number; company: string; currency: string; startDate: string; fiscalMonth: number; closedThrough: string; valuation: string };
+type Book = { id?:number; company: string; currency: string; taxCountry?:string; startDate: string; fiscalMonth: number; closedThrough: string; valuation: string };
 type Bootstrap = FinanceMasterData & { book: Book | null; accounts: Account[]; parties: Party[]; canWrite: boolean; canConfigure: boolean; costCentres?:{id:number;name:string;category_id:number}[]; supportsManualCashSales?: boolean; supportsPaidPurchases?: boolean; purchaseMethods?: { value: string; label: string }[]; receiptModes?: { value: string; label: string }[] };
 type Doc = { id: number; number: string; date: string; kind: string; party: number | null; currency: string; outstanding: string | null; reversed: boolean; items: { id: number; description: string }[] };
 type ReceiptInvoice = Pick<Doc, 'id' | 'number' | 'date' | 'currency' | 'outstanding' | 'items'> & { total?: string; paid?: string; paymentType?: string };
@@ -240,6 +240,7 @@ export function AccountingPage() {
   });
   const goBack = useCallback(() => setSectionTrail(trail => trail.length > 1 ? trail.slice(0, -1) : trail), []);
   const [error,setError]=useState(''), [notice,setNotice]=useState(''), [busy,setBusy]=useState(false);
+  const [reportLoading,setReportLoading]=useState(false);
   useEffect(()=>{if(nativeMaster||chartEdit)setError('');},[nativeMaster,chartEdit]);
   const [start,setStart]=useState(today().slice(0,7)+'-01'), [end,setEnd]=useState(today()), [party,setParty]=useState(''), [ledgerAccount,setLedgerAccount]=useState('');
   useEffect(()=>{if(tab==='Analysis'&&(party||ledgerAccount)){setParty('');setLedgerAccount('');}},[tab,party,ledgerAccount]);
@@ -263,6 +264,7 @@ export function AccountingPage() {
   },[busy,tab,goBack,reportHistory]);
   const [kind,setKind]=useState('receipt'), [command,setCommand]=useState('');
   const [duplicateVoucher,setDuplicateVoucher]=useState<DayBookVoucher>();
+  const [dayBookSelected,setDayBookSelected]=useState<number|null>(null);
   const [correcting,setCorrecting]=useState(false);
   const [resumeDraft,setResumeDraft]=useState<DayBookDraft>();
   const [salePayment,setSalePayment]=useState('credit'), [saleCashAccount,setSaleCashAccount]=useState('');
@@ -296,7 +298,7 @@ export function AccountingPage() {
   const [search,setSearch]=useState('');
   const update=(k:string,v:string)=>setFields(p=>({...p,[k]:v,...(k==='currency'?{fx:v===boot?.book?.currency?'1':''}:{})}));
   const load=useCallback(async()=>{
-    const seq=++sequence.current;setError('');setReport(null);
+    const seq=++sequence.current;setError('');setReportLoading(true);
     selectAccountingCompany(company);
     try {
       const b=(await api.get<Bootstrap>('/accounting/setup/')).data; if(seq!==sequence.current)return;setBoot(b);
@@ -305,7 +307,8 @@ export function AccountingPage() {
         const [r,q,p]=await Promise.all([api.get<Report>('/accounting/reports/',{params:{start,end,party,account:ledgerAccount}}),api.get<Queue[]>('/accounting/posting-queue/'),company===1?api.get<Purchase[]>('/accounting/purchase-bills/'):Promise.resolve({data:[] as Purchase[]})]);
         if(seq!==sequence.current)return;setReport(r.data);setQueue(q.data);setPurchases(p.data);
       }
-    } catch(e) {if(seq===sequence.current)setError(msg(e));}
+    } catch(e) {if(seq===sequence.current){setError(msg(e));setReport(null);}}
+    finally {if(seq===sequence.current)setReportLoading(false);}
   },[start,end,party,ledgerAccount,company]);
   useEffect(()=>{void load();},[load]);
   const run=async(action:()=>Promise<unknown>,success:string)=>{
@@ -315,6 +318,10 @@ export function AccountingPage() {
   const switchCompany=(id:number,keepDayBook=false)=>{if(busy)return;if(id===company){if(!keepDayBook)setTab('Overview');return;}sequence.current++;selectAccountingCompany(id);setCompany(id);setBoot(null);setReport(null);setParty('');setLedgerAccount('');setFields({date:today(),fx:'1',currency:'',number:'',notes:'',cashClass:'operating'});setAllocations([]);setLedgerSearch(null);setCommand('');setQueueInputs({});setQueueErrors({});if(!keepDayBook)setTab('Overview');};
   const openSection=(value:string,reportName?:string)=>{if(value==='MIS'&&reportName==='Stock Summary'){setStockView('summary');setTab('Stock workspace');return;}if(value==='MIS'&&reportName==='Ratio Analysis'){if(tab==='Reports')openReportWithin(reportName);else{setReportHistory([]);setReportType(reportName);}setTab('Reports');return;}setTab(value);if(value==='Analysis')setAnalysisView(reportName==='dashboard'?'home':'registers');else if(value==='MIS')setMisView(reportName??'');else if(value==='Banking')setBankView(reportName??'accounts');else if(reportName){if(value==='Reports'&&tab==='Reports')openReportWithin(reportName);else{if(value==='Reports')setReportHistory([]);setReportType(reportName);}}};
   const openVoucher=(value:string)=>{setCorrecting(false);setDuplicateVoucher(undefined);setResumeDraft(undefined);changeKind(value);setTab('Transactions');};
+  const voucherSaved=async()=>{
+    await load();
+    if(correcting){setCorrecting(false);setDuplicateVoucher(undefined);goBack();}
+  };
   const navigateTo=(d:Destination)=>{setGoTo(false);if(d.voucher){if(boot?.canWrite)openVoucher(d.voucher);return;}
     if(d.section==='Masters'&&d.view)setMasterView(d.view);
     if(d.section==='Stock workspace'&&d.view)setStockView(d.view);
@@ -444,6 +451,7 @@ export function AccountingPage() {
       summary={(report.groupSummary??[]).map(r=>({id:r.id==null?null:Number(r.id),balance:String(r.balance??0),opening:String(r.opening??0)}))}
       ledgers={report.trialBalance.map(r=>({code:String(r.code),name:String(r.name),groupId:r.groupId==null?null:Number(r.groupId),balance:String(r.balance??0),opening:String(r.opening??0)}))}
       start={start} end={end} onPeriod={(a,b)=>{setStart(a);setEnd(b);}} onClose={closeReport} onCompany={()=>setTab('Companies')} onGoTo={()=>setGoTo(true)}
+      onCreateGroup={boot.canConfigure?()=>setNativeMaster('groups'):undefined} loading={reportLoading}
       onLedger={code=>{setLedgerAccount(code);setParty('');setTab('Ledgers');}} onExport={rows=>exportCsv('group-summary',rows)}/>}
     {tab==='Reports'&&reportType==='Statistics'&&boot?.book&&<PrimeStatistics company={boot.book.company} companyId={company} fiscalMonth={boot.book.fiscalMonth} start={start} end={end}
       onPeriod={(a,b)=>{setStart(a);setEnd(b);}} onClose={closeReport} onCompany={()=>setTab('Companies')} onGoTo={()=>setGoTo(true)}
@@ -457,6 +465,7 @@ export function AccountingPage() {
         onDayBook={()=>{setAnalysisView('registers');setTab('Analysis');}} onExport={rows=>exportCsv('receipts-and-payments',rows)}/>}
     {tab==='Analysis'&&analysisView==='registers'&&boot?.book&&<PrimeDayBook company={boot.book.company}
       documents={report?.documents??[]} drafts={report?.voucherDrafts??[]} companies={companies} accounts={boot.accounts} voucherTypes={boot.voucherTypes??[]} start={start} end={end} loading={!report} canWrite={boot.canWrite}
+      selectedId={dayBookSelected} onSelect={setDayBookSelected}
       onSwitchCompany={id=>switchCompany(id,true)} onTypes={()=>{setMasterView('voucher-types');setTab('Masters');}}
       onPeriod={(from,to)=>{setStart(from);setEnd(to);}} onCompany={()=>setTab('Companies')} onGoTo={()=>setGoTo(true)}
       onClose={goBack}
@@ -467,7 +476,7 @@ export function AccountingPage() {
     {tab !== 'Overview' && <div className="prime-section-back print:hidden">
       <button type="button" onClick={requestBack}>Back to {previousSection ?? 'Overview'}</button>
     </div>}
-    <div className="gold-titlebar"><span>{tab==='Overview'?'Gateway of AccountERP':tab==='Transactions'?'Accounting Voucher Creation':tab}</span><span>{boot?.book?.company} · {boot?.book?.currency}</span></div>
+    <div className="gold-titlebar"><span>{tab==='Overview'?'Gateway of AccountERP':tab==='Transactions'?(correcting?'Accounting Voucher Alteration':'Accounting Voucher Creation'):tab}</span><span>{boot?.book?.company} · {boot?.book?.currency}</span></div>
     {boot?.book&&tab==='Transactions'&&<aside className="gold-functions prime-voucher-functions" aria-label="Voucher options">
       <button onClick={()=>document.querySelector<HTMLInputElement>('[aria-label="Voucher date"]')?.focus()}><kbd>F2</kbd>Date</button>
       <button onClick={()=>setTab('Companies')}><kbd>F3</kbd>Company</button>
@@ -484,7 +493,7 @@ export function AccountingPage() {
     </aside>}    {boot?.book&&tab!=='Transactions'&&<aside className="gold-functions" aria-label="Voucher shortcuts"><button onClick={()=>{if(tab==='Transactions'){document.querySelector<HTMLInputElement>('[aria-label="Voucher date"]')?.focus();return;}setShowPeriod(v=>!v);setTimeout(()=>document.querySelector<HTMLInputElement>('.finance-period input:not([aria-hidden=true])')?.focus(),0);}}><kbd>F2</kbd>{tab==='Transactions'?'Date':'Period'}</button><button onClick={()=>setTab('Companies')}><kbd>F3</kbd>Company</button>{[['F4','Contra','transfer'],['F5','Payment','payment'],['F6','Receipt','receipt'],['F7','Journal','journal'],['F8','Sales','invoice'],['F9','Purchase','bill']].map(([key,name,value])=><button key={key} disabled={busy||!boot.canWrite} onClick={()=>openVoucher(value)}><kbd>{key}</kbd>{name}</button>)}<button disabled={busy} onClick={()=>openVoucher('credit-note')}><kbd>Alt+F6</kbd>Credit Note</button><button disabled={busy} onClick={()=>openVoucher('debit-note')}><kbd>Alt+F5</kbd>Debit Note</button>{tab==='Transactions'&&<button onClick={()=>document.querySelector<HTMLSelectElement>('[aria-label="Voucher category"]')?.focus()}><kbd>F10</kbd>Other vouchers</button>}{tab==='Transactions'&&['invoice','bill','receipt','payment'].includes(kind)&&<button onClick={()=>document.querySelector<HTMLButtonElement>('.gold-voucher-modebar button')?.click()}><kbd>Ctrl+H</kbd>Change Mode</button>}<button onClick={()=>setTab('Masters')}><kbd>M</kbd>Masters</button><button onClick={()=>setTab('Outstanding')}><kbd>O</kbd>Outstanding</button><button onClick={goBack}><kbd>Esc</kbd>Back</button></aside>}
 
     {masterIntent&&<PrimeMasterPicker intent={masterIntent} onClose={()=>setMasterIntent(undefined)} onChoose={(section,view)=>{if(masterIntent==='Create'&&section==='Masters'&&['groups','ledgers'].includes(view)){setMasterIntent(undefined);setNativeMaster(view);return;}if(masterIntent==='Create'&&section==='Stock workspace'){setMasterIntent(undefined);setMasterOverlay({section,view,create:true});return;}if(section==='Masters')setMasterView(view);if(section==='Stock workspace')setStockView(view);setMasterIntent(undefined);if(tab==='Transactions')setMasterOverlay({section,view});else setTab(section);}}/>}
-    {nativeMaster&&boot&&<PrimeDialog screenCompany={boot.book?.company??''} title={nativeMaster==='groups'?'Group Creation':'Ledger Creation (Secondary)'} busy={busy} onClose={()=>{setNativeMaster(undefined);setMasterRevision(n=>n+1);}}><PrimeAccountingMaster view={nativeMaster} groups={boot.groups??[]} busy={busy} canConfigure={boot.canConfigure} error={error} onSave={async(kind,payload)=>run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Master saved.')} /></PrimeDialog>}
+    {nativeMaster&&boot&&<PrimeDialog screenCompany={boot.book?.company??''} title={nativeMaster==='groups'?'Group Creation':'Ledger Creation'} busy={busy} onClose={()=>{setNativeMaster(undefined);setMasterRevision(n=>n+1);}}><PrimeAccountingMaster view={nativeMaster} company={boot.book?.company??''} taxCountry={boot.book?.taxCountry} openingDate={boot.book?.startDate} openingTotal={[...boot.accounts,...boot.parties].reduce((sum,item)=>sum+Number(item.opening_balance||0),0)} groups={boot.groups??[]} busy={busy} canConfigure={boot.canConfigure} error={error} onSave={async(kind,payload)=>run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Master saved.')} /></PrimeDialog>}
     {masterOverlay&&boot&&<PrimeDialog title={masterOverlay.section==='Masters'?'Accounting Master Creation':'Inventory Master Creation'} busy={busy} onClose={()=>{setMasterOverlay(undefined);setMasterRevision(n=>n+1);}}>{masterOverlay.section==='Masters'?<FinanceMasters initialSection={masterOverlay.view} data={boot} accounts={boot.accounts} parties={boot.parties} canWrite={boot.canWrite} canConfigure={boot.canConfigure} busy={busy} onSave={async(kind,payload)=>run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Accounting master saved.')} onImport={()=>void run(()=>api.post('/accounting/import-parties/'),'ERP masters linked.')} />:masterOverlay.section==='Stock workspace'?<FinanceStockWorkspace initialView={masterOverlay.view} initialCreate={masterOverlay.create} onCloseMaster={()=>setMasterOverlay(undefined)} companyName={boot.book.company} onCompany={()=>{setMasterOverlay(undefined);setTab("Companies");}} company={company} parties={boot.parties} canWrite={boot.canWrite} asOf={end} fromDate={start} onExitWorkspace={goBack}/>:<AccountingPlanning company={company} accounts={boot.accounts} categories={boot.costCategories??[]} canWrite={boot.canWrite} start={start} end={end} onChanged={()=>void load()}/>}</PrimeDialog>}
     {goTo&&<PrimeGoTo canWrite={!!boot?.canWrite} onClose={()=>setGoTo(false)} onNavigate={navigateTo}/>}
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}{notice&&<p role="status" className="rounded-lg bg-green-50 p-3 text-green-800">{notice}</p>}
@@ -529,14 +538,14 @@ export function AccountingPage() {
         onCompany={()=>setTab('Companies')} onGoTo={()=>setGoTo(true)} onOther={()=>setMasterIntent('Alter')} />}
       {tab==='Masters'&&!['groups','ledgers'].includes(masterView)&&<FinanceMasters initialSection={masterView} key={`${company}-${masterView}`} data={boot} accounts={boot.accounts} parties={boot.parties} canWrite={boot.canWrite} canConfigure={boot.canConfigure} busy={busy} onSave={async(kind,payload)=>run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Accounting master saved.')} onImport={()=>void run(()=>api.post('/accounting/import-parties/'),'Canonical parties linked to accounting.')} />}
       {chartEdit&&boot&&<PrimeDialog screenCompany={boot.book?.company??''} title={chartEdit.startsWith('group:')?'Group Alteration (Secondary)':'Ledger Alteration (Secondary)'} busy={busy} onClose={()=>{setChartEdit(undefined);setMasterRevision(n=>n+1);}}>
-        <PrimeAccountingMaster view={chartEdit.startsWith('group:')?'groups':'ledgers'} groups={boot.groups??[]} busy={busy} canConfigure={boot.canConfigure} error={error}
+        <PrimeAccountingMaster view={chartEdit.startsWith('group:')?'groups':'ledgers'} company={boot.book?.company??''} taxCountry={boot.book?.taxCountry} openingDate={boot.book?.startDate} openingTotal={[...boot.accounts,...boot.parties].reduce((sum,item)=>sum+Number(item.opening_balance||0),0)} groups={boot.groups??[]} busy={busy} canConfigure={boot.canConfigure} error={error}
           editing={chartEdit.startsWith('group:') ? {group:boot.groups?.find(g=>g.id===Number(chartEdit.slice(6)))} : chartEdit.startsWith('party:')
             ? {ledgerType:'party',ledger:boot.parties.find(p=>p.id===Number(chartEdit.slice(6)))}
             : {ledgerType:'account',ledger:boot.accounts.find(a=>a.code===chartEdit.slice(8))}}
-          onSave={async(kind,payload)=>{const ok=await run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Accounting master saved.');if(ok){setChartEdit(undefined);setMasterRevision(n=>n+1);}return ok;}} />
+          onSave={async(kind,payload)=>{const ok=await run(()=>api.post('/accounting/masters/'+kind+'/',payload),'Accounting master saved.');if(ok&&kind.endsWith('-update')){setChartEdit(undefined);setMasterRevision(n=>n+1);}return ok;}} />
       </PrimeDialog>}
       {tab==='Orders'&&report&&<UninvoicedOrders data={report.orderCommitments} onExport={rows=>exportCsv('uninvoiced-orders',rows)}/>}
-      {tab==='Transactions'&&!['expense','opening','reverse'].includes(kind)&&<FinanceVoucherEntry masterRevision={masterRevision} key={company+'-'+(correcting?'correct-':'')+(resumeDraft?'draft'+resumeDraft.id:duplicateVoucher?.id??'new')} correcting={correcting} duplicate={duplicateVoucher} resume={resumeDraft} company={company} kind={kind} onClose={goBack} onKindChange={value=>{if(correcting&&value!==kind){setCorrecting(false);setDuplicateVoucher(undefined);}changeKind(value);}} onSaved={async()=>{await load();if(correcting){setCorrecting(false);setDuplicateVoucher(undefined);}}} onBusy={setBusy} parentBusy={busy} canWrite={boot.canWrite} onMasters={()=>setMasterIntent('Create')} onTypes={()=>setMasterOverlay({section:'Masters',view:'voucher-types'})} onRelated={()=>{setParty('');setLedgerAccount('');setAnalysisView('registers');setTab('Analysis');}}/>}
+      {tab==='Transactions'&&!['expense','opening','reverse'].includes(kind)&&<FinanceVoucherEntry masterRevision={masterRevision} key={company+'-'+(correcting?'correct-':'')+(resumeDraft?'draft'+resumeDraft.id:duplicateVoucher?.id??'new')} correcting={correcting} duplicate={duplicateVoucher} resume={resumeDraft} company={company} kind={kind} onClose={goBack} onKindChange={value=>{if(correcting&&value!==kind){setCorrecting(false);setDuplicateVoucher(undefined);}changeKind(value);}} onSaved={voucherSaved} onBusy={setBusy} parentBusy={busy} canWrite={boot.canWrite} onMasters={()=>setMasterIntent('Create')} onTypes={()=>setMasterOverlay({section:'Masters',view:'voucher-types'})} onRelated={()=>{setParty('');setLedgerAccount('');setAnalysisView('registers');setTab('Analysis');}}/>}
       {tab==='Transactions'&&['expense','opening','reverse'].includes(kind)&&<>
         <Card>
           <h2 className="font-semibold">Create voucher</h2>

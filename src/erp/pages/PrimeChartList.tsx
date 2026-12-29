@@ -39,7 +39,7 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
   onClose: () => void; onCompany: () => void; onGoTo: () => void;
   onOther: () => void;
 }) {
-  const [view, setView] = useState(initialView);
+  const [view, setView] = useState<'groups' | 'ledgers'>('groups');
   const [under, setUnder] = useState('');
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -51,6 +51,10 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
   const listRef = useRef<HTMLDivElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
   const groupRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    setView('groups'); setUnder(''); setQuery(''); setSelected(''); setMarked(new Set());
+    setFilterOpen(false); setGroupPicker(false);
+  }, [initialView]);
   const groupMap = useMemo(() => new Map(groups.map(g => [g.id, g])), [groups]);
   const displayParent = (g: FinanceGroup) => g.parent_id ??
     groups.find(p => p.name === standardParents[g.name] && p.id !== g.id)?.id ?? null;
@@ -74,32 +78,43 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
     }
   } else {
     const visited = new Set<number>();
+    const roots = groups.filter(g => displayParent(g) === null || !groupMap.has(displayParent(g)!));
+    const showLedgers = initialView === 'ledgers';
     const walk = (g: FinanceGroup, depth: number) => {
       if (visited.has(g.id)) return;
       if (under && !belongs(g.id,Number(under)) && !belongs(Number(under),g.id)) return;
       visited.add(g.id);
-      if (!query || matches(g.name) || ledgers.some(l => belongs(l.groupId, g.id) && matches(l.name))) {
-        lines.push({ key: 'group:' + g.id, name: g.name, groupId: g.id, group: true, depth, heading: depth === 0 });
+      if (showLedgers && depth === 0 && ['Assets','Liabilities','Expenses','Income','Equity'].includes(g.name)) {
+        for (const child of groups.filter(x => displayParent(x) === g.id).sort((a,b)=>a.name.localeCompare(b.name))) walk(child, 0);
+        for (const l of ledgers.filter(l=>l.groupId===g.id && matches(l.name)).sort((a,b)=>a.name.localeCompare(b.name)))
+          lines.push({ ...l, group: false, depth: 1 });
+        return;
+      }
+      if (!query || matches(g.name) || (showLedgers && ledgers.some(l => belongs(l.groupId, g.id) && matches(l.name))) || groups.some(child => belongs(child.id, g.id) && matches(child.name))) {
+        lines.push({ key: 'group:' + g.id, name: g.name, groupId: g.id, group: true, depth });
         for (const child of groups.filter(x => displayParent(x) === g.id).sort((a,b) => a.name.localeCompare(b.name))) walk(child, depth + 1);
-        for (const l of ledgers.filter(l => l.groupId === g.id && matches(l.name)).sort((a,b) => a.name.localeCompare(b.name)))
+        for (const l of ledgers.filter(l => showLedgers && l.groupId === g.id && matches(l.name)).sort((a,b) => a.name.localeCompare(b.name)))
           lines.push({ ...l, group: false, depth: depth + 1 });
       }
     };
-    const rootOrder = ['Assets','Liabilities','Expenses','Income','Equity'];
-    for (const g of groups.filter(g => displayParent(g) === null || !groupMap.has(displayParent(g)!)).sort((a,b) => {
-      const rank = (name:string) => rootOrder.includes(name) ? rootOrder.indexOf(name) : rootOrder.length;
-      return rank(a.name)-rank(b.name) || a.name.localeCompare(b.name);
-    })) {
-      if (!under || belongs(g.id, Number(under)) || belongs(Number(under), g.id)) walk(g, 0);
+    if (showLedgers) {
+      for (const [label, kinds] of [['Assets',['asset']], ['Liabilities',['liability','equity']], ['Expenses',['expense']], ['Income',['income']]] as const) {
+        const sectionRoots = roots.filter(g => (kinds as readonly string[]).includes(g.kind)).sort((a,b)=>a.name.localeCompare(b.name));
+        const start = lines.length;
+        for (const g of sectionRoots) walk(g, 0);
+        if (lines.length > start) lines.splice(start, 0, {key:'heading:'+label, name:label, groupId:null, group:false, depth:0, heading:true});
+      }
+    } else {
+      for (const g of roots.sort((a,b)=>a.name.localeCompare(b.name))) walk(g, 0);
     }
-    for (const l of ledgers.filter(l => l.groupId === null && !under && matches(l.name)).sort((a,b) => a.name.localeCompare(b.name)))
+    for (const l of ledgers.filter(l => showLedgers && l.groupId === null && !under && matches(l.name)).sort((a,b) => a.name.localeCompare(b.name)))
       lines.push({ ...l, group: false, depth: 0 });
   }
   const selectable = lines.filter(l => !l.heading);
   const active = selectable.find(l => l.key === selected) ?? selectable[0];
   const toggle = () => { setView(v => v === 'ledgers' ? 'groups' : 'ledgers'); setSelected(''); setMarked(new Set()); };
   const alter = () => { if (active && canEdit) onEdit(active.key); };
-  const create = () => { if (canEdit) onCreate('ledgers'); };
+  const create = () => { if (canEdit) onCreate(initialView); };
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
@@ -109,8 +124,8 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
         return;
       }
       if(document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      if (e.key === 'F5' && !e.altKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
-      if (e.key === 'F4' && !e.altKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); setGroupPicker(true); setTimeout(()=>groupRef.current?.focus(),0); return; }
+      if (e.key === 'F5' && initialView==='ledgers' && !e.altKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); return; }
+      if (e.key === 'F4' && view==='ledgers' && !e.altKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); setGroupPicker(true); setTimeout(()=>groupRef.current?.focus(),0); return; }
       if (e.key === 'F10' && !e.altKey && !e.ctrlKey) { e.preventDefault(); e.stopImmediatePropagation(); onOther(); return; }
       if (e.key === 'Escape' && (filterOpen || groupPicker)) {
         e.preventDefault(); e.stopImmediatePropagation(); setFilterOpen(false); setGroupPicker(false); setQuery(''); return;
@@ -156,7 +171,7 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
     <div className="pc-title"><strong>Chart of Accounts</strong><span>{company}</span><button onClick={onClose} aria-label="Close chart">×</button></div>
     <div className="pc-body">
       <main className="pc-main" ref={listRef}>
-        <div className="pc-list-title"><strong>List of Ledgers</strong><b>For {dateLabel}</b></div>
+        <div className="pc-list-title"><strong>List of {initialView==='groups'?'Groups':'Ledgers'}</strong><b>For {dateLabel}</b></div>
         {view === 'ledgers' && <div className="pc-under">Under Group <span>:</span> <button onClick={()=>{setGroupPicker(v=>!v);setTimeout(()=>groupRef.current?.focus(),0);}}>♦ {under ? groupName(Number(under)) : 'All Items'}</button></div>}
         {groupPicker && <div className="pc-input-line"><label>Under Group <select ref={groupRef} value={under} onChange={e=>{setUnder(e.target.value);setSelected('');}}><option value="">All Items</option>{groups.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label><button onClick={()=>setGroupPicker(false)}>Done</button></div>}
         {filterOpen && <div className="pc-input-line"><label>Filter <input ref={filterRef} value={query} onChange={e=>setQuery(e.target.value)}/></label><button onClick={()=>{setFilterOpen(false);setQuery('');}}>Clear</button><button onClick={()=>setFilterOpen(false)}>Done</button></div>}
@@ -167,16 +182,16 @@ export function PrimeChartList({ company, startDate, groups, ledgers, initialVie
             style={view==='groups'?{paddingLeft:line.depth*12+3}:undefined}
             onClick={()=>{if(!line.heading)setSelected(line.key);}} onDoubleClick={()=>{if(!line.heading&&canEdit)onEdit(line.key);}}>
             {view==='ledgers' ? <><span>{index+1}</span><span>{marked.has(line.key)?'✓ ':''}{line.name}</span><span>{groupName(line.groupId)}</span>{showBalance&&<span>{balance(line.balance)}</span>}</> :
-              <span className={line.group?'pc-group-name':'pc-ledger-name'}>{marked.has(line.key)?'✓ ':''}{line.name}</span>}
+              <span className={line.heading?'':line.group?'pc-group-name':'pc-ledger-name'}>{marked.has(line.key)?'✓ ':''}{line.name}</span>}
           </div>)}
-          {!lines.length && <p className="pc-empty">No matching ledgers.</p>}
+          {!lines.length && <p className="pc-empty">No matching {initialView}.</p>}
         </div>
-        {view==='groups' && <div className="pc-count">{lines.filter(l=>l.group).length} Group(s) and {lines.filter(l=>!l.group).length} Ledger(s)</div>}
+        {view==='groups' && <div className="pc-count">{lines.filter(l=>l.group).length} Group(s){initialView==='ledgers'&&<> and {lines.filter(l=>!l.group&&!l.heading).length} Ledger(s)</>}</div>}
       </main>
       <aside className="pc-side">
         <button onClick={onCompany}>F3 <span>Company</span></button>
-        <button onClick={()=>{setGroupPicker(true);setTimeout(()=>groupRef.current?.focus(),0);}}>F4 <span>Group</span></button>
-        <button className="pc-gap" onClick={toggle}>F5 <span>{view==='ledgers'?'Group View':'Ledger View'}</span></button>
+        <button disabled={view!=='ledgers'} onClick={()=>{setGroupPicker(true);setTimeout(()=>groupRef.current?.focus(),0);}}>F4 <span>{view==='ledgers'?'Group':''}</span></button>
+        {initialView==='ledgers'&&<button className="pc-gap" onClick={toggle}>F5 <span>{view==='ledgers'?'Group View':'Ledger View'}</span></button>}
         <button onClick={onOther}>F10 <span>Other Masters</span></button>
         <button className="pc-gap" onClick={()=>{setFilterOpen(true);setTimeout(()=>filterRef.current?.focus(),0);}}>F <span>Apply Filter</span></button>
         <button className="pc-side-bottom" onClick={()=>setConfigureOpen(true)}>F12 <span>Configure</span></button>

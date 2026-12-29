@@ -53,8 +53,20 @@
 .pd-dialog input { background:#fff; color:#111; border:1px solid #839bab; padding:4px; font:inherit; }
 .pd-dialog button { padding:4px 8px; text-align:left; }
 .pd-dialog > button { display:block; width:100%; }
+.pd-type-list { max-height:45vh; overflow:auto; background:#edf4f8; }
+.prime-day-screen .pd-type-list button { display:block; width:100%; text-align:left; padding:4px 8px; }
+.prime-day-screen .pd-type-list button.pd-type-active { background:#ffca32; }
 .pd-detail-table { margin:10px 0; }
 .pd-detail-table th,.pd-detail-table td { padding:4px; border-bottom:1px solid #a8c3d3; text-align:left; }
+.pd-voucher-view { position:absolute; inset:0; z-index:2; background:#fafafa; display:flex; flex-direction:column; overflow:auto; }
+.pd-voucher-view>header { display:flex; justify-content:space-between; align-items:center; background:#87bce1; min-height:25px; padding:2px 8px; }
+.pd-voucher-meta { display:flex; flex-wrap:wrap; gap:12px 35px; padding:12px 8px; border-bottom:1px solid #b8c8d2; }
+.pd-voucher-meta span { display:flex; gap:8px; }
+.pd-voucher-view .pd-detail-table { margin:8px 0; }
+.pd-voucher-view .pd-detail-table :is(th,td) { padding:5px 8px; }
+.pd-voucher-narration { padding:5px 8px; }
+.pd-voucher-view>footer { margin-top:auto; padding:5px; background:#d4eaf8; display:flex; gap:8px; }
+.pd-voucher-view>footer button,.pd-voucher-view>header button { padding:3px 8px; background:#e2f1fc; border:1px solid #a6c7df; }
 .rp-side { flex:1; min-width:0; display:flex; flex-direction:column; }
 .rp-side+.rp-side { border-left:1px solid #b9c2c8; }
 .rp-side>header { display:flex; justify-content:space-between; align-items:end; min-height:57px; padding:3px 8px; border-bottom:1px solid #b9c2c8; }
@@ -79,7 +91,8 @@
 .prime-day-screen .gs-row,.gs-row { display:grid; grid-template-columns:minmax(0,1fr) 110px 110px; width:100%; text-align:left; padding:3px 4px; }
 .gs-row b { text-align:right; font-variant-numeric:tabular-nums; }
 .prime-day-screen .gs-month-row { grid-template-columns:minmax(0,1fr) 110px 110px 110px; }
-.prime-day-screen button.gs-row:hover,.prime-day-screen button.gs-row:focus-visible { background:#ffca32; }
+.prime-day-screen button.gs-row:not(.gs-active):hover,.prime-day-screen button.gs-row:not(.gs-active):focus-visible { background:transparent; }
+.prime-day-screen button.gs-row.gs-active { background:#ffca32; }
 .gs-body>footer { border-top:1px solid #b9c2c8; letter-spacing:2px; }
 .fund-chart { display:flex; height:150px; min-height:100px; border-top:1px solid #b9c2c8; overflow:auto; padding:10px 4px 4px; }
 .prime-day-screen .fund-chart button { flex:1; min-width:32px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; border-right:1px solid #ddd; }
@@ -98,6 +111,13 @@
 .gs-bal-heading { display:grid; grid-template-columns:repeat(4,1fr); }
 .gs-bal-heading>b { grid-column:span 2; }
 .gs-bal-heading>span { grid-column:span 4; display:grid; grid-template-columns:repeat(4,1fr); }
+.gs-bal-heading.gs-closing-only { grid-template-columns:repeat(2,1fr); }
+.gs-bal-heading.gs-closing-only>b,.gs-bal-heading.gs-closing-only>span { grid-column:span 2; }
+.gs-bal-heading.gs-closing-only>span { grid-template-columns:repeat(2,1fr); }
+.prime-day-screen .gs-balance-row.gs-closing-only { grid-template-columns:minmax(0,1fr) repeat(2,minmax(72px,7%)); }
+.gs-group-choices { max-height:45vh; overflow:auto; }
+.gs-group-choices button { display:block; width:100%; padding:4px 8px; text-align:left; }
+.gs-group-choices button.gs-active { background:#ffca32; }
 .ratio-side>header { min-height:65px; }
 .ratio-lines { flex:1; min-height:0; overflow:auto; padding-top:25px; }
 .ratio-item { padding:0 4px; }

@@ -35,6 +35,10 @@ const isoDate=(s:string)=>{
   return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===iso?iso:'';
 };
 const journal=(v:Voucher):Journal[]=>Array.isArray(v.journal)?v.journal as Journal[]:[];
+// Match the correction rules enforced by the voucher-entry API.
+const canCorrect=(v:Voucher)=>!v.draft&&!v.reversed&&!v.reversalOf&&!v.source&&!v.costCategory&&!v.costCentre&&
+  (!v.cashClass||v.cashClass==='operating')&&(!Array.isArray(v.allocations)||!v.allocations.length)&&
+  (v.kind==='journal'||(['transfer','payment','receipt'].includes(v.kind)&&journal(v).length===2));
 const name=(v:Voucher)=>String(v.voucherTypeName||types[v.kind]||v.kind);
 const order=['transfer','payment','receipt','journal','credit-note','debit-note','invoice','bill'];
 const rank=(k:string)=>order.includes(k)?order.indexOf(k):order.length;
@@ -49,8 +53,9 @@ function getViews(company:string):SavedView[]{
   try {const a=JSON.parse(localStorage.getItem(storageKey(company))||'[]');return Array.isArray(a)?a:[];}catch{return [];}
 }
 
-export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,drafts,start,end,loading,canWrite,onPeriod,onSwitchCompany,onCompany,onTypes,onGoTo,onClose,onCreate,onDuplicate,onCorrect,onResume,onRefresh,onExport}:{
+export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,drafts,start,end,loading,canWrite,selectedId,onSelect,onPeriod,onSwitchCompany,onCompany,onTypes,onGoTo,onClose,onCreate,onDuplicate,onCorrect,onResume,onRefresh,onExport}:{
   company:string;companies:Company[];accounts:Account[];voucherTypes:VoucherType[];documents:Voucher[];drafts:DayBookDraft[];start:string;end:string;loading:boolean;canWrite:boolean;
+  selectedId:number|null;onSelect:(id:number)=>void;
   onPeriod:(start:string,end:string)=>void;onSwitchCompany:(id:number)=>void;onCompany:()=>void;onTypes:()=>void;onGoTo:()=>void;onClose:()=>void;
   onCreate:(kind:string)=>void;onDuplicate:(voucher:DayBookVoucher)=>void;onCorrect:(voucher:DayBookVoucher)=>void;onResume:(draft:DayBookDraft)=>void;onRefresh:()=>Promise<void>;onExport:(rows:Record<string,unknown>[])=>void;
 }){
@@ -58,7 +63,9 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
   const [modal,setModal]=useState<Modal>(null);
   const [from,setFrom]=useState(start),[through,setThrough]=useState(end),[error,setError]=useState('');
   const [kind,setKind]=useState(initial?.kind||''),[typeSearch,setTypeSearch]=useState(''),[companySearch,setCompanySearch]=useState('');
-  const [selected,setSelected]=useState<number|null>(null),[detail,setDetail]=useState<number|null>(null);
+  const [typeIndex,setTypeIndex]=useState(0);
+  const [selected,setSelected]=useState<number|null>(selectedId),[detail,setDetail]=useState<number|null>(null);
+  const select=(id:number)=>{setSelected(id);onSelect(id);};
   const [marked,setMarked]=useState<number[]>([]),[removed,setRemoved]=useState<number[]>([]);
   const [expanded,setExpanded]=useState(initial?.expanded||false),[narration,setNarration]=useState(initial?.narration||false);
   const [basis,setBasis]=useState<EntryBasis>(initial?.basis||'All Vouchers');
@@ -79,6 +86,8 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
     return [...map.entries()].sort((a,b)=>a[1].localeCompare(b[1]));
   },[voucherTypes]);
   const typeName=(key:string)=>typeNames.find(([k])=>k===key)?.[1]||'All Items';
+  const matchingTypes=typeNames.filter(([,n])=>n.toLowerCase().includes(typeSearch.trim().toLowerCase()));
+  const typeChoices=typeSearch.trim()?matchingTypes:[['','All Items'] as [string,string],...matchingTypes];
   const allDocuments=useMemo<Voucher[]>(()=>[...documents,...drafts.map(d=>({id:-d.id,number:String(d.formState.number||'Draft '+d.id),
     date:d.date,kind:d.kind,notes:String((d.formState.f as Record<string,unknown>|undefined)?.narration||''),draft:d}))],[documents,drafts]);
   const matchesType=(v:Voucher)=>!kind||(kind.startsWith('kind:')?v.kind===kind.slice(5)&&(!v.voucherTypeName||v.voucherTypeName===types[v.kind]):String(v.voucherTypeName)===typeName(kind));
@@ -104,10 +113,16 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [allDocuments,kind,removed,filter,exception,typeNames,basis,sort]);
   const active=rows.find(v=>v.id===selected)??rows[0], opened=allDocuments.find(v=>v.id===detail);
+  const alter=(v:Voucher)=>{
+    select(v.id);
+    if(canWrite&&v.draft&&v.draft.status!=='cancelled'){onResume(v.draft);return;}
+    if(canWrite&&canCorrect(v)){onCorrect(v);return;}
+    setDetail(v.id);
+  };
   const open=(m:Modal)=>{
     setError('');setNotice('');
     if(m==='date'||m==='period'){setFrom(inputDate(m==='date'?end:start));setThrough(inputDate(end));}
-    if(m==='type')setTypeSearch('');
+    if(m==='type'){setTypeSearch('');setTypeIndex(0);}
     if(m==='company')setCompanySearch('');
     if(m==='filter')setDraft(JSON.parse(JSON.stringify(filter)) as DayFilter);
     if(m==='columnar'){setDraftFields([...columnFields]);setDraftAccounts([...columnAccounts]);}
@@ -179,13 +194,14 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
       }
       if(/^F\d+$/.test(e.key)){e.preventDefault();e.stopImmediatePropagation();}return;
     }
-    if(opened)return;
+    if(opened){e.stopImmediatePropagation();return;}
     if(e.altKey&&e.key==='F2'){e.preventDefault();e.stopImmediatePropagation();open('period');return;}
     if(e.altKey||e.ctrlKey||e.metaKey)return;
+    if((e.key==='Enter'||e.key===' ')&&e.target instanceof HTMLButtonElement&&!e.target.closest('.pd-table-wrap'))return;
     const actions:Record<string,()=>void>={F2:()=>open('date'),F3:()=>open('company'),F4:()=>open('type'),F12:()=>open('configure'),
       B:()=>{if(!kind)open('basis');},H:()=>open('view'),J:()=>open('exceptions'),L:()=>open('save'),F:()=>open('filter'),
       E:()=>{if(hasFilter)open('filter-details');},K:()=>open('company'),Q:onClose,A:()=>{if(canWrite)onCreate(kind.startsWith('kind:')?kind.slice(5):'journal');},
-      Enter:()=>{if(active)setDetail(active.id);},' ':toggleMark,'2':duplicate,I:addVoucher,G:onGoTo,P:()=>window.print(),
+      Enter:()=>{if(active)alter(active);},' ':toggleMark,'2':duplicate,I:addVoucher,G:onGoTo,P:()=>window.print(),
       F8:()=>{if(kind)open('columnar');},R:()=>{if(active)open('remove');},U:()=>setRemoved([]),
       X:()=>{if(active&&canWrite)open('cancel');},D:()=>{if(active&&canWrite)open('delete');}};
     const k=e.key.length===1?e.key.toUpperCase():e.key;
@@ -194,7 +210,7 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
     if(['ArrowDown','ArrowUp','Home','End'].includes(k)){
       e.preventDefault();e.stopImmediatePropagation();const i=rows.findIndex(v=>v.id===active?.id);
       const n=k==='Home'?0:k==='End'?rows.length-1:Math.max(0,Math.min(rows.length-1,i+(k==='ArrowDown'?1:-1)));
-      if(rows[n]){setSelected(rows[n].id);document.getElementById('day-voucher-'+rows[n].id)?.scrollIntoView({block:'nearest'});}
+      if(rows[n]){select(rows[n].id);document.getElementById('day-voucher-'+rows[n].id)?.scrollIntoView({block:'nearest'});}
     }
   };
   useEffect(()=>{window.addEventListener('keydown',keyHandler,true);return()=>window.removeEventListener('keydown',keyHandler,true);});
@@ -215,10 +231,10 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
         {columnar?<>{columnFields.map(c=><th key={c}>{c}</th>)}{columnAccounts.map(c=><th key={c}>{accounts.find(a=>a.code===c)?.name||c}</th>)}</>:<>
         <th>Date</th><th>Particulars</th><th>Vch Type</th><th>Vch No.</th><th>Debit<br/>Amount</th><th>Credit<br/>Amount</th></>}</tr></thead>
         <tbody>{rows.map(v=>{const j=particulars(v),debit=Number(j?.debit||0),credit=Number(j?.credit||0);
-          return <tr key={v.id} id={'day-voucher-'+v.id} className={active?.id===v.id?'pd-active':''} onClick={()=>setSelected(v.id)} onDoubleClick={()=>setDetail(v.id)}>
+          return <tr key={v.id} id={'day-voucher-'+v.id} className={active?.id===v.id?'pd-active':''} onClick={()=>select(v.id)} onDoubleClick={()=>alter(v)}>
             {columnar?<>{columnFields.map(c=><td key={c}>{columnValue(v,c)}</td>)}
               {columnAccounts.map(c=>{const n=valueOf(v,c);return <td key={c}>{n?amount(Math.abs(n))+(n>0?' Dr':' Cr'):''}</td>;})}</>:<>
-            <td>{dateLabel(v.date)}</td><td><button onClick={()=>{setSelected(v.id);setDetail(v.id);}}>{marked.includes(v.id)?'✓ ':''}{v.draft?'('+v.draft.status+') ':v.reversed?'(reversed) ':''}{(!j?.cash&&j?.partyName)||j?.accountName||v.partyName||(v.draft?'Unposted voucher':'Company account')}</button>
+            <td>{dateLabel(v.date)}</td><td><button onClick={()=>alter(v)}>{marked.includes(v.id)?'✓ ':''}{v.draft?'('+v.draft.status+') ':v.reversed?'(reversed) ':''}{(!j?.cash&&j?.partyName)||j?.accountName||v.partyName||(v.draft?'Unposted voucher':'Company account')}</button>
               {expanded&&<div className="pd-expanded">{journal(v).map((l,i)=><div key={i}>{l.accountName} · {Number(l.debit)?amount(l.debit)+' Dr':amount(l.credit)+' Cr'}</div>)}</div>}
               {billwise&&Array.isArray(v.allocations)&&v.allocations.map((a,i)=><div key={i} className="pd-expanded">{String(a.billNumber)} · {amount(a.amount)}</div>)}
               {inventory&&Array.isArray(v.items)&&v.items.map((i,n)=><div key={n} className="pd-expanded">{String(i.description||i.item||'Item')} · {String(i.quantity)} {String(i.unit)}</div>)}
@@ -243,7 +259,7 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
       <button className="pd-gap" onClick={()=>open('filter')}><kbd>F:</kbd> <span>Apply Filter</span></button>
       <button disabled={!hasFilter} onClick={()=>open('filter-details')}><kbd>E:</kbd> <span>Filter Details</span></button>
     </aside></div>
-    <footer className="pd-footer"><button onClick={close}>Q: Quit</button><button disabled={!active} onClick={()=>active&&setDetail(active.id)}>Enter: Alter</button>
+    <footer className="pd-footer"><button onClick={close}>Q: Quit</button><button disabled={!active} onClick={()=>active&&alter(active)}>Enter: {active&&canWrite&&(canCorrect(active)||(active.draft&&active.draft.status!=='cancelled'))?'Alter':'View'}</button>
       <button disabled={!active} onClick={toggleMark}>Space: Select</button><button disabled={!canWrite} onClick={add}>A: Add Vch</button>
       <button disabled={!canWrite||!active||!!active.draft||!['transfer','payment','receipt','journal'].includes(active.kind)} onClick={duplicate}>2: Duplicate Vch</button>
       <button disabled={!canWrite} onClick={add}>I: Insert Vch</button>
@@ -251,7 +267,28 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
       <button disabled={!canWrite||!active} onClick={()=>open('cancel')}>X: Cancel Vch</button>
       <button disabled={!active} onClick={()=>open('remove')}>R: Remove Line</button><button disabled={!removed.length} onClick={()=>setRemoved([])}>U: Restore Line</button>
       <button className="pd-footer-config" onClick={()=>open('configure')}>F12: Configure</button></footer>
-    {(modal||opened)&&<div className="pd-shade"><div className="pd-dialog" role="dialog" aria-modal="true" aria-label={modal||'Voucher details'}>
+    {opened&&!modal&&<div className="pd-voucher-view" aria-label="Voucher details">
+      <header><strong>{name(opened)} Voucher · {opened.number}</strong><button onClick={close}>Esc: Back</button></header>
+      <div className="pd-voucher-meta"><span>Date <b>{dateLabel(opened.date)}</b></span>
+        <span>Party / Account <b>{opened.partyName||'—'}</b></span><span>Currency <b>{opened.currency||'—'}</b></span>
+        {opened.draft&&<span>Status <b>{opened.draft.status}</b></span>}</div>
+      {Array.isArray(opened.items)&&opened.items.length>0&&<table className="pd-detail-table"><thead><tr>
+        <th>Particulars</th><th>Quantity</th><th>Rate</th><th>Per</th><th>Tax</th><th>Value</th></tr></thead>
+        <tbody>{(opened.items as {id?:number;description?:string;quantity?:string;price?:string;unit?:string;tax?:string;net?:string}[]).map((line,i)=><tr key={line.id??i}>
+          <td>{line.description||'Item'}</td><td>{line.quantity}</td><td>{amount(line.price)}</td><td>{line.unit}</td>
+          <td>{amount(line.tax)}</td><td>{amount(line.net)}</td></tr>)}</tbody></table>}
+      {!!journal(opened).length&&<table className="pd-detail-table"><thead><tr><th>Particulars</th><th>Debit</th><th>Credit</th></tr></thead>
+        <tbody>{journal(opened).map((j,i)=><tr key={i}><td>{(!j.cash&&j.partyName)||j.accountName}</td>
+          <td>{Number(j.debit)?amount(j.debit):''}</td><td>{Number(j.credit)?amount(j.credit):''}</td></tr>)}</tbody></table>}
+      <p className="pd-voucher-narration">Narration: {opened.notes||'—'}</p>
+      {!opened.draft&&<p className="pd-voucher-narration">Total: <b>{amount(opened.total)} {opened.currency}</b></p>}
+      <footer><button onClick={close}>Back to Day Book</button>
+        {canWrite&&opened.draft&&opened.draft.status!=='cancelled'&&<button onClick={()=>opened.draft&&onResume(opened.draft)}>Alter voucher</button>}
+        {canWrite&&canCorrect(opened)&&<button onClick={()=>onCorrect(opened)}>Correct voucher</button>}
+        {canWrite&&opened.draft&&opened.draft.status!=='cancelled'&&<button onClick={()=>open('cancel')}>Cancel voucher</button>}
+      </footer>
+    </div>}
+    {modal&&<div className="pd-shade"><div className="pd-dialog" role="dialog" aria-modal="true" aria-label={modal}>
       {(modal==='date'||modal==='period')&&<form onSubmit={e=>{e.preventDefault();const a=isoDate(from),b=modal==='date'?a:isoDate(through);
         if(!a||!b||a>b){setError('Enter a valid date or date range.');return;}onPeriod(a,b);setModal(null);}}>
         <h2>{modal==='date'?'Change Date':'Change Period'}</h2>
@@ -262,10 +299,15 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
         <h3>List of Companies</h3><button onClick={()=>{setModal(null);onCompany();}}>Create / Manage Company</button>
         {companies.filter(c=>c.company.toLowerCase().includes(companySearch.toLowerCase())).map(c=><button key={c.id} onClick={()=>{setModal(null);onSwitchCompany(c.id);}}>{c.company===company?'♦ ':''}{c.company}</button>)}
         <button onClick={close}>Cancel</button></>}
-      {modal==='type'&&<><h2>Change Voucher Type</h2><label>Name of Voucher Type <input autoFocus value={typeSearch} onChange={e=>setTypeSearch(e.target.value)}
-        onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const found=typeNames.find(([,n])=>n.toLowerCase().includes(typeSearch.toLowerCase()));selectType(found?.[0]||'');}}}/></label>
-        <h3>Voucher Types</h3>{!typeSearch&&<><button disabled={!canWrite} onClick={()=>{setModal(null);onTypes();}}>Create</button><button onClick={()=>selectType('')}>♦ All Items</button></>}
-        {typeNames.filter(([,n])=>n.toLowerCase().includes(typeSearch.toLowerCase())).map(([k,n])=><button key={k} onClick={()=>selectType(k)}>{kind===k?'♦ ':''}{n}</button>)}
+      {modal==='type'&&<><h2>Change Voucher Type</h2><label>Name of Voucher Type <input autoFocus value={typeSearch} onChange={e=>{setTypeSearch(e.target.value);setTypeIndex(0);}}
+        role="combobox" aria-expanded="true" aria-controls="day-book-type-list" aria-activedescendant={typeChoices.length?'day-book-type-'+typeIndex:undefined}
+        onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const i=Math.max(0,Math.min(typeChoices.length-1,typeIndex+(e.key==='ArrowDown'?1:-1)));setTypeIndex(i);document.getElementById('day-book-type-'+i)?.scrollIntoView({block:'nearest'});}
+          if(e.key==='Enter'){e.preventDefault();if(typeChoices[typeIndex])selectType(typeChoices[typeIndex][0]);}}}/></label>
+        <h3>Voucher Types</h3>{!typeSearch&&<button disabled={!canWrite} onClick={()=>{setModal(null);onTypes();}}>Create</button>}
+        <div id="day-book-type-list" className="pd-type-list" role="listbox" aria-label="Voucher Types">
+        {typeChoices.map(([k,n],i)=><button key={k} id={'day-book-type-'+i} role="option" aria-selected={typeIndex===i} className={typeIndex===i?'pd-type-active':''}
+          onMouseMove={()=>setTypeIndex(i)} onClick={()=>selectType(k)}>{kind===k?'♦ ':''}{n}</button>)}
+        {!typeChoices.length&&<p>No matching voucher types.</p>}</div>
         <button onClick={close}>Cancel</button></>}
       {modal==='filter'&&<DayFilterEditor value={draft} onChange={setDraft} onApply={()=>{setFilter(draft);setModal(null);}} onClose={close}/>}
       {modal==='filter-details'&&<><h2>Filter Details</h2><p>{filter.mode} Filter</p>{filter.rows.filter(r=>r.value).map((r,i)=><p key={i}>{r.field} · {r.condition} · {r.value}</p>)}
@@ -309,20 +351,6 @@ export function PrimeDayBook({company,companies,accounts,voucherTypes,documents,
           <label>Reason <input required value={cancelReason} onChange={e=>setCancelReason(e.target.value)}/></label>
           {error&&<p role="alert">{error}</p>}<button disabled={cancelling||!!active.reversed||!!active.reversalOf}>Confirm reversal</button><button type="button" onClick={close}>Cancel</button>
         </form>}</>}
-      {opened?.draft&&!modal&&<><h2>{name(opened)} Voucher · {opened.number}</h2><p>{dateLabel(opened.date)} · {opened.draft.status}</p>
-        {canWrite&&opened.draft.status!=='cancelled'&&<><button onClick={()=>opened.draft&&onResume(opened.draft)}>Alter voucher</button>
-          <button onClick={()=>{if(opened.draft&&window.confirm('Cancel this unposted voucher?'))void cancelDraft(opened.draft);}}>Cancel voucher</button></>}
-        {error&&<p role="alert">{error}</p>}<button onClick={close}>Close</button></>}
-      {opened&&!opened.draft&&!modal&&<><h2>{name(opened)} Voucher · {opened.number}</h2><p>{dateLabel(opened.date)} · {opened.currency}</p>
-        <table className="pd-detail-table"><thead><tr><th>Particulars</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{journal(opened).map((j,i)=><tr key={i}>
-          <td>{(!j.cash&&j.partyName)||j.accountName}</td><td>{Number(j.debit)?amount(j.debit):''}</td><td>{Number(j.credit)?amount(j.credit):''}</td></tr>)}</tbody></table>
-        <p>Narration: {opened.notes||'—'}</p>
-        {canWrite&&!opened.reversed&&!opened.reversalOf&&!opened.source&&!opened.costCategory&&!opened.costCentre&&
-          (!opened.cashClass||opened.cashClass==='operating')&&
-          (!Array.isArray(opened.allocations)||!opened.allocations.length)&&
-          (opened.kind==='journal'||(['transfer','payment','receipt'].includes(opened.kind)&&journal(opened).length===2))&&
-          <button onClick={()=>onCorrect(opened)}>Correct voucher</button>}
-        <button onClick={close}>Close</button></>}
     </div></div>}
   </section>,document.body);
 }
