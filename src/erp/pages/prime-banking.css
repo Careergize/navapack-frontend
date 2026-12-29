@@ -1,0 +1,61 @@
+.pb-screen .pb-main { flex:1; min-width:0; overflow:auto; padding:0 5px; }
+.pb-gateway { display:grid; grid-template-columns:1fr 1fr; min-height:100%; margin:0 -5px; }
+.pb-company { border-right:1px solid #bbc9d0; padding:20px 12px; }
+.pb-company > div { display:inline-flex; flex-direction:column; gap:3px; width:50%; padding:8px 4px 20px; }
+.pb-company small,.pb-company header { color:#536673; font-size:11px; }
+.pb-company header { border-block:1px solid #bbc9d0; padding:6px 4px; margin:8px 0 12px; }
+.pb-company header span { float:right; }
+.pb-screen .pb-menu { width:min(300px,85%); align-self:start; margin:clamp(25px,15vh,170px) auto 20px; background:#dcecf7; border:1px solid #aec7d8; padding-bottom:18px; }
+.pb-menu h2 { font-size:15px; font-weight:600; padding:4px 12px; background:#316ba8; color:white; text-align:center; }
+.pb-menu-group { margin-top:14px; }
+.pb-menu-group h3 { font-size:11px; font-weight:500; color:#506a78; padding:3px 20%; text-transform:uppercase; }
+.pb-screen .pb-menu-group button,.pb-screen .pb-summary button,.pb-screen .pb-quit { display:flex; width:100%; text-align:left; padding:3px 20%; }
+.pb-screen .pb-quit { margin-top:22px; }
+.pb-screen .pb-active { background:#ffe98a; color:#111; }
+.pb-period,.pb-subhead { display:flex; justify-content:space-between; align-items:center; padding:8px 4px; border-bottom:1px solid #aebdc5; }
+.pb-period { font-weight:600; }
+.pb-subhead { font-size:13px; color:#344d5c; }
+.pb-table { overflow-x:auto; }
+.pb-screen .pb-row { display:grid; width:100%; align-items:center; gap:6px; text-align:left; min-height:27px; padding:3px 5px; }
+.pb-row > :first-child { min-width:110px; }
+.pb-row span,.pb-row strong { overflow-wrap:anywhere; }
+.pb-head { border-bottom:1px solid #aebdc5; }
+.pb-num { text-align:right; font-variant-numeric:tabular-nums; }
+.pb-total { display:grid; grid-template-columns:1fr 1fr 1fr; border-top:1px solid #aebdc5; font-weight:700; padding:5px; margin-top:6px; }
+.pb-total span { text-align:right; }
+.pb-screen .pb-summary { max-width:850px; padding-top:12px; }
+.pb-screen .pb-summary button { display:grid; grid-template-columns:1fr 65px 140px; gap:12px; padding:5px 8px; }
+.pb-summary button small,.pb-summary button b { text-align:right; }
+.pb-summary .pb-section { font-weight:700; border-top:1px solid #b5c3ca; }
+.pb-empty { padding:20px 5px; color:#536673; }
+.pb-choices { display:flex; flex-direction:column; max-height:260px; overflow:auto; }
+.pb-choices button { text-align:left; padding:5px 8px; }
+.pb-choices .pb-active { background:#ffe98a; }
+.pb-edit-date { display:flex; flex-wrap:wrap; gap:4px; }
+.pb-edit-date input { min-width:0; width:100%; border:1px solid #b6a250; background:#fff6ce; padding:2px; }
+.pb-edit-date button { border:1px solid #b6a250; padding:2px 5px; }
+.pb-match { padding:8px 4px; }
+.pb-match-toolbar,.pb-match-footer { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:8px 4px; }
+.pb-match-toolbar span { flex:1; }
+.pb-match-toolbar button,.pb-match-footer button { border:1px solid #afc4d1; background:#e6f2fa; padding:5px 9px; }
+.pb-match-columns { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pb-match-columns section { min-width:0; border:1px solid #b6c8d3; }
+.pb-match-columns h3 { background:#d4eaf8; padding:6px 8px; font-weight:700; }
+.pb-match-head,.pb-match-line { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px; padding:5px 8px; border-bottom:1px solid #d4dee4; }
+.pb-match-head { font-weight:700; }
+.pb-match-line label { display:flex; align-items:center; gap:6px; flex:1; cursor:pointer; }
+.pb-match-line small { display:block; color:#536673; }
+.pb-match-line input { appearance:auto; }
+.pb-match-line button { text-decoration:underline; color:#285778; }
+.pb-match-columns section > p,.pb-match-review { padding:8px; color:#536673; }
+.pb-match-footer { border-top:1px solid #afc4d1; margin-top:8px; }
+.pb-match-footer button { margin-left:auto; }
+.pb-tools > button { background:#d4eaf8; color:#294457; border:1px solid #afc4d1; padding:5px 12px; margin-bottom:10px; }
+@media (max-width:750px) {
+  .pb-screen { --day-side:120px; font-size:12px; }
+  .pb-screen .pd-side button { padding-right:16px; }
+  .pb-screen .pb-menu { margin-top:15px; }
+  .pb-gateway { grid-template-columns:1fr; }
+  .pb-company { display:none; }
+  .pb-match-columns { grid-template-columns:1fr; }
+}

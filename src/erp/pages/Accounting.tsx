@@ -42,7 +42,7 @@ import './finance.css';
 import './finance-gold.css';
 import './finance-prime.css';
 import { FinanceVoucherEntry } from './FinanceVoucherEntry';
-import { FinanceBanking } from './FinanceBanking';
+import { PrimeBanking } from './PrimeBanking';
 import { FinanceMIS } from './FinanceMIS';
 import { FinancePurchases } from './FinancePurchases';
 import { FinanceStockWorkspace } from './FinanceStockWorkspace';
@@ -228,7 +228,7 @@ export function AccountingPage() {
   const [masterOverlay,setMasterOverlay]=useState<{section:string;view:string;create?:boolean}>(),[masterRevision,setMasterRevision]=useState(0);
   const [masterView,setMasterView]=useState('groups'),[stockView,setStockView]=useState('summary'),[misView,setMisView]=useState('');
   const [showSections,setShowSections]=useState(false);
-  const [goTo,setGoTo]=useState(false),[bankView,setBankView]=useState('accounts');
+  const [goTo,setGoTo]=useState(false),[bankView,setBankView]=useState('menu');
   const [company,setCompany]=useState(accountingCompany);
   const [companies,setCompanies]=useState<CompanyChoice[]>([]);
   const [sectionTrail, setSectionTrail] = useState(['Overview']);
@@ -316,7 +316,7 @@ export function AccountingPage() {
     try {await action();setNotice(success);await load();return true;}catch(e){setError(msg(e));return false;}finally{setBusy(false);}
   };
   const switchCompany=(id:number,keepDayBook=false)=>{if(busy)return;if(id===company){if(!keepDayBook)setTab('Overview');return;}sequence.current++;selectAccountingCompany(id);setCompany(id);setBoot(null);setReport(null);setParty('');setLedgerAccount('');setFields({date:today(),fx:'1',currency:'',number:'',notes:'',cashClass:'operating'});setAllocations([]);setLedgerSearch(null);setCommand('');setQueueInputs({});setQueueErrors({});if(!keepDayBook)setTab('Overview');};
-  const openSection=(value:string,reportName?:string)=>{if(value==='MIS'&&reportName==='Stock Summary'){setStockView('summary');setTab('Stock workspace');return;}if(value==='MIS'&&reportName==='Ratio Analysis'){if(tab==='Reports')openReportWithin(reportName);else{setReportHistory([]);setReportType(reportName);}setTab('Reports');return;}setTab(value);if(value==='Analysis')setAnalysisView(reportName==='dashboard'?'home':'registers');else if(value==='MIS')setMisView(reportName??'');else if(value==='Banking')setBankView(reportName??'accounts');else if(reportName){if(value==='Reports'&&tab==='Reports')openReportWithin(reportName);else{if(value==='Reports')setReportHistory([]);setReportType(reportName);}}};
+  const openSection=(value:string,reportName?:string)=>{if(value==='MIS'&&reportName==='Stock Summary'){setStockView('summary');setTab('Stock workspace');return;}if(value==='MIS'&&reportName==='Ratio Analysis'){if(tab==='Reports')openReportWithin(reportName);else{setReportHistory([]);setReportType(reportName);}setTab('Reports');return;}setTab(value);if(value==='Analysis')setAnalysisView(reportName==='dashboard'?'home':'registers');else if(value==='MIS')setMisView(reportName??'');else if(value==='Banking')setBankView(reportName??'menu');else if(reportName){if(value==='Reports'&&tab==='Reports')openReportWithin(reportName);else{if(value==='Reports')setReportHistory([]);setReportType(reportName);}}};
   const openVoucher=(value:string)=>{setCorrecting(false);setDuplicateVoucher(undefined);setResumeDraft(undefined);changeKind(value);setTab('Transactions');};
   const voucherSaved=async()=>{
     await load();
@@ -522,7 +522,10 @@ export function AccountingPage() {
       {tab==='Connections'&&<AccountERPConnections pending={queue.length} onSection={setTab}/> }
       {tab==='Overview'&&<PrimeGateway onMaster={setMasterIntent} lastEntry={report?.documents.map(row=>row.date).sort().at(-1)} company={boot.book.company} currency={boot.book.currency} start={start} end={end} onOpen={openSection} onVoucher={openVoucher}/>}
       {tab==='Companies'&&<AccountingCompanies key={company} onBack={goBack} current={company} companies={companies} onSelect={id=>{switchCompany(id,true);goBack();}} onReload={async()=>setCompanies((await api.get<CompanyChoice[]>('/accounting/companies/')).data)} canConfigure={boot.canConfigure}/>}
-      {tab==='Banking'&&<FinanceBanking key={company+'-'+bankView} initialTab={bankView} company={company} asOf={end} accounts={boot.accounts} parties={boot.parties} canWrite={boot.canWrite} canConfigure={boot.canConfigure} onOpen={setTab} onChanged={()=>void load()}/>}
+      {tab==='Banking'&&<PrimeBanking key={company+'-'+bankView} initialView={bankView} company={company} companyName={boot.book.company}
+        start={start} end={end} accounts={boot.accounts} parties={boot.parties} canWrite={boot.canWrite} canConfigure={boot.canConfigure}
+        onPeriod={(a,b)=>{setStart(a);setEnd(b);}} onClose={goBack} onCompany={()=>setTab('Companies')} onGoTo={()=>setGoTo(true)}
+        onOpen={setTab} onChanged={()=>void load()}/>}
       {tab==='MIS'&&<FinanceMIS initialReport={misView} key={`${company}-${misView}`} company={company} start={start} end={end} canConfigure={boot.canConfigure} onOpen={setTab} onStockSummary={()=>{setStockView('summary');setTab('Stock workspace');}}/>}
       {tab==='Purchases'&&<FinancePurchases key={company} company={company} start={start} end={end} canWrite={boot.canWrite} canConfigure={boot.canConfigure} onOpen={value=>{if(value==='Transactions')changeKind('payment');setTab(value);}} onSaved={()=>void load()}/>}
       {tab==='Stock workspace'&&<FinanceStockWorkspace initialView={stockView} companyName={boot.book.company} onCompany={()=>setTab("Companies")} key={`${company}-${stockView}`} company={company} parties={boot.parties} canWrite={boot.canWrite} asOf={end} fromDate={start} onExitWorkspace={goBack}/>}
