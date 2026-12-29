@@ -6,12 +6,18 @@ export type VoucherSettings = {
   showBills: boolean; finalBillBalance: boolean; skipDate: boolean;
   showBalances: boolean; balancesOnDate: boolean; showBillwise: boolean;
   warnLongNumber: boolean; stripe: boolean; extraFields:boolean;
+  promptDispatch: boolean;
+  promptPartyDetails: boolean;
+  itemInvoice: boolean;
 };
 
 const defaults: VoucherSettings = {
-  debitCredit:false, supplierReference:false, warnNegativeCash:true,
+  debitCredit:false, supplierReference:true, warnNegativeCash:true,
   showBills:true, finalBillBalance:true, skipDate:true, showBalances:true,
   balancesOnDate:false, showBillwise:true, warnLongNumber:true, stripe:false, extraFields:false,
+  promptDispatch:true,
+  promptPartyDetails:true,
+  itemInvoice:false,
 };
 const key = (company:number) => 'navapack-voucher-settings:' + company;
 export function readVoucherSettings(company:number):VoucherSettings {
@@ -30,6 +36,9 @@ const general: [keyof VoucherSettings,string,boolean?][] = [
   ['finalBillBalance','Show outstanding balance for each Bill',true],
 ];
 const more: [keyof VoucherSettings,string,boolean?][] = [
+  ['promptDispatch','Prompt for dispatch / receipt details on sales and purchases'],
+  ['promptPartyDetails','Prompt for party details on sales and purchases'],
+  ['itemInvoice','Use item invoice mode by default for sales and purchases'],
   ['skipDate','Skip the Date field during voucher creation'],
   ['showBalances','Show Current Balance of Ledgers'],
   ['balancesOnDate','Show Balances as on Voucher date',true],

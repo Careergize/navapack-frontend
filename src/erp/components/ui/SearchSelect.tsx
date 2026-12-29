@@ -6,17 +6,20 @@ interface Props {
   label: string; value: string; options: SearchOption[]; error?: string; inputId?: string;
   onChange: (value: string) => void; onSelect: (option: SearchOption) => void;
   onAdvance?: () => void;
+  onBack?: () => void;
+  onEmptyEnter?: () => void;
   onCreate?: () => void;
   panelMode?: 'dropdown' | 'accounting';
 }
 export const ENTRY_INPUT = 'block w-full rounded-card border border-gray-200 px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy';
-export function SearchSelect({ label, value, options, error, inputId, onChange, onSelect, onAdvance, onCreate, panelMode = 'dropdown' }: Props) {
+export function SearchSelect({ label, value, options, error, inputId, onChange, onSelect, onAdvance, onBack, onEmptyEnter, onCreate, panelMode = 'dropdown' }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [position, setPosition] = useState({ left: 0, top: 0, width: 260, maxHeight: 224 });
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [searching, setSearching] = useState(false);
+  const [navigated, setNavigated] = useState(false);
   const normalizeSearch = (text: string) => text.toLowerCase().replace(/\s+/g, '');
   const matches = options.filter(option => !searching || normalizeSearch(`${option.name} ${option.detail ?? ''}`).includes(normalizeSearch(value)));
   useLayoutEffect(() => {
@@ -50,20 +53,23 @@ export function SearchSelect({ label, value, options, error, inputId, onChange, 
   const choose = (option: SearchOption) => { onSelect(option); setOpen(false); setSearching(false); };
   const keydown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }
+    else if(event.key==='Escape'&&onBack){event.preventDefault();event.stopPropagation();onBack();}
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault(); setOpen(true);
+      event.preventDefault(); setOpen(true); setNavigated(true);
       setActive(current => Math.max(0, Math.min(matches.length - 1, current + (event.key === 'ArrowDown' ? 1 : -1))));
     }
     if (event.key === 'Enter') {
       event.preventDefault();
-      if (open && matches[highlighted]) choose(matches[highlighted]);
-      onAdvance?.();
+      if (onEmptyEnter && !value && !searching && !navigated) { setOpen(false); onEmptyEnter(); return; }
+      if (open && matches[highlighted]) { choose(matches[highlighted]); onAdvance?.(); }
+      else if (!open && value && options.some(option => option.name === value)) onAdvance?.();
+      else setOpen(true);
     }
   };
   return <div className="relative min-w-[220px]">
     <input ref={input} id={inputId} aria-label={label} role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open && matches[highlighted] ? `${id}-${highlighted}` : undefined} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
-      autoComplete="off" value={value} onFocus={() => { setOpen(true); setSearching(false); setActive(0); }} onBlur={() => setOpen(false)}
-      onChange={event => { onChange(event.target.value); setSearching(true); setOpen(true); setActive(0); }} onKeyDown={keydown} className={ENTRY_INPUT} />
+      autoComplete="off" value={value} onFocus={() => { setOpen(true); setSearching(false); setNavigated(false); setActive(Math.max(0, options.findIndex(option => option.name === value))); }} onBlur={() => setOpen(false)}
+      onChange={event => { onChange(event.target.value); setSearching(true); setNavigated(false); setOpen(true); setActive(0); }} onKeyDown={keydown} className={ENTRY_INPUT} />
     {open && createPortal(<ul id={`${id}-list`} role="listbox" aria-label={`${label} choices`} style={panelMode==='accounting'?{...position,height:position.maxHeight}:position} className={panelMode==='accounting'?('prime-accounting-picker'+(onCreate?' prime-voucher-picker':'')):'fixed z-[60] overflow-auto rounded-card border border-gray-200 bg-white shadow-lg'}>
       {panelMode==='accounting'&&<li role="presentation" className="prime-picker-heading">{label.toLowerCase().includes('stock')?'List of Stock Items':label.toLowerCase().includes('group')?'List of Groups':'List of Ledger Accounts'}</li>}
       {onCreate&&<li role="presentation" className="prime-picker-create" onMouseDown={event=>event.preventDefault()}>
