@@ -1,6 +1,7 @@
 import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { DateInput } from '../../components/DateInput';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { PrimeCompanies } from './PrimeCompanies';
 import { api } from '@erp/lib/api';
 import { financeErrorMessage } from '@erp/lib/financeApiErrors';
 import { Card } from '@erp/components/ui/Card';
@@ -11,7 +12,7 @@ type Ledger={code:string;name:string;kind:string};
 type Centre={id:number;name:string;categoryId:number;parent:number|null};
 export type CompanyChoice={id:number;company:string;currency:string;start_date:string};
 const table=(rows:Row[])=><FinanceTable rows={rows} columns={Object.keys(rows[0]??{}).map(key=>[key,key])}/>;
-const today=()=>new Date().toLocaleDateString('en-CA');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 
 export function AccountingGateway({company,currency,start,end,onOpen,onVoucher}:{company:string;currency:string;start:string;end:string;onOpen:(tab:string,report?:string)=>void;onVoucher:(kind:string)=>void}) {
   const groups=[
@@ -26,14 +27,21 @@ export function AccountingGateway({company,currency,start,end,onOpen,onVoucher}:
   </section>;
 }
 
-export function AccountingCompanies({companies,onSelect,onReload,canConfigure}:{companies:CompanyChoice[];onSelect:(id:number)=>void;onReload:()=>Promise<void>;canConfigure:boolean}) {
-  const [form,setForm]=useState({company:'',currency:'UGX',startDate:today(),fiscalMonth:'1'});
-  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+export function AccountingCompanies({companies,current,onSelect,onReload,canConfigure}:{companies:CompanyChoice[];current:number;onSelect:(id:number)=>void;onReload:()=>Promise<void>;canConfigure:boolean}) {
+  const [access,setAccess]=useState(false);
+  const [error,setError]=useState(''),[notice,setNotice]=useState('');
   const [members,setMembers]=useState<Row[]>([]),[member,setMember]=useState({username:'',canWrite:false});
   const loadMembers=async()=>{try{setMembers((await api.get<Row[]>('/accounting/company-members/')).data);}catch(e){setError(financeErrorMessage(e));}};
-  useEffect(()=>{if(canConfigure)void loadMembers();},[canConfigure]);
-  const save=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setError('');try{const r=await api.post<{id:number}>('/accounting/companies/',{...form,fiscalMonth:Number(form.fiscalMonth)});await onReload();onSelect(r.data.id);}catch(cause){setError(financeErrorMessage(cause));}finally{setBusy(false);}};
-  return <div className="space-y-4"><Card><h2>Companies</h2><p>Each company has its own books, ledgers, financial year and balances.</p><div className="mt-3 space-y-2">{companies.map(c=><button className="gold-company-choice" key={c.id} onClick={()=>onSelect(c.id)}><strong>{c.company}</strong><span>{c.currency} · Books from {formatDisplayDate(c.start_date)}</span></button>)}</div></Card>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{canConfigure&&<><Card><h2>Create company</h2><form onSubmit={e=>void save(e)}><fieldset disabled={busy} className="finance-form-grid mt-3"><label>Company name<input required maxLength={200} value={form.company} onChange={e=>setForm({...form,company:e.target.value})}/></label><label>Base currency<input required pattern="[A-Z]{3}" maxLength={3} value={form.currency} onChange={e=>setForm({...form,currency:e.target.value.toUpperCase()})}/></label><label>Books beginning from<DateInput required value={form.startDate} onValueChange={dateValue => setForm({...form,startDate:dateValue})}/></label><label>Financial year begins in month<input type="number" required min="1" max="12" value={form.fiscalMonth} onChange={e=>setForm({...form,fiscalMonth:e.target.value})}/></label><button>Create company</button></fieldset></form></Card><Card><h2>Company access</h2><form className="finance-form-grid mt-3" onSubmit={e=>{e.preventDefault();setError('');void api.post('/accounting/company-members/',member).then(async()=>{setNotice('Company access saved.');await loadMembers();}).catch(e=>setError(financeErrorMessage(e)));}}><label>Existing username<input required value={member.username} onChange={e=>setMember({...member,username:e.target.value})}/></label><label><input type="checkbox" checked={member.canWrite} onChange={e=>setMember({...member,canWrite:e.target.checked})}/> Allow posting</label><button>Save access</button></form>{table(members)}<p className="text-xs mt-2">Admin manages all companies. Existing accounting roles retain access to the original company.</p></Card></>}</div>;
+  useEffect(()=>{if(access&&canConfigure)void loadMembers();},[access,canConfigure]);
+  if(!access)return <PrimeCompanies companies={companies} current={current} canConfigure={canConfigure}
+    onSelect={onSelect} onReload={onReload} onAccess={()=>setAccess(true)}/>;
+  return <Card><button onClick={()=>setAccess(false)}>Esc: Back</button><h2>Company access</h2>
+    {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+    <form className="finance-form-grid mt-3" onSubmit={e=>{e.preventDefault();setError('');
+      void api.post('/accounting/company-members/',member).then(async()=>{setNotice('Company access saved.');await loadMembers();}).catch(e=>setError(financeErrorMessage(e)));}}>
+      <label>Existing username<input required value={member.username} onChange={e=>setMember({...member,username:e.target.value})}/></label>
+      <label><input type="checkbox" checked={member.canWrite} onChange={e=>setMember({...member,canWrite:e.target.checked})}/> Allow posting</label><button>Save access</button>
+    </form>{table(members)}<p>Admin manages all companies.</p></Card>;
 }
 
 export function AccountingPlanning({company,accounts,categories,canWrite,start,end,onChanged}:{company:number;accounts:Ledger[];categories:{id:number;name:string}[];canWrite:boolean;start:string;end:string;onChanged:()=>void}) {
