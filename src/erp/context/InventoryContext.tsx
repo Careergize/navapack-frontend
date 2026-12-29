@@ -65,7 +65,7 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
   const [purchaseReceipts, setPurchaseReceipts] = useState<FinishedGoodsMovement[]>([]);
   const ledger = { ...storedLedger, movements: [...storedLedger.movements, ...purchaseReceipts] };
   const current = useRef(ledger); current.current = ledger;
-  const publish = (next: FulfillmentLedger) => { next={...next,movements:snapshotMovements(current.current.movements,next.movements,conversionRef.current)}; setLedger({ ...next, movements: next.movements.filter(m => !m.purchaseOrderId && !m.goodsReceivedNoteId) }); current.current=next; };
+  const publish = (next: FulfillmentLedger) => { next={...next,movements:snapshotMovements(current.current.movements,next.movements,conversionRef.current)}; setLedger({ ...next, movements: next.movements.filter(m => !m.purchaseOrderId && !m.goodsReceivedNoteId && !m.wipId) }); current.current=next; };
   const finishedMovements = ledger.movements;
   const postReceipt = (movement: FinishedGoodsMovement) => {
     const existing = current.current.movements.find(m => m.id === movement.id);
@@ -134,7 +134,7 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
       setCanCreateFinishedItem(!!data.canCreateItem);
       replaceFinishedCatalog(data.products); setFinishedProducts(data.products);
       await refreshSharedEntry('inventory-ledger');
-      const next = { ...current.current, movements: [...current.current.movements.filter(m => !m.purchaseOrderId), ...data.receipts] };
+      const next = { ...current.current, movements: [...current.current.movements.filter(m => !m.purchaseOrderId && !m.goodsReceivedNoteId && !m.wipId), ...data.receipts] };
       current.current = next; setPurchaseReceipts(data.receipts);
     } catch (error) {
       if (owner.current === account && finishedSequence.current === sequence) setFinishedError(inventoryError(error));

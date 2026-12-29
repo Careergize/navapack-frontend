@@ -39,6 +39,7 @@ export interface FinishedGoodsMovement {
   sale?: import('./stockSale').StockSaleSnapshot;
   goodsReceivedNoteId?: string;
   purchaseOrderId?: string;
+  wipId?: string;
   quantitySnapshot?: import('./stockIntelligence').QuantitySnapshot;
   movementPurpose?: 'sale' | 'transfer' | 'waste' | 'adjustment' | 'receipt';
   id: string;
