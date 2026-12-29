@@ -32,6 +32,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
   }));
   const [mailingEdited,setMailingEdited] = useState(false);
   const [confirm,setConfirm] = useState(false);
+  const [quitConfirm,setQuitConfirm] = useState(false);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [selecting,setSelecting] = useState(false);
@@ -44,7 +45,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
       startDate:date.slice(0,4)+'-01-01',details:{...emptyDetails}});
     setMailingEdited(false); setError(''); setView('create');
   };
-  const quit = () => {setView('list');setError('');setConfirm(false);setSelecting(false);};
+  const quit = () => {setView('list');setError('');setConfirm(false);setQuitConfirm(false);setSelecting(false);};
   useEffect(()=>{
     if(view==='create') formRef.current?.querySelector<HTMLInputElement>('input[name=company]')?.focus();
     else listRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -70,7 +71,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
     finally {setBusy(false);}
   };
   const handleKeys = (e:KeyboardEvent<HTMLFormElement>) => {
-    if(e.key==='Escape') {e.preventDefault();e.stopPropagation();quit();return;}
+    if(e.key==='Escape') {e.preventDefault();e.stopPropagation();setQuitConfirm(true);return;}
     if((e.altKey && e.key.toLowerCase()==='a') || (e.ctrlKey && e.key==='Enter')) {
       e.preventDefault();e.stopPropagation();formRef.current?.requestSubmit();return;
     }
@@ -91,7 +92,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
   const actions = <aside className="pc-actions" aria-label="Company actions">
     {view==='create' ? <>
       <button disabled={busy} onClick={()=>formRef.current?.requestSubmit()}><b>A</b> Accept</button>
-      <button disabled={busy} onClick={quit}><b>Esc</b> Quit</button>
+      <button disabled={busy} onClick={()=>setQuitConfirm(true)}><b>Esc</b> Quit</button>
     </> : <>
       {canConfigure&&<button onClick={startCreate}>Create Company</button>}
       <button onClick={()=>setSelecting(true)}>Select Company</button>
@@ -101,7 +102,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
   </aside>;
   if(view==='list') return <section className="pc-company-list" aria-label="Company selection">
     <div className="pc-list-panel" ref={listRef} onKeyDown={e=>{
-      if(e.key==='Escape') {e.stopPropagation();setSelecting(false);}
+      if(e.key==='Escape') {e.preventDefault();e.stopPropagation();if(selecting)setSelecting(false);else onBack();return;}
       if(e.key==='ArrowDown'||e.key==='ArrowUp') {
         e.preventDefault();const buttons=Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')??[]);
         const i=buttons.indexOf(e.target as HTMLButtonElement);
@@ -166,6 +167,10 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
       <p>Create {form.company} with books beginning {form.startDate}?</p>
       <div className="pc-confirm"><button disabled={busy} onClick={()=>setConfirm(false)}>No</button>
         <button disabled={busy} onClick={()=>void save()}>Yes</button></div>
+    </PrimeDialog>}
+    {quitConfirm&&<PrimeDialog title="Quit?" onClose={()=>setQuitConfirm(false)} compact>
+      <div className="pc-confirm"><button onClick={quit}>Yes</button>
+        <button onClick={()=>setQuitConfirm(false)}>No</button></div>
     </PrimeDialog>}
     {actions}
   </section>;

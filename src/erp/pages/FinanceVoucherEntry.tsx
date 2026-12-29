@@ -104,6 +104,7 @@ export function FinanceVoucherEntry({company,kind,onKindChange,onSaved,onBusy,on
   useEffect(()=>{if(previousKind.current!==kind){setDraftId(undefined);setStatus('regular');previousKind.current=kind;}setMode(invoice&&settings.itemInvoice?'item':'accounting');setItems([freshItem()]);setJournal([{target:'',debit:'',credit:''},{target:'',debit:'',credit:''}]);setF(f=>({...f,party:'',target:'',ledger:'',taxLedger:'',taxLedger2:'',document:'',narration:'',amount:'',effectiveDate:''}));setDetails({});setAllocations({});setNumber('');setError('');setNotice('');setCommand(crypto.randomUUID());},[kind]);
   useEffect(()=>{
     const action=(name:string)=>{
+      if(name==='quit')setConfirmation('quit');
       if(name==='types'){setTypeQuery('');setPanel('types');}
       if(name==='mode'&&(invoice||cashVoucher))setPanel('mode');
       if(name==='details')setPanel('details');
