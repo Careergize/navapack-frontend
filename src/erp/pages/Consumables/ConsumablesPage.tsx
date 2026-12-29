@@ -2,7 +2,7 @@ import { formatDisplayDateTime } from '../../lib/formatDisplayDate';
 import { FormInput } from '../../../components/DateInput';
 import { useState, type ReactNode } from 'react';
 import { ConnectedConsumables } from './ConnectedConsumables';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { ItemRegisterPage } from '@erp/pages/Registers/ItemRegisterPage';
@@ -12,7 +12,7 @@ const views: Record<number, string> = { 0: 'Saved Register', 1: 'Consumables Ove
 function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="block text-sm">{label}{children}</label>; }
 function Select({ label, value, options, onChange, empty }: { label: string; value: string; options: readonly string[]; onChange: (v: string) => void; empty?: string }) { return <Field label={label}><select className={ENTRY_INPUT} value={value} onChange={e => onChange(e.target.value)}>{empty && <option value="">{empty}</option>}{options.map(v => <option key={v}>{v}</option>)}</select></Field>; }
 export function ConsumablesPage() {
- return <ConnectedConsumables />;
+ return <div className="space-y-4"><Link className={`inline-block ${button}`} to="/consumables/daily-movements">Stock Movements</Link><ConnectedConsumables /></div>;
 }
 export function ConsumablesWorkspace({ actor }: { actor?: string }) {
  const [params, setParams] = useSearchParams();

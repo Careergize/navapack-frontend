@@ -137,8 +137,8 @@ export function StockPage() {
       <label>From<DateInput aria-label="Daily report start date" value={from} onValueChange={setFrom} className={ENTRY_INPUT} /></label>
       <label>To<DateInput aria-label="Daily report end date" value={to} onValueChange={setTo} className={ENTRY_INPUT} /></label>
       {stockReportDays(from, to).length
-        ? <Link className={BUTTON} to={`/stock/daily-movements?${dailyParams}`}>View daily movements</Link>
-        : <button className={BUTTON} type="button" disabled>View daily movements</button>}
+        ? <Link className={BUTTON} to={`/stock/daily-movements?${dailyParams}`}>View stock movements</Link>
+        : <button className={BUTTON} type="button" disabled>View stock movements</button>}
       {from && to && !stockReportDays(from, to).length && <p role="alert">Choose a valid date range of up to 366 days.</p>}
     </section>
     <FinishedGoodsCOPTable products={products} categories={finishedCategories} revision={finishedMovements}

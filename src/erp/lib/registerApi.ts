@@ -20,7 +20,7 @@ export const registerApi = {
     const path = `/${kind}/${id ? `${id}/` : ''}`;
     return (await (id ? api.patch<RegisterItem>(path, data) : api.post<RegisterItem>(path, data))).data;
   },
-  async movements(id: string, page = 1) { return (await api.get<Page<SpareMovement>>(`/spares/${id}/movements/`, { params: { page }, timeout: 15000 })).data; },
+  async movements(id: string, page = 1, range?: { date_from: string; date_to: string }) { return (await api.get<Page<SpareMovement>>(`/spares/${id}/movements/`, { params: { ...range, page }, timeout: 15000 })).data; },
 };
 export function registerError(error: unknown): string {
   const e = error as { response?: { status?: number; data?: unknown }; message?: string };

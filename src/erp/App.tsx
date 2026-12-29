@@ -42,6 +42,7 @@ import { JobCardDetail } from "@erp/pages/JobCards/JobCardDetail";
 import { TrackTrace } from "@erp/pages/TrackTrace/ConnectedTrace";
 import { StockPage } from "@erp/pages/Stocks/stocks";
 import { RawMaterialPage } from "@erp/pages/RawMaterials/RawMaterialPage";
+import { CatalogueDailyMovements } from '@erp/pages/Stocks/CatalogueDailyMovements';
 import { InventoryProvider } from "@erp/context/InventoryContext";
 import { JobCardsProvider } from "@erp/context/JobCardsContext";
 import { ItemRegisterPage } from "@erp/pages/Registers/ItemRegisterPage";
@@ -128,7 +129,9 @@ function AppRoutes() {
         <Route path="/machines" element={<Machines />} />
         <Route path="/procurement" element={<ProcurementPlanner />} />
         <Route path="/spares" element={<ItemRegisterPage key="spares" kind="spares" />} />
+        <Route path="/spares/daily-movements" element={<CatalogueDailyMovements key="spares" kind="spares" />} />
         <Route path="/consumables" element={<ConsumablesPage />} />
+        <Route path="/consumables/daily-movements" element={<CatalogueDailyMovements key="consumables" kind="consumables" />} />
         <Route path="/recycling" element={<RecyclingPage />} />
         <Route path="/costing" element={<CostingPage />} />
         <Route path="/masters" element={<MastersPage />} />

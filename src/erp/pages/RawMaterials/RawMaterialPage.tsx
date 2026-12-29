@@ -1,5 +1,6 @@
 import { DateInput } from '../../../components/DateInput';
-import { stockReportDays } from '@erp/lib/finishedStockReport';
+import { stockPeriod, stockReportDays } from '@erp/lib/finishedStockReport';
+import { reportMonthBounds, StockBalanceLine } from '@erp/pages/Stocks/StockBalanceLine';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { RawReceiptDraft } from '@erp/components/ui/InventoryMovementModal';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
@@ -11,7 +12,7 @@ import { useQuality } from '@erp/context/QualityContext';
 import { rawQualityStatus } from '@erp/lib/qualityIntegration';
 import { useEffect, useState } from 'react';
 import { matchesTableSearch } from '@erp/lib/tableSearch';
-import { ArrowDownToLine, ArrowUpFromLine, Search, Download, Filter } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Search, Download } from 'lucide-react';
 import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { InventoryMovementModal } from '@erp/components/ui/InventoryMovementModal';
@@ -20,7 +21,7 @@ import { RAW_CATEGORY_LABEL, rawMaterialBalance, type RawCategory } from '@erp/l
 
 type View = 'levels' | 'movements' | 'report' | 'daily';
 const categories = Object.entries(RAW_CATEGORY_LABEL) as [RawCategory, string][];
-const views: [View, string][] = [['levels', 'Stock Levels'], ['movements', 'Movements'], ['report', 'Monthly Report'], ['daily', 'Daily Report']];
+const views: [View, string][] = [['levels', 'Stock Levels'], ['daily', 'Stock Movements'], ['movements', 'Transaction Details']];
 const fmt = (value: number | null) => value === null ? 'Not recorded' : value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const button = 'flex items-center gap-2 rounded-card border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-navy';
 const th = 'px-4 py-3 font-medium';
@@ -38,10 +39,6 @@ export function RawMaterialPage() {
   const [category, setCategory] = useState<RawCategory>('virgin');
   const [view, setView] = useState<View>('levels');
   const [query, setQuery] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
-  const [unit, setUnit] = useState('all');
-  const [status, setStatus] = useState('all');
-  const [family, setFamily] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [shownDays, setShownDays] = useState<string[]>([]);
@@ -52,12 +49,8 @@ export function RawMaterialPage() {
   const [movementType, setMovementType] = useState('all');
   const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false), [exportError, setExportError] = useState('');
-  const families = [...new Set(RAW_MATERIALS.filter(m => m.category === category).map(m => m.family))];
   const statusLabel = (m: typeof RAW_MATERIALS[number], balance: number | null) => balance === null ? 'Not recorded' : balance < 0 ? 'Negative balance' : balance === 0 ? 'Out of stock' : m.minLevel !== undefined && balance < m.minLevel ? 'Below minimum' : 'Stock in Hand';
-  const units = [...new Set(RAW_MATERIALS.filter(m => m.category === category).map(m => m.unit))];
-  const eligible = RAW_MATERIALS.filter(m => m.category === category && (family === 'all' || m.family === family)
-    && (unit === 'all' || m.unit === unit) && (status === 'all' || statusLabel(m, rawMaterialBalance(m, rawMovements,
-      view === 'report' ? month : undefined).currentStock) === status));
+  const eligible = RAW_MATERIALS.filter(material => material.category === category);
   const rows = eligible.map(material => ({ material, ...rawMaterialBalance(material, rawMovements,
     view === 'report' ? month : undefined) })).filter(row => view === 'movements' || matchesTableSearch(query, [
     row.material.name, row.material.family, row.material.id, RAW_CATEGORY_LABEL[row.material.category], row.material.unit,
@@ -67,18 +60,28 @@ export function RawMaterialPage() {
   const materials = rows.map(row => row.material).filter(material => !selectedHistory || material.id === selectedHistory);
   const ids = new Set(materials.map(m => m.id));
   const movements = rawMovements.filter(m => ids.has(m.materialId) && (movementType === 'all' || m.movementType === movementType)
+    && (!from || m.date >= from) && (!to || m.date <= to)
     && matchesTableSearch(query, [m.date, formatDisplayDate(m.date), m.materialName, RAW_CATEGORY_LABEL[m.category],
       m.sourceCategory, m.movementType, m.quantity, fmt(m.quantity), m.unit, m.reference, m.remarks, m.bagCount, m.kgPerBag]))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const dailyTotals = new Map<string, number>();
-  const dateSet = new Set(shownDays);
-  if (view === 'daily') {
-    for (const movement of rawMovements) {
-      if (!ids.has(movement.materialId) || !dateSet.has(movement.date)) continue;
-      const key = JSON.stringify([movement.materialId, movement.date, movement.movementType]);
-      dailyTotals.set(key, (dailyTotals.get(key) ?? 0) + movement.quantity);
+  const dailyFrom = shownDays[0], dailyTo = shownDays.at(-1);
+  const dailyRows = (() => {
+    if (view !== 'daily' || !dailyFrom || !dailyTo) return [];
+    const monthRange = reportMonthBounds(dailyFrom, dailyTo);
+    const byMaterial = new Map<string, Parameters<typeof stockPeriod>[1]>();
+    for (const move of rawMovements) {
+      if (!ids.has(move.materialId)) continue;
+      if (!byMaterial.has(move.materialId)) byMaterial.set(move.materialId, []);
+      byMaterial.get(move.materialId)!.push({ productId: move.materialId, type: move.movementType, date: move.date, quantity: move.quantity, unit: move.unit });
     }
-  }
+    return materials.map(material => {
+      const moves = byMaterial.get(material.id) ?? [];
+      const period = stockPeriod(material, moves, dailyFrom, dailyTo);
+      const monthly = stockPeriod(material, moves, monthRange.monthStart, monthRange.monthEnd);
+      return { material, unit: material.unit, opening: period.openingStock, closing: period.currentStock, daily: period.daily,
+        monthOpening: monthly.openingStock, monthClosing: monthRange.monthClosed ? monthly.currentStock : null };
+    });
+  })();
   const summary = categories.map(([id, label]) => {
     const entries = RAW_MATERIALS.filter(m => m.category === id).map(m => ({ m, balance: rawMaterialBalance(m, rawMovements) }));
     const known = entries.filter(e => e.balance.currentStock !== null);
@@ -124,15 +127,15 @@ export function RawMaterialPage() {
     <button className="text-navy underline" onClick={()=>void reloadRaw()}>Reload latest saved stock</button>
     <p className="text-xs text-gray-500">Reference: September 2026 physical stock workbook. All 91 material records are included; existing demo granules are kept separately. Ink and solvent opening balances were not recorded.</p>
     {notice && <p role="status" className="rounded-card bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{notice}</p>}
-    <div role="group" aria-label="Raw material category" className="inline-flex max-w-full flex-wrap items-center gap-3 rounded-card bg-gray-100 p-2">{categories.map(([id, label]) => <button key={id} aria-pressed={category === id} onClick={() => { setCategory(id); setFamily('all'); setUnit('all'); setSelectedHistory(''); }} className={`rounded-md px-3 py-1.5 text-sm font-medium ${category === id ? 'bg-white text-navy shadow-sm' : 'text-gray-600 hover:text-navy'}`}>{label}</button>)}</div>
     <div role="tablist" aria-label="Raw material views" className="flex gap-6 border-b border-gray-200 flex-wrap max-w-full">{views.map(([id, label]) => <button key={id} id={`raw-tab-${id}`} role="tab" aria-selected={view === id} aria-controls={`raw-panel-${id}`} onClick={() => { setView(id); setSelectedHistory(''); if (id === 'daily' && format === 'pdf') setFormat('xlsx'); }} className={`-mb-px border-b-2 pb-3 text-sm font-medium ${view === id ? 'border-navy text-navy' : 'border-transparent text-gray-500 hover:text-navy'}`}>{label}</button>)}</div>
-    <div className="flex flex-wrap gap-3 max-w-full"><div className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input aria-label="Search raw-material columns" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search table columns" className={`${ENTRY_INPUT} pl-9`} /></div><button type="button" className={button} aria-expanded={showFilters} aria-controls="raw-filters" onClick={() => setShowFilters(!showFilters)}><Filter size={16} />Filter{family !== 'all' || unit !== 'all' || status !== 'all' ? ' (active)' : ''}</button>{view === 'movements' && <select aria-label="Movement type" value={movementType} onChange={event => setMovementType(event.target.value)} className={ENTRY_INPUT + ' !w-auto'}><option value="all">Stock IN and OUT</option><option value="IN">Stock IN</option><option value="OUT">Stock OUT</option></select>}{view === 'report' && <><label className="flex items-center gap-2 text-sm text-gray-500">Month<input aria-label="Report month" type="month" value={month} onChange={event => { if (event.target.value) setMonth(event.target.value); }} className={ENTRY_INPUT} /></label></>}</div>
-    {view === 'daily' && <div className="flex flex-wrap items-end gap-3">
+    <div className="flex flex-wrap gap-3 max-w-full rounded-card border border-slate-200 bg-white p-3"><div className="relative min-w-[220px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input aria-label="Search raw materials" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search" className={`${ENTRY_INPUT} pl-9`} /></div><select aria-label="Material category" value={category} className={ENTRY_INPUT + ' !w-auto'} onChange={event => { setCategory(event.target.value as RawCategory); setSelectedHistory(''); }}>{categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>{view === 'movements' && <select aria-label="Movement type" value={movementType} onChange={event => setMovementType(event.target.value)} className={ENTRY_INPUT + ' !w-auto'}><option value="all">Stock IN and OUT</option><option value="IN">Stock IN</option><option value="OUT">Stock OUT</option></select>}{view === 'report' && <><label className="flex items-center gap-2 text-sm text-gray-500">Month<input aria-label="Report month" type="month" value={month} onChange={event => { if (event.target.value) setMonth(event.target.value); }} className={ENTRY_INPUT} /></label></>}</div>
+    {(view === 'daily' || view === 'movements') && <div className="flex flex-wrap items-end gap-3 rounded-card border border-slate-200 bg-white p-3">
       <label>From<DateInput className={ENTRY_INPUT} value={from} onValueChange={setFrom} /></label>
       <label>To<DateInput className={ENTRY_INPUT} value={to} onValueChange={setTo} /></label>
-      <button type="button" className={button} disabled={!stockReportDays(from, to).length}
-        onClick={() => setShownDays(stockReportDays(from, to))}>View daily movements</button>
-      {from && to && !stockReportDays(from, to).length && <p role="alert">Choose an inclusive range of up to 366 days.</p>}
+      {view === 'daily' && <button type="button" className={button} disabled={!stockReportDays(from, to).length}
+        onClick={() => setShownDays(stockReportDays(from, to))}>View stock movements</button>}
+      {from && to && from > to && <p role="alert">The end date must be on or after the start date.</p>}
+      {view === 'daily' && from && to && from <= to && !stockReportDays(from, to).length && <p role="alert">Choose an inclusive range of up to 366 days.</p>}
     </div>}
     {selectedHistory && <button type="button" className="text-sm underline" onClick={() => setSelectedHistory('')}>Show movements for all materials</button>}
     <div className="flex flex-wrap items-center gap-3">
@@ -143,18 +146,20 @@ export function RawMaterialPage() {
       {exporting && <span role="status">Preparing export?</span>}
     </div>
     {exportError && <p role="alert" className="text-red-700">{exportError}</p>}
-    {showFilters && <div id="raw-filters" className="flex flex-wrap items-end gap-3 rounded-card border border-gray-200 bg-white p-4"><label className="text-sm text-gray-600">Family<select aria-label="Material family" value={family} onChange={event => setFamily(event.target.value)} className={ENTRY_INPUT + ' !w-auto'}><option value="all">All families</option>{families.map(name => <option key={name}>{name}</option>)}</select></label><label className="text-sm text-gray-600">Unit<select aria-label="Filter unit" value={unit} onChange={event => setUnit(event.target.value)} className={ENTRY_INPUT}><option value="all">All units</option>{units.map(value => <option key={value}>{value}</option>)}</select></label><label className="text-sm text-gray-600">Status<select aria-label="Filter status" value={status} onChange={event => setStatus(event.target.value)} className={ENTRY_INPUT}><option value="all">All statuses</option>{['Stock in Hand', 'Below minimum', 'Out of stock', 'Negative balance', 'Not recorded'].map(value => <option key={value}>{value}</option>)}</select></label><button type="button" className={button} onClick={() => { setFamily('all'); setUnit('all'); setStatus('all'); setMovementType('all'); setQuery(''); }}>Clear filters</button></div>}
+    {view === 'daily' && dailyFrom && dailyTo && <StockBalanceLine from={dailyFrom} to={dailyTo} rows={dailyRows} />}
     <div role="tabpanel" tabIndex={0} id={`raw-panel-${view}`} aria-labelledby={`raw-tab-${view}`} className="overflow-x-auto rounded-card border border-gray-200 bg-white">
       {view === 'daily' ? shownDays.length ? <table data-custom-search className="w-full border-separate border-spacing-0 text-sm">
         <thead className="bg-gray-50"><tr><th rowSpan={2} className="sticky left-0 min-w-52 bg-gray-50 p-3 text-left">Material / Grade</th>
-          <th rowSpan={2} className="p-3">Unit</th>{shownDays.map(day => <th key={day} scope="colgroup" colSpan={2}
-            className="whitespace-nowrap border-l p-2">{formatDisplayDate(day)}</th>)}</tr>
+          <th rowSpan={2} className="p-3">Unit</th><th rowSpan={2} className="whitespace-nowrap p-3">Opening Stock</th>{shownDays.map(day => <th key={day} scope="colgroup" colSpan={2}
+            className="whitespace-nowrap border-l p-2">{formatDisplayDate(day)}</th>)}<th rowSpan={2} className="whitespace-nowrap p-3">Closing Stock</th></tr>
           <tr>{shownDays.flatMap(day => ['IN', 'OUT'].map(kind => <th key={day + kind} scope="col" className="p-2">{kind}</th>))}</tr></thead>
-        <tbody>{materials.map(material => <tr key={material.id}>
+        <tbody>{dailyRows.map(({ material, opening, closing, daily }) => <tr key={material.id}>
           <th scope="row" className="sticky left-0 border-t bg-white p-3 text-left">{material.name}</th>
           <td className="border-t p-2">{material.unit}</td>
-          {shownDays.flatMap(day => ['IN', 'OUT'].map(kind => <td key={day + kind} className="border-t p-2 text-right tabular-nums">
-            {fmt(dailyTotals.get(JSON.stringify([material.id, day, kind])) ?? 0)}</td>))}
+          <td className="border-t p-2 text-right tabular-nums">{opening === null ? 'Unknown' : fmt(opening)}</td>
+          {shownDays.flatMap(day => (['IN', 'OUT'] as const).map(kind => <td key={day + kind} className="border-t p-2 text-right tabular-nums">
+            {fmt(daily.get(day)?.[kind] ?? 0)}</td>))}
+          <td className="border-t p-2 text-right tabular-nums">{closing === null ? 'Unknown' : fmt(closing)}</td>
         </tr>)}</tbody>
       </table> : <p className="p-4 text-sm">Select dates to view daily Stock IN and Stock OUT.</p> : view === 'movements' ? <table data-custom-search className="w-full min-w-[760px] text-left text-sm"><thead className="border-b border-gray-200 bg-gray-50 text-xs text-gray-500"><tr>{['Date', 'Material / Grade', 'Category', 'Source category', 'Type', 'Quantity', 'Reference', 'Remarks'].map(label => <th scope="col" key={label} className={th}>{label}</th>)}</tr></thead><tbody className="divide-y divide-gray-100">{movements.map(m => <tr key={m.id} className="hover:bg-gray-50"><td className={`${td} whitespace-nowrap`}>{formatDisplayDate(m.date)}</td><td className={`${td} font-medium text-gray-900`}>{m.materialName}</td><td className={td}>{RAW_CATEGORY_LABEL[m.category]}</td><td className={td}>{m.sourceCategory === 'LOCAL' ? 'Local' : m.sourceCategory === 'IMPORTED' ? 'Imported' : 'Not recorded'}</td><td className={`${td} whitespace-nowrap ${m.movementType === 'IN' ? 'text-emerald-700' : 'text-amber-700'}`}>Stock {m.movementType}</td><td className={`${td} whitespace-nowrap`}>{fmt(m.quantity)} {m.unit}{m.bagCount != null && <span className="block text-xs text-gray-500">{m.bagCount} bags × {m.kgPerBag} kg</span>}</td><td className={td}>{m.reference || '—'}</td><td className={td}>{m.remarks || '—'}</td></tr>)}{!movements.length && <tr><td colSpan={8} className="p-10 text-center text-gray-500">No movements match your filters.</td></tr>}</tbody></table> : <>
         {view === 'report' && <div className="border-b border-gray-200 p-4"><h2 className="font-semibold text-navy">{RAW_CATEGORY_LABEL[category]} — {month}</h2><p className="mt-1 text-xs text-gray-500">Closing Stock = Opening Stock + Stock IN − Stock OUT. Balances before the reference opening date are unrecorded.</p></div>}

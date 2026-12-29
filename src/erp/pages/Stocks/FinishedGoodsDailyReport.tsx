@@ -9,6 +9,8 @@ import { finishedGoodLabel } from '@erp/lib/finishedGoodsData';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 import { movementsByProduct, stockPeriod, stockQuantity, stockReportDays } from '@erp/lib/finishedStockReport';
 import { matchesTableSearch } from '@erp/lib/tableSearch';
+import { DateInput } from '../../../components/DateInput';
+import { reportMonthBounds, StockBalanceLine } from './StockBalanceLine';
 
 const pageSize = 50;
 const button = 'rounded border border-gray-300 px-3 py-2 text-sm font-medium disabled:opacity-50';
@@ -30,9 +32,11 @@ function csvCell(value: string | number | null) {
 }
 
 export function FinishedGoodsDailyReport() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
+  const [draftFrom, setDraftFrom] = useState(from);
+  const [draftTo, setDraftTo] = useState(to);
   const category = params.get('category');
   const brand = params.get('brand');
   const unit = params.get('unit');
@@ -61,13 +65,17 @@ export function FinishedGoodsDailyReport() {
       (!brand || product.brand.toLowerCase() === brand.toLowerCase()) &&
       (!unit || product.unit === unit)
     ).map(product => {
-      const totals = stockPeriod(product, indexed.get(product.id) ?? [], from, to);
+      const moves = indexed.get(product.id) ?? [];
+      const totals = stockPeriod(product, moves, from, to);
+      const month = reportMonthBounds(from, to);
+      const monthly = stockPeriod(product, moves, month.monthStart, month.monthEnd);
       const daily = days.flatMap(day => {
         const value = totals.daily.get(day);
         return [stockQuantity(value?.IN ?? 0), stockQuantity(value?.OUT ?? 0)];
       });
       return { id: product.id, item: finishedGoodLabel(product), category: finishedCategories[product.category] ?? product.category,
-        unit: product.unit, opening: totals.openingStock, closing: totals.currentStock, daily };
+        unit: product.unit, opening: totals.openingStock, closing: totals.currentStock,
+        monthOpening: monthly.openingStock, monthClosing: month.monthClosed ? monthly.currentStock : null, daily };
     });
   }, [category, brand, unit, days, finishedProducts, indexed, finishedCategories, from, to]);
 
@@ -83,9 +91,9 @@ export function FinishedGoodsDailyReport() {
     setExporting(true);
     try {
       const filename = `finished-goods-${from}-to-${to}.${format}`;
-      const headings = ['Finished product', ...dateLabels.flatMap(date => [`${date} IN`, `${date} OUT`]),
-        'Product ID', 'Category', 'Unit', 'Opening Stock', 'Closing Stock'];
-      const values = filtered.map(row => [row.item, ...row.daily, row.id, row.category, row.unit, row.opening, row.closing]);
+      const headings = ['Finished product', 'Opening Stock', ...dateLabels.flatMap(date => [`${date} IN`, `${date} OUT`]),
+        'Closing Stock', 'Product ID', 'Category', 'Unit'];
+      const values = filtered.map(row => [row.item, row.opening, ...row.daily, row.closing, row.id, row.category, row.unit]);
       if (format === 'csv') {
         const csv = [headings, ...values].map(row => row.map(csvCell).join(',')).join('\r\n');
         download(filename, new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
@@ -109,7 +117,20 @@ export function FinishedGoodsDailyReport() {
   return (
     <section className="min-w-0 space-y-4">
       <Link to={`/stock?${returnParams}`} className="text-sm underline">Back to Finished Goods</Link>
-      <h1 className="text-2xl font-semibold text-navy">Finished Goods Daily Movements</h1>
+      <h1 className="text-2xl font-semibold text-navy">Finished Goods Stock Movements</h1>
+      <form className="flex flex-wrap items-end gap-3 rounded-card border border-slate-200 bg-white p-4" onSubmit={event => {
+        event.preventDefault();
+        if (!stockReportDays(draftFrom, draftTo).length) return;
+        const next = new URLSearchParams(params);
+        next.set('from', draftFrom);
+        next.set('to', draftTo);
+        setParams(next);
+        setPage(0);
+      }}>
+        <label>From<DateInput className={button} value={draftFrom} onValueChange={setDraftFrom} required /></label>
+        <label>To<DateInput className={button} value={draftTo} onValueChange={setDraftTo} required /></label>
+        <button className={button} disabled={!stockReportDays(draftFrom, draftTo).length}>View stock movements</button>
+      </form>
       {!days.length ? <p role="alert">Choose a valid date range of up to 366 days.</p>
       : finishedLoading ? <p role="status">Loading finished-goods stock…</p>
       : finishedError ? <div role="alert">{finishedError} <button className={button} onClick={() => void reloadFinished()}>Retry</button></div>
@@ -129,6 +150,21 @@ export function FinishedGoodsDailyReport() {
         </div>
         {notice && <p role="status" className="text-emerald-700">{notice}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
+        <TableSearch label="Search stock movements" onSearch={value => { setQuery(value); setPage(0); }} filters={
+          <label className="text-sm font-medium">Category
+            <select className="mt-1 block h-10 rounded-md border border-slate-300 bg-white px-3" value={category ?? ''} onChange={event => {
+              const next = new URLSearchParams(params);
+              if (event.target.value) next.set('category', event.target.value);
+              else next.delete('category');
+              setParams(next);
+              setPage(0);
+            }}>
+              <option value="">All categories</option>
+              {Object.entries(finishedCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+        } />
+        <StockBalanceLine from={from} to={to} rows={filtered} />
         <div tabIndex={0} role="region" aria-label="Scrollable daily stock table" className="max-w-full overflow-x-auto rounded border">
           <table data-custom-search className="w-full border-separate border-spacing-0 text-sm">
             <thead>
@@ -136,8 +172,9 @@ export function FinishedGoodsDailyReport() {
                 <th rowSpan={2} scope="col" aria-sort={descending ? 'descending' : 'ascending'} className={`${cell} sticky left-0 z-10 min-w-48 bg-gray-50 text-left sm:min-w-72`}>
                   <button onClick={() => { setDescending(!descending); setPage(0); }}>Finished product {descending ? '↓' : '↑'}</button>
                 </th>
+                <th rowSpan={2} scope="col" className={cell}>Opening Stock</th>
                 {days.map((day, index) => <th key={day} scope="colgroup" colSpan={2} className={cell}>{dateLabels[index]}</th>)}
-                {['Product ID', 'Category', 'Unit', 'Opening Stock', 'Closing Stock'].map(label => <th key={label} rowSpan={2} scope="col" className={cell}>{label}</th>)}
+                {['Closing Stock', 'Product ID', 'Category', 'Unit'].map(label => <th key={label} rowSpan={2} scope="col" className={cell}>{label}</th>)}
               </tr>
               <tr className="bg-gray-50">{days.flatMap(day => ['IN', 'OUT'].map(type => <th key={day + type} scope="col" className={cell}>{type}</th>))}</tr>
             </thead>
@@ -147,15 +184,14 @@ export function FinishedGoodsDailyReport() {
                   {canEdit && <button type="button" className="mt-1 text-xs font-medium underline" disabled={pending}
                     aria-label={`Edit movements for ${row.item}`} onClick={() => { setNotice(''); setEditing(row); }}>Edit</button>}
                 </th>
-                {[...row.daily.map(quantity), row.id, row.category, row.unit, quantity(row.opening), quantity(row.closing)]
-                  .map((value, index) => <td key={index} className={`${cell} ${index < row.daily.length || index >= row.daily.length + 3 ? 'text-right tabular-nums' : ''}`}>{value}</td>)}
+                {[quantity(row.opening), ...row.daily.map(quantity), quantity(row.closing), row.id, row.category, row.unit]
+                  .map((value, index) => <td key={index} className={`${cell} ${index <= row.daily.length + 1 ? 'text-right tabular-nums' : ''}`}>{value}</td>)}
               </tr>)}
               {!filtered.length && <tr><td className="p-4" colSpan={6 + 2 * days.length}>No products match your search.</td></tr>}
             </tbody>
           </table>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <TableSearch label="Search daily report" onSearch={value => { setQuery(value); setPage(0); }} />
           <div className="flex flex-wrap items-center gap-2">
             <span aria-live="polite" className="text-sm">{filtered.length ? currentPage * pageSize + 1 : 0}–{currentPage * pageSize + visible.length} of {filtered.length} products</span>
             <button className={button} disabled={!currentPage} onClick={() => setPage(currentPage - 1)}>Previous</button>

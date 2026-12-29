@@ -12,7 +12,8 @@ export function movementsByProduct(movements: FinishedGoodsMovement[]) {
   return indexed;
 }
 
-export function stockPeriod(product: FinishedGood, movements: FinishedGoodsMovement[], from?: string, to?: string) {
+export function stockPeriod(product: Pick<FinishedGood, 'id' | 'unit' | 'openingStock' | 'openingDate'>,
+  movements: Pick<FinishedGoodsMovement, 'productId' | 'unit' | 'date' | 'type' | 'quantity'>[], from?: string, to?: string) {
   let earlier = 0;
   let stockIn = 0;
   let stockOut = 0;
@@ -38,7 +39,8 @@ export function stockPeriod(product: FinishedGood, movements: FinishedGoodsMovem
     openingStock,
     stockIn: stockQuantity(stockIn),
     stockOut: stockQuantity(stockOut),
-    currentStock: openingStock === null ? null : stockQuantity(openingStock + stockIn - stockOut),
+    currentStock: product.openingStock === null || (to && to < product.openingDate) || (from && to && to < from)
+      ? null : stockQuantity(product.openingStock + earlier + stockIn - stockOut),
     daily,
   };
 }
