@@ -11,6 +11,7 @@ import { Machines } from '@erp/pages/Machines';
 import { ProcessManager } from '@erp/pages/Masters/ProcessManager';
 import { ActivityHistory } from '@erp/pages/ActivityHistory';
 import { SharedEntriesProvider } from '@erp/context/SharedEntriesContext';
+import { DailyExchangeRatePrompt } from '@erp/components/DailyExchangeRatePrompt';
 import { CommercialProvider } from '@erp/context/CommercialContext';
 import { ProcurementPlanner } from '@erp/pages/ProcurementPlanner';
 import { PurchaseOrders, PurchaseOrderEditor, PurchaseOrderDetail, LegacyPurchaseOrderEditor } from '@erp/pages/PurchaseOrders';
@@ -78,7 +79,10 @@ function AppRoutes() {
       <Route
         element={
           <RequireAuth>
-            <AppShell />
+            <>
+              <DailyExchangeRatePrompt />
+              <AppShell />
+            </>
           </RequireAuth>
         }
       >

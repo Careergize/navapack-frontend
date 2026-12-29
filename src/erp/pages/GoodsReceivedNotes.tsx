@@ -70,7 +70,7 @@ export function GoodsReceivedNotes() {
 
 export function GoodsReceivedNoteEditor() {
   const { user } = useAuth();
-  const { reloadFinished } = useInventory();
+  const { reloadFinished, reloadRaw } = useInventory();
   const navigate = useNavigate(); const [params] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]), [next, setNext] = useState<string | null>(null);
   const [selected, setSelected] = useState(params.get('po') ?? ''), [order, setOrder] = useState<Order | null>(null);
@@ -98,7 +98,7 @@ export function GoodsReceivedNoteEditor() {
     api.get<Order>(`/purchase-orders/${selected}/`, { timeout: 15000 }).then(({ data }) => {
       if (!active) return;
       setOrder(data); setOrders(previous => previous.some(item => item.id === data.id) ? previous : [data, ...previous]);
-      setRows(data.lines.filter(line => line.stock_item && !line.stock_posted && Number(line.quantity_remaining) > 0).map(line => ({ purchase_line: line.id!, quantity_received: '0', damaged_quantity: '0', missing_quantity: '0', remarks: '' })));
+      setRows(data.lines.filter(line => (line.stock_item || line.raw_material) && !line.stock_posted && Number(line.quantity_remaining) > 0).map(line => ({ purchase_line: line.id!, quantity_received: '0', damaged_quantity: '0', missing_quantity: '0', remarks: '' })));
     }).catch(cause => { if (active) setError(errorText(cause)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [selected, retryLoad, demo]);
@@ -111,6 +111,7 @@ export function GoodsReceivedNoteEditor() {
     try {
       const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order.id, receipt_date: date, authorized_person: authorized, notes, lines: entries, print_fields: printFields }, { timeout: 20000 });
       void reloadFinished().catch(() => undefined);
+      void reloadRaw().catch(() => undefined);
       navigate(`/goods-received-notes/${data.id}`, { replace: true });
     } catch (cause) { setError(errorText(cause)); } finally { setSaving(false); }
   }
