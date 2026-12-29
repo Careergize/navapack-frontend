@@ -6,7 +6,11 @@ import { X } from 'lucide-react';
 import { ENTRY_INPUT, SearchSelect } from './SearchSelect';
 import { rawBagKilograms } from '@erp/lib/rawBagReceipt';
 import { useUnits } from '@erp/lib/unitsApi';
-import type { FinishedReceiptPricing } from '@erp/lib/finishedGoodsData';
+import { finishedGoodLabel, type FinishedReceiptPricing } from '@erp/lib/finishedGoodsData';
+import { useInventory } from '@erp/context/InventoryContext';
+import type { RawCategory } from '@erp/lib/rawMaterialData';
+import { RawMaterialQuickCreate } from './RawMaterialQuickCreate';
+import { FinishedItemQuickCreate } from './FinishedItemQuickCreate';
 
 export interface InventoryOption { receiptDefaults?: ReceiptDefaults; id: string; name: string; category: string; unit: string; available: number | null; openingDate?: string; detail?: string; fields?: [string, string][]; pieces?: number | null; customer?: string }
 export type RawReceiptDraft = {
@@ -23,6 +27,9 @@ export function InventoryMovementModal({ direction, title, options, categories, 
   initialCategory: string; onClose: () => void; onSave: (entry: InventoryEntry) => void | Promise<void>; finishedGoods?: boolean; rawMaterials?: boolean; saveNotice?: string; saveBlockedReason?: string;
 }) {
   const confirmSave = useConfirmSharedSave();
+  const { canCreateRawMaterial, canCreateFinishedItem } = useInventory();
+  const [creatingRaw, setCreatingRaw] = useState(false);
+  const [creatingFinished, setCreatingFinished] = useState(false);
   const [sourceCategory, setSourceCategory] = useState<'' | 'LOCAL' | 'IMPORTED'>(rawDraft?.sourceCategory ?? '');
   const [selectedUnit, setSelectedUnit] = useState(rawDraft?.selectedUnit ?? '');
   const [costingId, setCostingId] = useState(rawDraft?.costingId ?? '');
@@ -53,7 +60,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
   const [saving,setSaving]=useState(false);
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
-  close.current = onClose;
+  close.current = creatingRaw ? () => setCreatingRaw(false) : creatingFinished ? () => setCreatingFinished(false) : onClose;
   const locked = useRef(false);
   const selected = options.find(option => option.id === materialId);
   const unit = selected?.unit.trim().toLowerCase();
@@ -117,10 +124,29 @@ export function InventoryMovementModal({ direction, title, options, categories, 
     } catch(e) { setError(e instanceof Error?e.message:'Unable to save. Reload the store before retrying.'); }
     finally {locked.current=false;setSaving(false);}
   };
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" onMouseDown={event => { if (event.target === event.currentTarget&&!locked.current) onClose(); }}>
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" onMouseDown={event => { if (event.target === event.currentTarget&&!locked.current) close.current(); }}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="inventory-dialog-title" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-card bg-white shadow-xl">
-      <div className="flex items-center justify-between border-b border-gray-200 p-5"><h2 id="inventory-dialog-title" className="text-lg font-semibold text-navy">{title} — Stock {direction}</h2><button data-button-icon disabled={saving} type="button" aria-label="Close" onClick={onClose}><X size={20} /></button></div>
-      <form onSubmit={submit} className="space-y-4 p-5">
+      <div className="flex items-center justify-between border-b border-gray-200 p-5"><h2 id="inventory-dialog-title" className="text-lg font-semibold text-navy">{title} — Stock {direction}</h2><button data-button-icon disabled={saving} type="button" aria-label="Close" onClick={() => { if (!locked.current) close.current(); }}><X size={20} /></button></div>
+      {creatingRaw ? <RawMaterialQuickCreate initialName={name} initialCategory={category as RawCategory} openingDate={date}
+        onCancel={() => setCreatingRaw(false)} onBusyChange={busy => { locked.current = busy; setSaving(busy); }}
+        onSaved={material => {
+          if (material.category !== category && !kgPerBag) setKgPerBag(rawBagDefault(material.category));
+          setCategory(material.category);
+          setName(material.name);
+          setMaterialId(material.id);
+          setSelectedUnit(current => current === 'bag' && material.unit.toLowerCase() === 'kg' ? 'bag' : material.unit);
+          setError('');
+          setCreatingRaw(false);
+        }} /> : creatingFinished ? <FinishedItemQuickCreate name={name} category={category} openingDate={date}
+        onCancel={() => setCreatingFinished(false)} onBusyChange={busy => { locked.current = busy; setSaving(busy); }}
+        onSaved={item => {
+          setName(finishedGoodLabel(item));
+          setMaterialId(item.id);
+          setReceiptUnit(item.unit.toLowerCase() === 'ctn' ? 'carton' : 'kg');
+          setCustomer(current => current || item.customer);
+          setError('');
+          setCreatingFinished(false);
+        }} /> : <form onSubmit={submit} className="space-y-4 p-5">
         <fieldset disabled={saving} className="space-y-4">
         <p className="text-xs text-gray-500">{saveNotice}</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -141,6 +167,8 @@ export function InventoryMovementModal({ direction, title, options, categories, 
         </div>}
         {rawMaterials && <RawMaterialUnitSelect value={selectedUnit} inventoryUnit={selected?.unit} allowBags={canUseBags} onChange={setSelectedUnit} />}
         <div><label htmlFor="inventory-material" className="mb-1 block text-sm text-gray-600">{finishedGoods ? 'Product / Variant' : 'Material / Grade'}</label><SearchSelect inputId="inventory-material" label={finishedGoods ? 'Product / Variant' : 'Material / Grade'} value={name} options={options.filter(option => option.category === category && (!byBag || option.unit.trim().toLowerCase() === 'kg')).map(option => ({ ...option, detail: option.detail ?? option.unit }))} onChange={value => { setName(value); setMaterialId(''); setPieces(''); setCustomer(''); if (finishedGoods && direction==='IN') { setCartons(''); setQuantity(''); setKgPerCarton(''); setUnitPrice(''); setCurrency('UGX'); } }} onSelect={option => { const record = options.find(item => item.id === option.id)!; setName(option.name); setMaterialId(option.id); if (rawMaterials) setSelectedUnit(current => current === 'bag' && record.unit.trim().toLowerCase() === 'kg' ? 'bag' : record.unit); setPieces(record.pieces == null ? '' : String(record.pieces)); setCustomer(record.customer ?? ''); if (finishedGoods && direction === 'IN') { setCartons(''); setQuantity(''); setReceiptUnit(record.unit.trim().toLowerCase()==='ctn'?'carton':'kg'); setKgPerCarton(record.receiptDefaults?.kgPerCarton == null ? '' : String(record.receiptDefaults.kgPerCarton)); setUnitPrice(record.receiptDefaults?.unitPrice == null ? '' : String(record.receiptDefaults.unitPrice)); setCurrency(record.receiptDefaults?.currency ?? 'UGX'); setError(''); } }} /></div>
+        {rawMaterials && direction === 'IN' && canCreateRawMaterial && <button type="button" className="text-sm underline" onClick={() => setCreatingRaw(true)}>Add missing raw material</button>}
+        {finishedGoods && direction === 'IN' && canCreateFinishedItem && <button type="button" className="text-sm underline" onClick={() => setCreatingFinished(true)}>Add missing finished item</button>}
         {finishedGoods && selected && <section aria-label="Full item details" className="rounded-card border bg-white p-3"><h3 className="text-sm font-medium text-gray-600">Selected item · full details</h3><p className="mt-1 whitespace-normal break-words text-sm font-semibold text-gray-900">{selected.name}</p></section>}
         {selected?.fields && <div className="grid gap-3 rounded-card bg-gray-50 p-3 sm:grid-cols-2">{selected.fields.map(([label, value]) => <div key={label} className="text-sm text-gray-600"><span className="block">{label}</span><span className="font-medium text-gray-900">{value}</span></div>)}</div>}
         {finishedGoods && <div><label className="block text-sm text-gray-600">Pieces<input type="number" min="1" step="1" readOnly={direction === 'OUT'} disabled={!selected} value={pieces} placeholder="Not recorded" onChange={event => setPieces(event.target.value)} className={`${ENTRY_INPUT} mt-1`} /></label><p className="mt-1 text-xs text-gray-500">Pieces per package, when applicable. Stock quantity remains in the selected unit.</p></div>}
@@ -172,7 +200,7 @@ export function InventoryMovementModal({ direction, title, options, categories, 
         {saveBlockedReason&&<p role="status" className="text-sm text-amber-800">{saveBlockedReason}</p>}{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2 flex-wrap max-w-full"><button type="button" onClick={onClose} className="rounded-card border border-gray-200 px-4 py-2 text-sm">Cancel</button><button type="submit" disabled={saving||!!saveBlockedReason} className="rounded-card bg-navy px-4 py-2 text-sm font-medium text-white">{saving?'Saving…':`Save Stock ${direction}`}</button></div>
         </fieldset>
-      </form>
+      </form>}
     </div>
   </div>;
 }

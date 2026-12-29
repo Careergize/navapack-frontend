@@ -8,7 +8,7 @@ import { useAuth } from '@erp/context/AuthContext';
 import { useInventory } from '@erp/context/InventoryContext';
 import { Card } from '@erp/components/ui/Card';
 import { today } from '@erp/lib/salesOrders';
-import type { Order } from './PurchaseOrders';
+import { LegacyPurchaseOrderEditor, type Order } from './PurchaseOrders';
 
 interface ReceiptLine {
   purchase_line: number; description: string; stock_label: string; unit: string; quantity_ordered: string;
@@ -73,6 +73,8 @@ export function GoodsReceivedNoteEditor() {
   const { reloadFinished, reloadRaw } = useInventory();
   const navigate = useNavigate(); const [params] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]), [next, setNext] = useState<string | null>(null);
+  const [canCreateOrder, setCanCreateOrder] = useState(false);
+  const [creatingOrder, setCreatingOrder] = useState(false);
   const [selected, setSelected] = useState(params.get('po') ?? ''), [order, setOrder] = useState<Order | null>(null);
   const [rows, setRows] = useState<Entry[]>([]), [date, setDate] = useState(today);
   const [printFields, setPrintFields] = useState<PrintFields>({});
@@ -85,6 +87,7 @@ export function GoodsReceivedNoteEditor() {
     setLoading(true); setError('');
     try {
       const { data } = await api.get<Page<Order>>(url, { timeout: 15000 });
+      setCanCreateOrder(!!data.can_create);
       setOrders(previous => {
         const keep = more ? previous : previous.filter(item => String(item.id) === selected);
         return [...keep.filter(item => !data.results.some(result => result.id === item.id)), ...data.results];
@@ -116,6 +119,11 @@ export function GoodsReceivedNoteEditor() {
     } catch (cause) { setError(errorText(cause)); } finally { setSaving(false); }
   }
   if (demo) return <Card>Sign in with a Django account to record a GRN.</Card>;
+  if (creatingOrder) return <LegacyPurchaseOrderEditor onCancel={() => setCreatingOrder(false)} onCreated={created => {
+    setOrders(previous => [created, ...previous.filter(order => order.id !== created.id)]);
+    setSelected(String(created.id));
+    setCreatingOrder(false);
+  }} />;
   return <form onSubmit={save} className="space-y-5">
     <div><Link className="text-sm text-teal underline" to="/goods-received-notes">← Goods Received Notes</Link><h1 className="mt-3 text-2xl font-semibold text-navy">New Goods Received Note</h1><p className="mt-1 text-sm text-slate-500">Received quantity includes damaged goods. Stock IN = received minus damaged; missing goods add no stock.</p></div>
     {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-red-700"><p>{error}</p>{!attempted && <button type="button" className="underline" onClick={() => { if (selected) setRetryLoad(value => value + 1); else void loadOptions(); }}>Reload PO details</button>}</div>}
@@ -134,7 +142,7 @@ export function GoodsReceivedNoteEditor() {
           onValueChange={value => setPrintFields(previous => ({ ...previous, reference_date: value || null }))} /></Field>
         <Field label="Receipt notes"><textarea className={field} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       </div></Card>
-      <Link className="text-sm underline" to="/purchase-orders/new-for-receipt">Create a purchase order for this receiving workflow</Link>
+      {canCreateOrder && <button type="button" disabled={saving || attempted} className="text-sm underline" onClick={() => setCreatingOrder(true)}>Add missing purchase order</button>}
       {loading && <p role="status">Loading purchase orders…</p>}
       {order && !order.can_receive && <Card>This PO has already been received, or its earlier items have no stock links. Its quantities cannot be added to Stock again.</Card>}
       {!!rows.length && <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-navy">Goods received against PO</h2><button type="button" className="text-sm text-teal underline" onClick={() => setRows(previous => previous.map(row => ({ ...row, quantity_received: order!.lines.find(line => line.id === row.purchase_line)!.quantity_remaining!, damaged_quantity: '0', missing_quantity: '0' })))}>Receive all outstanding</button></div>

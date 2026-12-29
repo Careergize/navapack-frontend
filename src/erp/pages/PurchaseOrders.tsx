@@ -3,6 +3,7 @@ import { DateInput } from '../../components/DateInput';
 import { useSharedEntry } from '@erp/context/SharedEntriesContext';
 import { masterExchangeRate } from '@erp/lib/exchangeRates';
 import type { ExchangeRate } from '@erp/types';
+import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
@@ -84,11 +85,12 @@ export function PurchaseOrders() {
 
 export function PurchaseOrderEditor() { return <LegacyPurchaseOrderEditor />; }
 
-export function LegacyPurchaseOrderEditor() {
+export function LegacyPurchaseOrderEditor({ onCreated, onCancel }: { onCreated?: (order: Order) => void; onCancel?: () => void } = {}) {
   const { user } = useAuth();
-  const { finishedProducts, finishedCategories, finishedMovements, finishedLoading, finishedError, reloadFinished, rawMaterials } = useInventory();
+  const { finishedProducts, finishedCategories, finishedMovements, finishedLoading, finishedError, reloadFinished, rawMaterials, canCreateRawMaterial } = useInventory();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(newDraft);
+  const [rawEditor, setRawEditor] = useState<number>();
   const [rates] = useSharedEntry<ExchangeRate[]>('exchange-rates', []);
   const [enteredRate, setEnteredRate] = useState('');
   const rate = draft.currency === 'UGX' ? '1' : enteredRate || masterExchangeRate(rates, draft.currency, 'UGX', draft.order_date);
@@ -109,15 +111,21 @@ export function LegacyPurchaseOrderEditor() {
     setError(''); setSaving(true); setAttempted(true);
     try {
       const lines = draft.lines;
-      await api.post<Order>('/purchase-orders/', { ...draft, lines, exchange_rate_to_ugx: rate, delivery_date: draft.delivery_date || null }, { timeout: 20000 });
+      const { data } = await api.post<Order>('/purchase-orders/', { ...draft, lines, exchange_rate_to_ugx: rate, delivery_date: draft.delivery_date || null }, { timeout: 20000 });
       void reloadFinished().catch(() => undefined);
-      navigate('/purchase-orders', { replace: true });
+      if (onCreated) onCreated(data);
+      else navigate('/purchase-orders', { replace: true });
     } catch (cause) { setError(message(cause)); }
     finally { setSaving(false); }
   }
   if (user?.id.startsWith('demo-')) return <Card><p>Sign in with a Django account to save purchase orders.</p><Link to="/purchase-orders" className="underline">Back to Purchase Orders</Link></Card>;
+  if (rawEditor !== undefined) return <Card><RawMaterialQuickCreate openingDate={draft.order_date <= today() ? draft.order_date : today()}
+    onCancel={() => setRawEditor(undefined)} onSaved={material => {
+      patchLine(rawEditor, { raw_material: material.id, description: material.name, unit: material.unit });
+      setRawEditor(undefined);
+    }} /></Card>;
   return <form onSubmit={save} className="space-y-6">
-    <div><Link className="text-sm text-teal underline" to="/purchase-orders">← Purchase Orders</Link><h1 className="mt-3 text-2xl font-semibold text-navy">New Purchase Order</h1><p className="mt-1 text-sm text-slate-500">Create the supplier order, then record delivery with a Goods Received Note. Totals exclude tax and freight.</p></div>
+    <div>{onCancel ? <button type="button" className="text-sm text-teal underline" disabled={saving} onClick={onCancel}>← Return to GRN</button> : <Link className="text-sm text-teal underline" to="/purchase-orders">← Purchase Orders</Link>}<h1 className="mt-3 text-2xl font-semibold text-navy">New Purchase Order</h1><p className="mt-1 text-sm text-slate-500">Create the supplier order, then record delivery with a Goods Received Note. Totals exclude tax and freight.</p></div>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
     {finishedLoading && <p role="status">Loading stock items…</p>}
     {finishedError && <div role="alert" className="rounded-lg bg-red-50 p-3 text-red-700"><p>{finishedError}</p><button type="button" className="underline" onClick={() => void reloadFinished()}>Reload stock</button></div>}
@@ -127,7 +135,7 @@ export function LegacyPurchaseOrderEditor() {
       <Field label="Supplier quotation / reference"><input className={input} maxLength={100} value={draft.supplier_reference} onChange={e => update('supplier_reference', e.target.value)} /></Field>
       <Field label="Contact person / phone / email"><input className={input} maxLength={200} value={draft.supplier_contact} onChange={e => update('supplier_contact', e.target.value)} /></Field>
       <Field label="Purchase order date *"><DateInput max={draft.receipt_method === 'immediate' ? today() : undefined} className={input} required value={draft.order_date} onValueChange={dateValue => update('order_date', dateValue)} /></Field>
-      <Field label="How will goods be received?"><select className={input} value={draft.receipt_method} onChange={e => update('receipt_method', e.target.value)}><option value="grn">Receive later through a GRN</option><option value="immediate" disabled={draft.lines.some(line => line.stock_mode === 'raw')}>Receive immediately — add finished goods to Stock now</option></select><span className="text-xs text-slate-500">Raw materials are received through a GRN.</span></Field>
+      <Field label="How will goods be received?"><select className={input} value={draft.receipt_method} onChange={e => update('receipt_method', e.target.value)}><option value="grn">Receive later through a GRN</option><option value="immediate" disabled={!!onCreated || draft.lines.some(line => line.stock_mode === 'raw')}>Receive immediately — add finished goods to Stock now</option></select><span className="text-xs text-slate-500">Raw materials are received through a GRN.</span></Field>
       <Field label="Expected delivery date"><DateInput min={draft.order_date} className={input} value={draft.delivery_date} onValueChange={dateValue => update('delivery_date', dateValue)} /></Field>
       <Field label="Currency code *"><input className={input} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="UGX, USD, CHF" value={draft.currency} onChange={e => { setEnteredRate(''); update('currency', e.target.value.toUpperCase()); }} /></Field>
       <Field label="UGX per unit of order currency"><input className={input} type="number" required min="0.0000000001" step="0.0000000001" readOnly={draft.currency === 'UGX'} value={rate} onChange={e => setEnteredRate(e.target.value)} /></Field>
@@ -148,6 +156,7 @@ export function LegacyPurchaseOrderEditor() {
           <select aria-label={`Item ${index + 1} category`} className={input} value={line.new_item!.category} onChange={e => patchLine(index, { new_item: { ...line.new_item!, category: e.target.value as FinishedCategory } })}>{Object.entries(finishedCategories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
           <div className="grid grid-cols-2 gap-2">{([['subgroup', 'Subgroup', 200], ['size', 'Size', 100], ['brand', 'Brand', 100], ['packing_size', 'Packing size', 100], ['customer', 'Customer / variant', 200]] as const).map(([key, label, max]) => <label key={key} className="space-y-1 text-xs text-slate-500"><span>{label}</span><input aria-label={`Item ${index + 1} ${label}`} placeholder={label} maxLength={max} className={input} value={line.new_item![key]} onChange={e => patchLine(index, { new_item: { ...line.new_item!, [key]: e.target.value } })} /></label>)}</div>
         </>}
+        {line.stock_mode === 'raw' && canCreateRawMaterial && <button type="button" className="text-sm underline" onClick={() => setRawEditor(index)}>Add missing raw material</button>}
       </td>
       <td className="w-24 p-2"><input aria-label={`Item ${index + 1} unit`} className={input} required readOnly={line.stock_mode !== 'manual'} maxLength={30} placeholder="ctn" value={line.unit} onChange={e => updateLine(index, 'unit', e.target.value)} /></td>
       <td className="w-32 p-2"><input aria-label={`Item ${index + 1} quantity`} type="number" min="0.001" max="99999999999.999" step="0.001" className={input} required value={line.quantity} onChange={e => updateLine(index, 'quantity', e.target.value)} /></td>
@@ -157,7 +166,7 @@ export function LegacyPurchaseOrderEditor() {
     <Card><div className="grid gap-4 md:grid-cols-2"><Field label="Payment terms"><textarea className={input} maxLength={300} placeholder="e.g. 30 days from invoice" value={draft.payment_terms} onChange={e => update('payment_terms', e.target.value)} /></Field><Field label="Notes / specifications"><textarea className={input} value={draft.notes} onChange={e => update('notes', e.target.value)} /></Field></div></Card>
     </fieldset>
     {attempted && !saving && <p className="text-sm text-slate-600">The save may have reached the server. Retry the same details safely, or return to the list and reload to check before entering another order.</p>}
-    <div className="flex gap-3 flex-wrap max-w-full"><button className={button} disabled={saving || finishedLoading || !!finishedError}>{saving ? 'Saving…' : attempted ? 'Retry save' : draft.receipt_method === 'immediate' ? 'Save Purchase & Add to Stock' : 'Save Purchase Order'}</button><Link className="rounded-lg border px-4 py-2 text-sm" to="/purchase-orders">Cancel</Link>{attempted && !saving && <button type="button" className="text-sm underline" onClick={() => setAttempted(false)}>Edit details</button>}</div>
+    <div className="flex gap-3 flex-wrap max-w-full"><button className={button} disabled={saving || finishedLoading || !!finishedError}>{saving ? 'Saving…' : attempted ? 'Retry save' : draft.receipt_method === 'immediate' ? 'Save Purchase & Add to Stock' : 'Save Purchase Order'}</button>{onCancel ? <button className="rounded-lg border px-4 py-2 text-sm" type="button" disabled={saving} onClick={onCancel}>Cancel</button> : <Link className="rounded-lg border px-4 py-2 text-sm" to="/purchase-orders">Cancel</Link>}{attempted && !saving && <button type="button" className="text-sm underline" onClick={() => setAttempted(false)}>Edit details</button>}</div>
   </form>;
 }
 
