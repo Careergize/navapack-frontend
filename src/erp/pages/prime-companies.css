@@ -1,6 +1,7 @@
 #finance-workspace.finance-gold .gold-topbar.prime-topbar {background:#203b39;}
 #finance-workspace.finance-gold[data-screen=Companies]>.gold-functions,
 #finance-workspace.finance-gold[data-screen=Companies]>.prime-section-back,
+#finance-workspace.finance-gold[data-screen=Companies]>.prime-posting-notice,
 #finance-workspace.finance-gold[data-screen=Companies][data-period-shown=false]>.finance-period {display:none;}
 #finance-workspace .pc-actions {
   position:absolute;
