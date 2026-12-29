@@ -11,7 +11,7 @@ import { today } from '@erp/lib/salesOrders';
 import { LegacyPurchaseOrderEditor, type Order } from './PurchaseOrders';
 
 interface ReceiptLine {
-  purchase_line: number; description: string; stock_label: string; unit: string; quantity_ordered: string;
+  id: number; purchase_line?: number | null; stock_item?: string | null; raw_material?: string | null; description: string; stock_label: string; unit: string; unit_price: string; quantity_ordered: string;
   previously_received: string; quantity_received: string; damaged_quantity: string;
   missing_quantity: string; quantity_accepted: string; remarks: string;
 }
@@ -19,18 +19,18 @@ const receiptPrintFields = [
   ['reference', 'Reference number'], ['other_references', 'Other references'], ['consignee_name', 'Consignee name'],
   ['consignee_address', 'Consignee address'], ['consignee_tax_id', 'Consignee TIN'], ['consignee_contact', 'Consignee contact'],
 ] as const;
-type PrintFields = Partial<Record<typeof receiptPrintFields[number][0], string>> & { reference_date?: string | null };
+type PrintFields = Partial<Record<typeof receiptPrintFields[number][0], string>> & { reference_date?: string | null; currency?: string };
 type PrintDetails = PrintFields & {
   company: { legalName: string; address: string; tin: string; email: string; telephone: string };
   supplier_address: string; supplier_contact: string; currency: string;
   lines: { rate: string; amount: string }[]; total: string;
 };
 interface GRN {
-  id: number; number: string; purchase_order: number; po_number: string; supplier_name: string;
+  id: number; number: string; purchase_order?: number | null; po_number: string; supplier_name: string;
   receipt_date: string; received_by: number; receiver_name: string; authorized_person: string;
   notes: string; lines: ReceiptLine[]; print_details?: PrintDetails;
 }
-interface Entry { purchase_line: number; quantity_received: string; damaged_quantity: string; missing_quantity: string; remarks: string }
+interface Entry { purchase_line?: number; stock_item?: string; raw_material?: string; description?: string; unit?: string; quantity_ordered?: string; unit_price?: string; itemChoice?: string; quantity_received: string; damaged_quantity: string; missing_quantity: string; remarks: string }
 interface Page<T> { results: T[]; next: string | null; can_create: boolean }
 const field = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm';
 const button = 'rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-50';
@@ -63,20 +63,21 @@ export function GoodsReceivedNotes() {
     {demo ? <Card>Sign in with a Django account to record goods received.</Card> : <>
       <Card><div className="flex gap-3"><input className={`${field} max-w-md`} aria-label="Search loaded GRNs" placeholder="Find loaded GRNs by number, PO or supplier" value={query} onChange={e => setQuery(e.target.value)} /><button className="text-sm underline" disabled={loading} onClick={() => void load()}>Reload</button></div></Card>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
-      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['GRN number', 'Receipt date', 'Supplier', 'Purchase order', 'Received by'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(note => <tr className="border-b" key={note.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/goods-received-notes/${note.id}`}>{note.number}</Link></td><td className="p-3">{formatDisplayDate(note.receipt_date)}</td><td className="p-3">{note.supplier_name}</td><td className="p-3"><Link className="underline" to={`/purchase-orders/${note.purchase_order}`}>{note.po_number}</Link></td><td className="p-3">{note.receiver_name}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading GRNs…</p> : !filtered.length && !error ? <p className="p-5 text-slate-500">No matching goods received notes.</p> : null}{next && <button className="mt-3 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
+      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['GRN number', 'Receipt date', 'Supplier', 'Purchase order', 'Received by'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(note => <tr className="border-b" key={note.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/goods-received-notes/${note.id}`}>{note.number}</Link></td><td className="p-3">{formatDisplayDate(note.receipt_date)}</td><td className="p-3">{note.supplier_name}</td><td className="p-3">{note.purchase_order ? <Link className="underline" to={`/purchase-orders/${note.purchase_order}`}>{note.po_number}</Link> : 'No purchase order'}</td><td className="p-3">{note.receiver_name}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading GRNs…</p> : !filtered.length && !error ? <p className="p-5 text-slate-500">No matching goods received notes.</p> : null}{next && <button className="mt-3 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
     </>}
   </div>;
 }
 
 export function GoodsReceivedNoteEditor() {
   const { user } = useAuth();
-  const { reloadFinished, reloadRaw } = useInventory();
+  const { reloadFinished, reloadRaw, finishedProducts, rawMaterials } = useInventory();
   const navigate = useNavigate(); const [params] = useSearchParams();
   const [orders, setOrders] = useState<Order[]>([]), [next, setNext] = useState<string | null>(null);
   const [canCreateOrder, setCanCreateOrder] = useState(false);
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [selected, setSelected] = useState(params.get('po') ?? ''), [order, setOrder] = useState<Order | null>(null);
   const [rows, setRows] = useState<Entry[]>([]), [date, setDate] = useState(today);
+  const [directSupplier, setDirectSupplier] = useState('');
   const [printFields, setPrintFields] = useState<PrintFields>({});
   const [authorized, setAuthorized] = useState(''), [notes, setNotes] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
@@ -96,7 +97,7 @@ export function GoodsReceivedNoteEditor() {
   }
   useEffect(() => { if (!demo) void loadOptions(); }, [user?.id]);
   useEffect(() => {
-    if (!selected || demo) { setOrder(null); setRows([]); return; }
+    if (!selected || demo) { setOrder(null); setRows(selected || demo ? [] : [{ quantity_received: '0', damaged_quantity: '0', missing_quantity: '0', remarks: '' }]); setLoading(false); return; }
     let active = true; setLoading(true); setError(''); setOrder(null); setRows([]);
     api.get<Order>(`/purchase-orders/${selected}/`, { timeout: 15000 }).then(({ data }) => {
       if (!active) return;
@@ -107,12 +108,15 @@ export function GoodsReceivedNoteEditor() {
   }, [selected, retryLoad, demo]);
   const patch = (index: number, key: keyof Omit<Entry, 'purchase_line'>, value: string) => setRows(previous => previous.map((row, i) => i === index ? { ...row, [key]: value } : row));
   async function save(event: FormEvent) {
-    event.preventDefault(); if (saving || !order) return;
+    event.preventDefault(); if (saving) return;
+    const direct = !order;
+    if (direct && !directSupplier.trim()) { setError('Enter the supplier for a GRN without a purchase order.'); return; }
     const entries = rows.filter(row => Number(row.quantity_received) > 0 || Number(row.missing_quantity) > 0 || Number(row.damaged_quantity) > 0);
-    if (!entries.length) { setError('Enter a received or missing quantity for at least one PO item.'); return; }
+    if (!entries.length) { setError('Enter a received or missing quantity for at least one item.'); return; }
+    if (direct && entries.some(row => !row.stock_item && !row.raw_material)) { setError('Choose a finished-goods or raw-material item for each direct receipt.'); return; }
     setError(''); setSaving(true); setAttempted(true);
     try {
-      const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order.id, receipt_date: date, authorized_person: authorized, notes, lines: entries, print_fields: printFields }, { timeout: 20000 });
+      const { data } = await api.post<GRN>('/goods-received-notes/', { request_id: requestId, purchase_order: order?.id ?? null, supplier_name: direct ? directSupplier.trim() : order?.supplier_name, receipt_date: date, authorized_person: authorized, notes, lines: entries.map(({ itemChoice: _choice, ...row }) => row), print_fields: { ...printFields, currency: printFields.currency || 'UGX' } }, { timeout: 20000 });
       void reloadFinished().catch(() => undefined);
       void reloadRaw().catch(() => undefined);
       navigate(`/goods-received-notes/${data.id}`, { replace: true });
@@ -129,9 +133,9 @@ export function GoodsReceivedNoteEditor() {
     {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-red-700"><p>{error}</p>{!attempted && <button type="button" className="underline" onClick={() => { if (selected) setRetryLoad(value => value + 1); else void loadOptions(); }}>Reload PO details</button>}</div>}
     <fieldset disabled={saving || attempted} className="space-y-5 disabled:opacity-70">
       <Card><div className="grid gap-4 md:grid-cols-2">
-        <Field label="Purchase Order *"><select required className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">Choose a purchase order</option>{orders.map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
+        <Field label="Purchase Order (optional)"><select className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">No purchase order · enter receipt details below</option>{orders.map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
         <Field label="Receipt date *"><DateInput required className={field} min={order?.order_date} max={today()} value={date} onValueChange={dateValue => setDate(dateValue)} /></Field>
-        <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order?.supplier_name ?? ''} /></Field>
+        {order ? <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order.supplier_name} /></Field> : <Field label="Supplier *"><input className={field} required maxLength={200} value={directSupplier} onChange={e => setDirectSupplier(e.target.value)} /></Field>}
         <Field label="Received by"><input className={`${field} bg-slate-50`} readOnly value={user?.name ?? ''} /></Field>
         <Field label="Authorized person (optional)"><input className={field} maxLength={200} value={authorized} onChange={e => setAuthorized(e.target.value)} /></Field>
         {receiptPrintFields.map(([key, label]) => <Field key={key} label={label}>
@@ -142,6 +146,7 @@ export function GoodsReceivedNoteEditor() {
           onValueChange={value => setPrintFields(previous => ({ ...previous, reference_date: value || null }))} /></Field>
         <Field label="Receipt notes"><textarea className={field} value={notes} onChange={e => setNotes(e.target.value)} /></Field>
       </div></Card>
+      {!order && <Card><div className="mb-3 flex items-center justify-between gap-3"><h2 className="font-semibold text-navy">Items received without a purchase order</h2><button type="button" className="text-sm underline" onClick={() => setRows(current => [...current, { quantity_received: '0', damaged_quantity: '0', missing_quantity: '0', remarks: '' }])}>Add item</button></div><div className="space-y-3">{rows.map((row, index) => <div className="grid gap-3 rounded border p-3 md:grid-cols-4" key={index}><Field label="Stock item *"><select className={field} required value={row.itemChoice ?? ''} onChange={e => { const itemChoice=e.target.value; const raw=itemChoice.startsWith('raw:')?rawMaterials.find(x=>x.id===itemChoice.slice(4)):undefined; const finished=itemChoice.startsWith('finished:')?finishedProducts.find(x=>x.id===itemChoice.slice(8)):undefined; setRows(current=>current.map((item,i)=>i===index?{...item,itemChoice,raw_material:raw?.id,stock_item:finished?.id,description:raw?.name??finished?.itemDetails??'',unit:raw?.unit??finished?.unit??'',quantity_ordered:item.quantity_ordered||'0',unit_price:item.unit_price||'0'}:item)); }}><option value="">Choose raw material or finished good</option><optgroup label="Raw materials">{rawMaterials.map(item=><option key={`raw:${item.id}`} value={`raw:${item.id}`}>{item.name} · {item.unit}</option>)}</optgroup><optgroup label="Finished goods">{finishedProducts.map(item=><option key={`finished:${item.id}`} value={`finished:${item.id}`}>{item.itemDetails} · {item.unit}</option>)}</optgroup></select></Field><Field label="Expected quantity"><input className={field} required type="number" min="0.001" step="0.001" value={row.quantity_ordered??''} onChange={e=>patch(index,'quantity_ordered',e.target.value)} /></Field><Field label="Unit price"><input className={field} required type="number" min="0" step="0.01" value={row.unit_price??''} onChange={e=>patch(index,'unit_price',e.target.value)} /></Field><Field label="Received"><input className={field} required type="number" min="0" step="0.001" value={row.quantity_received} onChange={e=>patch(index,'quantity_received',e.target.value)} /></Field><Field label="Damaged"><input className={field} type="number" min="0" step="0.001" value={row.damaged_quantity} onChange={e=>patch(index,'damaged_quantity',e.target.value)} /></Field><Field label="Missing"><input className={field} type="number" min="0" step="0.001" value={row.missing_quantity} onChange={e=>patch(index,'missing_quantity',e.target.value)} /></Field><Field label="Remarks"><input className={field} value={row.remarks} onChange={e=>patch(index,'remarks',e.target.value)} /></Field><div className="flex items-end"><button type="button" className="text-sm underline" disabled={rows.length===1} onClick={()=>setRows(current=>current.filter((_,i)=>i!==index))}>Remove item</button></div></div>)}</div><Field label="Invoice currency"><input className={field} maxLength={3} value={printFields.currency??'UGX'} onChange={e=>setPrintFields(current=>({...current,currency:e.target.value.toUpperCase()}))}/></Field></Card>}
       {canCreateOrder && <button type="button" disabled={saving || attempted} className="text-sm underline" onClick={() => setCreatingOrder(true)}>Add missing purchase order</button>}
       {loading && <p role="status">Loading purchase orders…</p>}
       {order && !order.can_receive && <Card>This PO has already been received, or its earlier items have no stock links. Its quantities cannot be added to Stock again.</Card>}
@@ -155,7 +160,7 @@ export function GoodsReceivedNoteEditor() {
       </Card>}
     </fieldset>
     {attempted && !saving && <p className="text-sm text-slate-600">Retrying the same GRN is safe. Check the GRN list before starting another note for this delivery.</p>}
-    <div className="flex flex-wrap gap-3 max-w-full"><button className={button} disabled={saving || loading || !rows.length}>{saving ? 'Saving…' : attempted ? 'Retry GRN save' : 'Save GRN & Add Accepted Goods to Stock'}</button><Link className="rounded-lg border px-4 py-2 text-sm" to="/goods-received-notes">Cancel</Link>{attempted && !saving && <button type="button" className="text-sm underline" onClick={() => setAttempted(false)}>Edit entries</button>}</div>
+    <div className="flex flex-wrap gap-3 max-w-full"><button className={button} disabled={saving || loading || !rows.length || (!!order && !order.can_receive)}>{saving ? 'Saving…' : attempted ? 'Retry GRN save' : 'Save GRN & Add Accepted Goods to Stock'}</button><Link className="rounded-lg border px-4 py-2 text-sm" to="/goods-received-notes">Cancel</Link>{attempted && !saving && <button type="button" className="text-sm underline" onClick={() => setAttempted(false)}>Edit entries</button>}</div>
   </form>;
 }
 
@@ -168,10 +173,10 @@ export function GoodsReceivedNoteDetail() {
     {error ? <Card><p role="alert">{error}</p><button className="underline" onClick={() => setAttempt(value => value + 1)}>Retry</button></Card> : !note ? <p role="status">Loading GRN…</p> : <>
       {note.print_details && <ReceiptPrint note={note} details={note.print_details} />}
       <div className="grn-no-print space-y-4">
-      <Card><p className="text-sm uppercase tracking-widest text-slate-500">Nava Pack · Goods Received Note</p><h1 className="mt-2 break-all text-2xl font-semibold text-navy">{note.number}</h1><dl className="mt-5 grid gap-4 text-sm md:grid-cols-2">{[['Date of receipt', note.receipt_date], ['Supplier', note.supplier_name], ['PO number', note.po_number], ['Received by', note.receiver_name], ['Authorized person', note.authorized_person || '—'], ['Notes', note.notes || '—']].map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{value}</dd></div>)}</dl></Card>
-      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b"><tr>{['Item / description', 'Unit', 'Ordered', 'Previously received', 'Received', 'Damaged', 'Missing', 'Added to Stock', 'Remarks'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{note.lines.map(line => <tr className="border-b" key={line.purchase_line}>{[line.stock_label || line.description, line.unit, line.quantity_ordered, line.previously_received, line.quantity_received, line.damaged_quantity, line.missing_quantity, line.quantity_accepted, line.remarks || '—'].map((value, index) => <td className="p-2" key={index}>{value}</td>)}</tr>)}</tbody></table></div><p className="mt-4 text-sm text-slate-500">Stock IN includes received quantities minus damaged goods. Missing goods remain outstanding.</p></Card>
+      <Card><p className="text-sm uppercase tracking-widest text-slate-500">Nava Pack · Goods Received Note</p><h1 className="mt-2 break-all text-2xl font-semibold text-navy">{note.number}</h1><dl className="mt-5 grid gap-4 text-sm md:grid-cols-2">{[['Date of receipt', note.receipt_date], ['Supplier', note.supplier_name], ['PO number', note.po_number || 'No purchase order'], ['Received by', note.receiver_name], ['Authorized person', note.authorized_person || '—'], ['Notes', note.notes || '—']].map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap font-medium">{value}</dd></div>)}</dl></Card>
+      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b"><tr>{['Item / description', 'Unit', 'Ordered', 'Previously received', 'Received', 'Damaged', 'Missing', 'Added to Stock', 'Remarks'].map(label => <th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{note.lines.map(line => <tr className="border-b" key={line.id}>{[line.stock_label || line.description, line.unit, line.quantity_ordered, line.previously_received, line.quantity_received, line.damaged_quantity, line.missing_quantity, line.quantity_accepted, line.remarks || '—'].map((value, index) => <td className="p-2" key={index}>{value}</td>)}</tr>)}</tbody></table></div><p className="mt-4 text-sm text-slate-500">Stock IN includes received quantities minus damaged goods. Missing goods remain outstanding.</p></Card>
       </div>
-      <div className="grn-no-print flex gap-4 text-sm text-teal underline flex-wrap max-w-full"><Link to={`/purchase-orders/${note.purchase_order}`}>View Purchase Order</Link><Link to="/stock">View Stock</Link></div>
+      <div className="grn-no-print flex gap-4 text-sm text-teal underline flex-wrap max-w-full">{note.purchase_order && <Link to={`/purchase-orders/${note.purchase_order}`}>View Purchase Order</Link>}<Link to="/stock">View Stock</Link></div>
       <style>{'@media print { @page { size: A4 portrait; margin: 12mm; } aside, header, nav, .grn-no-print { display: none !important; } main { width: 100% !important; padding: 0 !important; } body { background: white !important; } .overflow-hidden, .grn-document .overflow-x-auto { overflow: visible !important; } .grn-document table { width: 100%; table-layout: fixed; font-size: 10px; } .grn-document td, .grn-document th { overflow-wrap: anywhere; } .grn-document tr { break-inside: avoid; } }'}</style>
     </>}
   </div>;
@@ -196,7 +201,7 @@ function ReceiptPrint({ note, details }: { note: GRN; details: PrintDetails }) {
     <table data-custom-search className="w-full border-collapse border text-left">
       <thead><tr>{['No.', 'Description of goods', 'Quantity', 'Rate', 'Per', 'Amount'].map(label =>
         <th key={label} scope="col" className="border p-2">{label}</th>)}</tr></thead>
-      <tbody>{note.lines.map((line, index) => <tr key={line.purchase_line}>
+      <tbody>{note.lines.map((line, index) => <tr key={line.id}>
         {[index + 1, line.description, `${line.quantity_received} ${line.unit}`, money(details.lines[index].rate), line.unit,
           money(details.lines[index].amount)].map((value, cell) => <td className="border p-2" key={cell}>{value}</td>)}
       </tr>)}</tbody>
