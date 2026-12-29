@@ -21,9 +21,9 @@ const emptyDetails = {
 };
 type Details = typeof emptyDetails;
 
-export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload,onAccess}: {
+export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload,onAccess,onBack}: {
   companies:CompanyChoice[]; current:number; canConfigure:boolean;
-  onSelect:(id:number)=>void; onReload:()=>Promise<void>; onAccess:()=>void;
+  onSelect:(id:number)=>void; onReload:()=>Promise<void>; onAccess:()=>void; onBack:()=>void;
 }) {
   const [view,setView] = useState<'list'|'create'>('list');
   const [form,setForm] = useState(() => ({
@@ -88,6 +88,17 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
     <span>{label}</span><input maxLength={maxLength} value={form.details[key]}
       onChange={e=>{if(key==='mailingName')setMailingEdited(true);update(key,e.target.value);}}/>
   </label>;
+  const actions = <aside className="pc-actions" aria-label="Company actions">
+    {view==='create' ? <>
+      <button disabled={busy} onClick={()=>formRef.current?.requestSubmit()}><b>A</b> Accept</button>
+      <button disabled={busy} onClick={quit}><b>Esc</b> Quit</button>
+    </> : <>
+      {canConfigure&&<button onClick={startCreate}>Create Company</button>}
+      <button onClick={()=>setSelecting(true)}>Select Company</button>
+      {canConfigure&&<button onClick={onAccess}>Company Access</button>}
+      <button onClick={onBack}><b>Esc</b> Back</button>
+    </>}
+  </aside>;
   if(view==='list') return <section className="pc-company-list" aria-label="Company selection">
     <div className="pc-list-panel" ref={listRef} onKeyDown={e=>{
       if(e.key==='Escape') {e.stopPropagation();setSelecting(false);}
@@ -109,6 +120,7 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
       </>}
       {selecting&&<button onClick={()=>setSelecting(false)}>Esc: Back</button>}
     </div>
+    {actions}
   </section>;
   return <section className="pc-create-screen">
     <div className="pc-title">Company Creation</div>
@@ -149,13 +161,12 @@ export function PrimeCompanies({companies,current,canConfigure,onSelect,onReload
         {field('Formal Name','currencyName',100)}
       </div>
       {error&&<p role="alert" className="pc-error">{error}</p>}
-      <footer className="pc-footer"><button type="button" onClick={quit}>Esc: Quit</button>
-        <button type="submit" disabled={busy}>A: Accept</button></footer>
     </form>
     {confirm&&<PrimeDialog title="Accept Company Creation?" busy={busy} onClose={()=>setConfirm(false)} compact>
       <p>Create {form.company} with books beginning {form.startDate}?</p>
       <div className="pc-confirm"><button disabled={busy} onClick={()=>setConfirm(false)}>No</button>
         <button disabled={busy} onClick={()=>void save()}>Yes</button></div>
     </PrimeDialog>}
+    {actions}
   </section>;
 }

@@ -1,3 +1,34 @@
+#finance-workspace.finance-gold .gold-topbar.prime-topbar {background:#203b39;}
+#finance-workspace.finance-gold[data-screen=Companies]>.gold-functions,
+#finance-workspace.finance-gold[data-screen=Companies]>.prime-section-back,
+#finance-workspace.finance-gold[data-screen=Companies][data-period-shown=false]>.finance-period {display:none;}
+#finance-workspace .pc-actions {
+  position:absolute;
+  top:72px;
+  right:0;
+  bottom:28px;
+  width:158px;
+  padding:4px 3px;
+  background:#dff0fd;
+  border-left:1px solid #b9c9d8;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+}
+#finance-workspace .pc-actions button {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-height:25px;
+  padding:3px 6px;
+  background:#fff;
+  border:1px solid #d3e4ee;
+  border-radius:0;
+  color:#152b38;
+  text-align:left;
+}
+#finance-workspace .pc-actions button b {color:#39799e;}
+#finance-workspace .pc-actions button:hover {background:#ffca32;}
 #finance-workspace .pc-company-list {
   min-height: 480px;
   display:flex;
@@ -81,4 +112,5 @@
 @media(max-width:850px) {
   .pc-form-body {flex-direction:column;gap:10px;}
   .pc-address-fields,.pc-year-fields {width:100%;min-width:0;}
+  #finance-workspace .pc-actions {position:static;width:100%;flex-direction:row;flex-wrap:wrap;}
 }

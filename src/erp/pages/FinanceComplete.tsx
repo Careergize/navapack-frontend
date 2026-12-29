@@ -27,14 +27,14 @@ export function AccountingGateway({company,currency,start,end,onOpen,onVoucher}:
   </section>;
 }
 
-export function AccountingCompanies({companies,current,onSelect,onReload,canConfigure}:{companies:CompanyChoice[];current:number;onSelect:(id:number)=>void;onReload:()=>Promise<void>;canConfigure:boolean}) {
+export function AccountingCompanies({companies,current,onSelect,onReload,canConfigure,onBack}:{companies:CompanyChoice[];current:number;onSelect:(id:number)=>void;onReload:()=>Promise<void>;canConfigure:boolean;onBack:()=>void}) {
   const [access,setAccess]=useState(false);
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
   const [members,setMembers]=useState<Row[]>([]),[member,setMember]=useState({username:'',canWrite:false});
   const loadMembers=async()=>{try{setMembers((await api.get<Row[]>('/accounting/company-members/')).data);}catch(e){setError(financeErrorMessage(e));}};
   useEffect(()=>{if(access&&canConfigure)void loadMembers();},[access,canConfigure]);
   if(!access)return <PrimeCompanies companies={companies} current={current} canConfigure={canConfigure}
-    onSelect={onSelect} onReload={onReload} onAccess={()=>setAccess(true)}/>;
+    onSelect={onSelect} onReload={onReload} onAccess={()=>setAccess(true)} onBack={onBack}/>;
   return <Card><button onClick={()=>setAccess(false)}>Esc: Back</button><h2>Company access</h2>
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <form className="finance-form-grid mt-3" onSubmit={e=>{e.preventDefault();setError('');

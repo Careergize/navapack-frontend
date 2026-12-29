@@ -488,7 +488,7 @@ export function AccountingPage() {
 
       {tab==='Connections'&&<AccountERPConnections pending={queue.length} onSection={setTab}/> }
       {tab==='Overview'&&<PrimeGateway onMaster={setMasterIntent} lastEntry={report?.documents.map(row=>row.date).sort().at(-1)} company={boot.book.company} currency={boot.book.currency} start={start} end={end} onOpen={openSection} onVoucher={openVoucher}/>}
-      {tab==='Companies'&&<AccountingCompanies key={company} current={company} companies={companies} onSelect={switchCompany} onReload={async()=>setCompanies((await api.get<CompanyChoice[]>('/accounting/companies/')).data)} canConfigure={boot.canConfigure}/>}
+      {tab==='Companies'&&<AccountingCompanies key={company} onBack={()=>setTab('Overview')} current={company} companies={companies} onSelect={switchCompany} onReload={async()=>setCompanies((await api.get<CompanyChoice[]>('/accounting/companies/')).data)} canConfigure={boot.canConfigure}/>}
       {tab==='Banking'&&<FinanceBanking key={company+'-'+bankView} initialTab={bankView} company={company} asOf={end} accounts={boot.accounts} parties={boot.parties} canWrite={boot.canWrite} canConfigure={boot.canConfigure} onOpen={setTab} onChanged={()=>void load()}/>}
       {tab==='MIS'&&<FinanceMIS initialReport={misView} key={`${company}-${misView}`} company={company} start={start} end={end} canConfigure={boot.canConfigure} onOpen={setTab} onStockSummary={()=>{setStockView('summary');setTab('Stock workspace');}}/>}
       {tab==='Purchases'&&<FinancePurchases key={company} company={company} start={start} end={end} canWrite={boot.canWrite} canConfigure={boot.canConfigure} onOpen={value=>{if(value==='Transactions')changeKind('payment');setTab(value);}} onSaved={()=>void load()}/>}

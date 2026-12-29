@@ -71,6 +71,14 @@ function RequireAuth({ children }: { children: React.JSX.Element }) {
   return children;
 }
 
+function ExchangeRatePromptForWorkspace() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const path = pathname.replace(/\/$/, '');
+  if (['/account-erp','/finance'].includes(path) || (!path && user?.role === 'accounts')) return null;
+  return <DailyExchangeRatePrompt />;
+}
+
 function AppRoutes() {
   const { user } = useAuth();
   return (
@@ -82,7 +90,7 @@ function AppRoutes() {
         element={
           <RequireAuth>
             <>
-              <DailyExchangeRatePrompt />
+              <ExchangeRatePromptForWorkspace />
               <AppShell />
             </>
           </RequireAuth>

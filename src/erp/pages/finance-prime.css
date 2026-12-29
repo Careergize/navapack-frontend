@@ -143,6 +143,30 @@
 }
 .prime-editor-dialog.prime-compact button[aria-pressed=true] { background:#ffcc32!important; color:#111!important; }
 .prime-editor-dialog.prime-compact .prime-voucher-detail-list button { display:block; width:100%; text-align:left; padding:5px; }
+.prime-editor-dialog.prime-compact .prime-voucher-fields-dialog {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:5px;
+  padding:0;
+  overflow:visible;
+}
+.prime-editor-dialog.prime-compact .prime-voucher-fields-dialog label {
+  display:grid;
+  grid-template-columns:175px minmax(0,1fr);
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.prime-editor-dialog.prime-compact .prime-voucher-fields-dialog :is(input,select,textarea) {
+  min-width:0;
+  max-width:100%;
+}
+.prime-editor-dialog.prime-compact .prime-voucher-fields-dialog label>span {min-width:0;width:100%;}
+.prime-editor-dialog.prime-compact .prime-voucher-fields-dialog>button {
+  justify-self:end;
+  margin-top:6px;
+  padding:4px 12px;
+}
 .prime-editor-dialog:has(.prime-voucher-config)[open] { margin:auto; width:min(850px,94vw); max-height:85vh; background:#fff; }
 .prime-voucher-config { padding:8px 12px; }
 .prime-voucher-config h3 { font-weight:600; padding:7px 0 3px; border-top:1px solid #aebdca; }
