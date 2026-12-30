@@ -2,6 +2,7 @@ import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { ENTRY_INPUT, SearchSelect } from '@erp/components/ui/SearchSelect';
 import { useInventory } from '@erp/context/InventoryContext';
 import { useJobCards } from '@erp/context/JobCardsContext';
@@ -22,8 +23,9 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
   const { orders, loading: ordersLoading, loadError: ordersError, reloadOrders } = useSalesOrders();
   const [source, setSource] = useState<'order' | 'manual'>('order');
   const [orderId, setOrderId] = useState('');
-  const approvedOrders = orders.filter(order => !!order.salesOrderApproval);
+  const approvedOrders = orders.filter(order => !!order.salesOrderApproval || order.status === 'Approved');
   const selectedOrder = approvedOrders.find(order => order.id === orderId);
+  const manufacturingOrder = !!selectedOrder?.items.some(item => item.fulfillmentSource === 'manufacturing');
   const linkedCard = cards.find(card => card.salesOrderId === orderId || selectedOrder?.jobCardIds.includes(card.id));
   const { finishedProducts, finishedMovements, ledger, finishedLoading, finishedError, reloadFinished, rawMaterials, rawLoading, rawError } = useInventory();
   const [costingProducts, setCostingProducts] = useState<CostingProductOption[]>([]);
@@ -43,7 +45,7 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
   useEffect(() => { void reloadOrders(); void load(); }, [reloadOrders, load]);
   const submitOrder = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedOrder || locked.current) return;
+    if (!selectedOrder || !manufacturingOrder || locked.current) return;
     if (linkedCard) { onClose(); navigate(`/job-cards/${linkedCard.id}`); return; }
     locked.current = true; setSaving(true); setError('');
     try {
@@ -95,23 +97,26 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     }
   }}><div ref={dialog} className="max-h-[95vh] w-full max-w-4xl overflow-y-auto rounded-card bg-white p-6 shadow-xl">
-    <div className="flex justify-between"><div><h2 id="manual-job-title" className="text-lg font-semibold text-navy">Create Job Card</h2><p className="text-sm text-gray-500">Produce an existing or new product. The saved recipe and process steps prepare its planned costing for Production Manager review.</p></div><button type="button" disabled={saving} onClick={onClose} className={JOB_BUTTON}>Close</button></div>
+    <div className="flex items-start justify-between gap-4 border-b border-gray-200 pb-4"><div><h2 id="manual-job-title" className="text-lg font-semibold text-navy">Create Job Card</h2><p className="text-sm text-gray-500">Choose an approved Sales Order or prepare a manual production Job Card.</p></div>
+      <button type="button" aria-label="Close Create Job Card" title="Close" disabled={saving} onClick={onClose} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-gray-500 transition hover:border-gray-300 hover:bg-gray-100 hover:text-navy focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy disabled:opacity-40"><X size={18} /></button></div>
     <label className="mt-4 block text-sm">Job Card source<select className={ENTRY_INPUT} value={source} disabled={saving} onChange={e => { setSource(e.target.value as 'order' | 'manual'); setError(''); }}><option value="order">Approved Sales Order</option><option value="manual">Manual production</option></select></label>
     {source === 'order' ? <form onSubmit={submitOrder} className="mt-4 space-y-4">
       {ordersLoading && <p role="status">Loading approved Sales Orders…</p>}
       {ordersError && <p role="alert" className="text-red-700">{ordersError} <button type="button" onClick={() => void reloadOrders()} className={JOB_BUTTON}>Retry</button></p>}
       <label className="block text-sm">Sales Order<select required className={ENTRY_INPUT} value={orderId} disabled={saving || ordersLoading} onChange={e => { setOrderId(e.target.value); setError(''); }}>
         <option value="">Select approved Sales Order</option>
-        {approvedOrders.filter(order => order.items.some(item => item.fulfillmentSource === 'manufacturing')).map(order => <option key={order.id} value={order.id}>{order.orderNumber} · {order.customerName}</option>)}
+        {approvedOrders.map(order => <option key={order.id} value={order.id}>{order.orderNumber} · {order.customerName}</option>)}
       </select></label>
-      {!ordersLoading && !ordersError && !approvedOrders.some(order => order.items.some(item => item.fulfillmentSource === 'manufacturing')) && <p className="text-sm text-gray-500">No approved manufacturing Sales Orders available.</p>}
+      {!ordersLoading && !ordersError && approvedOrders.length === 0 && <p className="text-sm text-gray-500">No approved Sales Orders available.</p>}
       {selectedOrder && <div className="space-y-2 rounded border p-3"><p className="font-medium">{selectedOrder.customerName}</p>
         {selectedOrder.items.filter(item => item.fulfillmentSource === 'manufacturing').map(item => <p key={item.id} className="text-sm">{item.itemName} · {item.quantity} {item.unit}</p>)}
         {linkedCard && <p className="text-sm text-gray-600">Job Card already exists: {linkedCard.jobCardNumber}</p>}
+        {!manufacturingOrder && <p className="text-sm text-gray-600">This order has no manufacturing items. Stock items do not require a Job Card.</p>}
+        {!selectedOrder.salesOrderApproval && <p className="text-sm text-amber-700">The order is marked Approved, but its approval record is missing. Confirm approval before creating a Job Card.</p>}
       </div>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
       <div className="flex justify-end gap-2"><button type="button" onClick={onClose} disabled={saving} className={JOB_BUTTON}>Cancel</button>
-        <button type="submit" disabled={!selectedOrder || saving || ordersLoading} className={JOB_PRIMARY}>{saving ? 'Creating…' : linkedCard ? 'View Job Card' : 'Create Job Card'}</button></div>
+        <button type="submit" disabled={!selectedOrder || saving || ordersLoading || !manufacturingOrder || (!linkedCard && !selectedOrder?.salesOrderApproval)} className={JOB_PRIMARY}>{saving ? 'Creating…' : linkedCard ? 'View Job Card' : 'Create Job Card'}</button></div>
     </form> : <>
     {loading && <p role="status">Loading production models…</p>}
     {optionsError && <p role="alert">{optionsError} <button onClick={() => setAttempt(n => n + 1)} className={JOB_BUTTON}>Retry models</button></p>}
