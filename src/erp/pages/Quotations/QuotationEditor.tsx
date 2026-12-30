@@ -1,5 +1,5 @@
 import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
-import { matchesProductName, quotationProductFields, type QuotationProductEntry } from '@erp/lib/quotationProducts';
+import { matchesProductName, quotationVariantFields, quotationVariantLabel, quotationVariantName, type QuotationProductEntry, type QuotationVariant, type WipVariant } from '@erp/lib/quotationProducts';
 import { formatQuotationMoney } from '@erp/lib/quotationMoney';
 import { roundMoney } from '@erp/lib/customCosting';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
@@ -13,7 +13,7 @@ import { useCommercial } from '@erp/context/CommercialContext';
 import { useModels } from '@erp/context/ModelsContext';
 import { useCosting } from '@erp/context/CostingContext';
 import { useAuth } from '@erp/context/AuthContext';
-import { finishedGoodLabel, finishedGoodName, type FinishedGood } from '@erp/lib/finishedGoodsData';
+import { api } from '@erp/lib/api';
 import { useInventory } from '@erp/context/InventoryContext';
 import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT, SearchSelect } from '@erp/components/ui/SearchSelect';
@@ -25,25 +25,26 @@ import type { Customer } from '@erp/types';
 import { QUOTE_BUTTON } from './QuotationPrint';
 function ProductVariantSearch({ line, products, onSelect }: {
   line: QuotationLine;
-  products: FinishedGood[];
-  onSelect: (product: FinishedGood) => void;
+  products: QuotationVariant[];
+  onSelect: (product: QuotationVariant) => void;
 }) {
   const [query, setQuery] = useState<string>();
-  const selected = products.find(product => product.id === line.productId);
+  const selectedId = line.wipId ?? line.productId;
+  const selected = products.find(product => product.item.id === selectedId);
   return <div onBlur={() => setQuery(undefined)}>
     <span className="block">Product variant</span>
     <SearchSelect label="Product variant"
-      value={query ?? (selected ? finishedGoodLabel(selected) : '')}
+      value={query ?? (selected ? quotationVariantLabel(selected) : selectedId ? line.description : '')}
       options={products.map(product => ({
-        id: product.id,
-        name: finishedGoodName(product),
-        detail: finishedGoodLabel(product).slice(finishedGoodName(product).length).replace(/^ ? /, ''),
+        id: product.item.id,
+        name: quotationVariantName(product),
+        detail: `${product.kind === 'wip' ? 'Work in Progress' : 'Finished Goods'} | ${quotationVariantLabel(product)}`,
       }))}
       matchesOption={(option, text) => matchesProductName(option.name, text)}
       onChange={setQuery}
       onSelect={option => {
-        const product = products.find(item => item.id === option.id);
-        if (product && product.id !== line.productId) onSelect(product);
+        const product = products.find(item => item.item.id === option.id);
+        if (product && product.item.id !== selectedId) onSelect(product);
         setQuery(undefined);
       }}
     />
@@ -71,17 +72,31 @@ function Editor({ quotation, onSave }: { quotation: Quotation; onSave: (q: Quota
   const location = useLocation();
   const returned = location.state as QuotationProductEntry | null;
   const { user } = useAuth();
-  const entry = returned?.ownerId === user?.id && returned?.draft.id === quotation.id ? returned : null;
+  const entry = returned?.ownerId === user?.id && returned?.draft?.id === quotation.id ? returned : null;
   const [draft, setDraft] = useState(() => {
     const source = quotationWithoutLevies(structuredClone(entry?.draft ?? quotation));
     const product = entry?.product;
     if (product) source.lines = source.lines.map(line => line.id === entry.lineId
-      ? { ...line, ...quotationProductFields(line, product, source.currency) }
+      ? { ...line, ...quotationVariantFields(line, product, source.currency), type: product.kind === 'wip' ? 'custom' : 'stock' }
       : line);
     return source;
   }); const [error, setError] = useState(''); const [saved, setSaved] = useState(''); const [savePopup, setSavePopup] = useState(false);
   const { customers, prospects, company, termsTemplates, createSavedCustomer, customersLoading, customersError, reloadCustomers } = useCommercial(); const { models } = useModels(); const { submit } = useQuotations(); const { estimates } = useCosting(); const navigate = useNavigate();
-  const { finishedProducts, finishedLoading, finishedError, reloadFinished, canCreateFinishedItem } = useInventory();
+  const { finishedProducts, finishedLoading, finishedError, reloadFinished } = useInventory();
+  const [wipProducts, setWipProducts] = useState<WipVariant[]>(() => entry?.product?.kind === 'wip' ? [entry.product.item] : []);
+  const [wipError, setWipError] = useState('');
+  const [wipReload, setWipReload] = useState(0);
+  useEffect(() => {
+    if (!user || user.id.startsWith('demo-')) return;
+    const controller = new AbortController();
+    setWipError('');
+    void api.get<WipVariant[]>('/quotation-wip-products/', { signal: controller.signal })
+      .then(({ data }) => { if (!controller.signal.aborted) setWipProducts(data); })
+      .catch(error => { if (!controller.signal.aborted) setWipError(customerError(error)); });
+    return () => controller.abort();
+  }, [user?.id, wipReload]);
+  const finishedVariants = finishedProducts.map(item => ({ kind: 'finished', item } as const));
+  const commercialVariants = [...finishedVariants, ...wipProducts.map(item => ({ kind: 'wip', item } as const))];
   useEffect(() => {
     if (entry) navigate(location.pathname, { replace: true, state: null });
   }, [entry, location.pathname, navigate]);
@@ -126,9 +141,9 @@ function Editor({ quotation, onSave }: { quotation: Quotation; onSave: (q: Quota
     if(selectedLedger){setError('Link the selected Finance ledger or select a saved customer before saving the quotation.');return false;}
     setSaving(true); setError(''); setSaved('');
     try {
-      const missingVariant = draft.lines.some(line => line.type === 'custom' && !line.productId
-        && !quotation.lines.some(savedLine => savedLine.id === line.id && savedLine.type === 'custom' && !savedLine.productId));
-      if (missingVariant) throw new Error('Select a finished product variant for each new custom line.');
+      const missingVariant = draft.lines.some(line => line.type === 'custom' && !line.productId && !line.wipId
+        && !quotation.lines.some(savedLine => savedLine.id === line.id && savedLine.type === 'custom' && !savedLine.productId && !savedLine.wipId));
+      if (missingVariant) throw new Error('Select a Work in Progress or Finished Goods variant for each new custom line.');
       validateQuotation(draft, false);
       const needsCustomerSave = newCustomer || (!draft.customer.customerId && !draft.customer.prospectId && !!draft.customer.name.trim());
       const next = needsCustomerSave ? await saveNewCustomer() : draft;
@@ -164,14 +179,14 @@ function Editor({ quotation, onSave }: { quotation: Quotation; onSave: (q: Quota
       <Link to="/quotations/settings" className="underline">Prospects / company / terms settings</Link><p className="text-xs">Use Add New Customer to save a new master record. Contact edits for an existing customer apply to this quotation only.</p></Card>
     <Card className="space-y-4"><h2 className="font-semibold">Commercial items</h2>
     {finishedLoading && <p role="status">Loading Finished Goods?</p>}
-    {finishedError && <p role="alert">{finishedError} <button type="button" className="underline" onClick={() => void reloadFinished()}>Retry</button></p>}<div className="flex flex-wrap gap-3 text-sm max-w-full"><button type="button" disabled={unitsLoading} onClick={reloadUnits} className={QUOTE_BUTTON}>Refresh Units</button><Link to="/masters?section=units" className="underline">Manage Units</Link></div>{unitsLoading && <p role="status">Loading unit master…</p>}{unitsError && <p role="alert" className="text-red-700">{unitsError}</p>}{draft.lines.map((l, index) => <section key={l.id} className="space-y-3 rounded-card border p-4"><h3 className="font-medium">Item {index + 1}</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><label>Item source<select value={l.type} onChange={e => updateLine(l.id, { type: e.target.value as QuotationLine['type'], productId: undefined, modelId: undefined, modelRevision: undefined, unit: '', unitPrice: 0, description: '' }, true)} className={ENTRY_INPUT}><option value="stock">Existing Product</option><option value="custom">Customized Product</option></select></label><div className="space-y-2">
-        <ProductVariantSearch line={l} products={finishedProducts} onSelect={product => updateLine(l.id, quotationProductFields(l, product, draft.currency))} />
-        {l.type === 'custom' && <button type="button" className={QUOTE_BUTTON} disabled={finishedLoading || !canCreateFinishedItem}
+    {finishedError && <p role="alert">{finishedError} <button type="button" className="underline" onClick={() => void reloadFinished()}>Retry</button></p>}<div className="flex flex-wrap gap-3 text-sm max-w-full"><button type="button" disabled={unitsLoading} onClick={reloadUnits} className={QUOTE_BUTTON}>Refresh Units</button><Link to="/masters?section=units" className="underline">Manage Units</Link></div>{unitsLoading && <p role="status">Loading unit master…</p>}{unitsError && <p role="alert" className="text-red-700">{unitsError}</p>}{draft.lines.map((l, index) => <section key={l.id} className="space-y-3 rounded-card border p-4"><h3 className="font-medium">Item {index + 1}</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><label>Item source<select value={l.type} onChange={e => updateLine(l.id, { type: e.target.value as QuotationLine['type'], productId: undefined, wipId: undefined, modelId: undefined, modelRevision: undefined, unit: '', unitPrice: 0, description: '' }, true)} className={ENTRY_INPUT}><option value="stock">Existing Product</option><option value="custom">Customized Product</option></select></label><div className="space-y-2">
+        <ProductVariantSearch line={l} products={l.type === 'stock' ? finishedVariants : commercialVariants} onSelect={product => updateLine(l.id, quotationVariantFields(l, product, draft.currency))} />
+        {l.type === 'custom' && <button type="button" className={QUOTE_BUTTON} disabled={user?.id.startsWith('demo-')}
           onClick={() => navigate('/masters?section=items&create=finished-product', {
             state: { ownerId: user?.id ?? '', draft, lineId: l.id, newCustomer, selectedLedger, customerKey } satisfies QuotationProductEntry,
           })}>Add New Custom Product</button>}
-        {l.type === 'custom' && !finishedLoading && !canCreateFinishedItem && <p className="text-xs">Finished goods item creation permission is required.</p>}
-      </div></div><div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"><label>Quantity<NumberInput min="0.000001" step="any" value={l.quantity} onChange={e => updateLine(l.id, { quantity: parseNumericText(e.target.value) }, l.type === 'custom')} className={ENTRY_INPUT} /></label><label>Unit<select required disabled={unitsLoading} value={l.unit} onChange={e => { const unit = units.find(u => u.code === e.target.value); updateLine(l.id, { unit: unit?.code ?? '', unitId: unit?.id }, l.type === 'custom'); }} className={ENTRY_INPUT}><option value="">Select unit</option>{l.unit && !units.some(u => u.code === l.unit) && <option value={l.unit} disabled>{l.unit} (not in active unit master)</option>}{units.map(u => <option key={u.id} value={u.code} disabled={l.type === 'stock' && u.code !== finishedProducts.find(p => p.id === l.productId)?.unit}>{u.code} - {u.name}</option>)}</select>{l.type === 'stock' && <span className="text-xs">The stock variant defines its unit.</span>}</label><label>Unit price<UnitPriceInput value={l.unitPrice} onChange={price => updateLine(l.id, { unitPrice: price, manualPriceOverride: l.type === 'custom' })} /></label><div className="text-sm"><p id={`line-total-label-${l.id}`} className="mb-1">Line total ({draft.currency})</p><output aria-labelledby={`line-total-label-${l.id}`} aria-live="polite" className="block rounded-card border border-gray-200 bg-gray-50 px-3 py-2 text-right font-semibold tabular-nums text-navy">{Number.isFinite(l.quantity * l.unitPrice) ? formatQuotationMoney(roundMoney(l.quantity * l.unitPrice), draft.currency) : 'Incomplete'}</output></div></div><label className="block">Particulars / multiline description<textarea value={l.description} onChange={e => updateLine(l.id, { description: e.target.value })} className={ENTRY_INPUT} /></label><label className="block">Specifications<textarea value={l.specifications} onChange={e => updateLine(l.id, { specifications: e.target.value }, l.type === 'custom')} className={ENTRY_INPUT} /></label>
+        {l.type === 'custom' && wipError && <p role="alert">Work in Progress: {wipError} <button type="button" className="underline" onClick={() => setWipReload(value => value + 1)}>Retry</button></p>}
+      </div></div><div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-4"><label>Quantity<NumberInput min="0.000001" step="any" value={l.quantity} onChange={e => updateLine(l.id, { quantity: parseNumericText(e.target.value) }, l.type === 'custom')} className={ENTRY_INPUT} /></label><label>Unit<select required disabled={unitsLoading} value={l.unit} onChange={e => { const unit = units.find(u => u.code === e.target.value); updateLine(l.id, { unit: unit?.code ?? '', unitId: unit?.id }, l.type === 'custom'); }} className={ENTRY_INPUT}><option value="">Select unit</option>{l.unit && !units.some(u => u.code === l.unit) && <option value={l.unit} disabled>{l.unit} (not in active unit master)</option>}{units.map(u => <option key={u.id} value={u.code} disabled={l.wipId ? u.code !== l.unit : l.type === 'stock' && u.code !== finishedProducts.find(p => p.id === l.productId)?.unit}>{u.code} - {u.name}</option>)}</select>{l.type === 'stock' && <span className="text-xs">The stock variant defines its unit.</span>}</label><label>Unit price<UnitPriceInput value={l.unitPrice} onChange={price => updateLine(l.id, { unitPrice: price, manualPriceOverride: l.type === 'custom' })} /></label><div className="text-sm"><p id={`line-total-label-${l.id}`} className="mb-1">Line total ({draft.currency})</p><output aria-labelledby={`line-total-label-${l.id}`} aria-live="polite" className="block rounded-card border border-gray-200 bg-gray-50 px-3 py-2 text-right font-semibold tabular-nums text-navy">{Number.isFinite(l.quantity * l.unitPrice) ? formatQuotationMoney(roundMoney(l.quantity * l.unitPrice), draft.currency) : 'Incomplete'}</output></div></div><label className="block">Particulars / multiline description<textarea value={l.description} onChange={e => updateLine(l.id, { description: e.target.value })} className={ENTRY_INPUT} /></label><label className="block">Specifications<textarea value={l.specifications} onChange={e => updateLine(l.id, { specifications: e.target.value }, l.type === 'custom')} className={ENTRY_INPUT} /></label>
       {l.type === 'custom' && <details className="space-y-3"><summary>Production model and approved costing</summary>
       <label>Model revision<select value={`${l.modelId ?? ''}:${l.modelRevision ?? ''}`} onChange={e => {
         const model = models.find(m => `${m.id}:${m.revision}` === e.target.value);

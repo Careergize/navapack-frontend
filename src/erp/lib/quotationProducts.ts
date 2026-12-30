@@ -1,4 +1,4 @@
-import { finishedGoodLabel, type FinishedGood } from './finishedGoodsData';
+import { finishedGoodLabel, finishedGoodName, type FinishedGood } from './finishedGoodsData';
 import type { Quotation, QuotationLine } from './quotations';
 
 export interface QuotationProductEntry {
@@ -8,7 +8,31 @@ export interface QuotationProductEntry {
   newCustomer: boolean;
   customerKey: string;
   selectedLedger: string;
-  product?: FinishedGood;
+  product?: QuotationVariant;
+}
+
+export interface WipVariant {
+  id: string;
+  code: string;
+  size: string;
+  grade: string;
+  finish: string;
+  unit: string;
+  stage: string;
+}
+
+export type QuotationVariant =
+  | { kind: 'finished'; item: FinishedGood }
+  | { kind: 'wip'; item: WipVariant };
+
+export function quotationVariantLabel(variant: QuotationVariant) {
+  if (variant.kind === 'finished') return finishedGoodLabel(variant.item);
+  const { code, size, grade, finish, unit } = variant.item;
+  return [code, size, grade, finish, unit].filter(Boolean).join(' · ');
+}
+
+export function quotationVariantName(variant: QuotationVariant) {
+  return variant.kind === 'finished' ? finishedGoodName(variant.item) : variant.item.code;
 }
 
 export function matchesProductName(name: string, query: string) {
@@ -24,6 +48,7 @@ export function quotationProductFields(line: QuotationLine, product: FinishedGoo
   const useSellingPrice = currency === 'UGX' && sellingPrice != null;
   return {
     productId: product.id,
+    wipId: undefined,
     description: finishedGoodLabel(product),
     group: line.group,
     unit: product.unit,
@@ -34,5 +59,23 @@ export function quotationProductFields(line: QuotationLine, product: FinishedGoo
     led: undefined,
     ledSnapshot: undefined,
     manualPriceOverride: line.type === 'custom' && useSellingPrice,
+  };
+}
+
+export function quotationVariantFields(line: QuotationLine, variant: QuotationVariant, currency: string): Partial<QuotationLine> {
+  if (variant.kind === 'finished') return quotationProductFields(line, variant.item, currency);
+  return {
+    type: 'custom',
+    wipId: variant.item.id,
+    productId: undefined,
+    description: quotationVariantLabel(variant),
+    unit: variant.item.unit,
+    unitId: undefined,
+    unitPrice: 0,
+    estimateId: undefined,
+    estimateRevision: undefined,
+    led: undefined,
+    ledSnapshot: undefined,
+    manualPriceOverride: false,
   };
 }

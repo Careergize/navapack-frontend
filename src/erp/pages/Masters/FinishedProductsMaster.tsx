@@ -8,16 +8,17 @@ import { useUnits } from '@erp/lib/unitsApi';
 
 const TEXT_FIELDS = [
   ['name', 'Item details', 250], ['size', 'Size', 100], ['brand', 'Brand', 100],
-  ['packing_size', 'Packing', 100],
+  ['packing_size', 'Packing size', 100], ['subgroup', 'Stock group', 200], ['customer', 'Customer', 200],
 ] as const;
 
 const NUMBER_FIELDS = [
-  ['average_weight', 'Average weight (kg per unit)'], ['total_kg', 'Total weight (kg)'],
+  ['average_weight', 'Average weight (kg per unit)'], ['total_kg', 'Reference total weight (kg)'],
   ['selling_price_ugx', 'Selling price per unit (UGX)'], ['selling_price_per_kg_ugx', 'Selling price per kg (UGX)'],
 ] as const;
 
-export function FinishedProductsMaster({ fromQuotation, onReturn }: {
+export function FinishedProductsMaster({ fromQuotation, source, onReturn }: {
   fromQuotation: boolean;
+  source?: { quotationId: string; quotationLineId: string };
   onReturn: (product?: FinishedGood) => void;
 }) {
   const { finishedProducts, finishedCategories, finishedLoading, finishedError, canCreateFinishedItem, createFinishedItem } = useInventory();
@@ -36,7 +37,7 @@ export function FinishedProductsMaster({ fromQuotation, onReturn }: {
     {adding && canCreateFinishedItem ? <form className="space-y-3" onSubmit={async event => {
       event.preventDefault();
       if (pending.current) return;
-      const payload: Record<string, string> = { requestId: requestId.current, opening_date: today() };
+      const payload: Record<string, string> = { requestId: requestId.current, ...(source ?? { opening_date: today() }) };
       for (const [key, value] of new FormData(event.currentTarget)) {
         if (typeof value === 'string' && value.trim()) payload[key] = value.trim();
       }
@@ -67,8 +68,8 @@ export function FinishedProductsMaster({ fromQuotation, onReturn }: {
           <option value="">Select unit</option>
           {units.map(unit => <option key={unit.id} value={unit.code}>{unit.name} ({unit.code})</option>)}
         </select></label>
-        {NUMBER_FIELDS.map(([key, label]) => <label key={key}>{label}
-          <NumberInput name={key} min="0" step="0.000001" className={ENTRY_INPUT} />
+        {NUMBER_FIELDS.filter(([key]) => !fromQuotation || !key.startsWith('selling_price')).map(([key, label]) => <label key={key}>{label}
+          <NumberInput name={key} min={key === 'average_weight' ? "0.000001" : "0"} step="0.000001" className={ENTRY_INPUT} />
         </label>)}
       </fieldset>
       {unitsError && <p role="alert">{unitsError}</p>}
@@ -89,9 +90,9 @@ export function FinishedProductsMaster({ fromQuotation, onReturn }: {
       <summary>Finished Goods catalog ({finishedProducts.length})</summary>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead><tr>{['Item details', 'Category', 'Size', 'Brand', 'Packing', 'Unit', ...NUMBER_FIELDS.map(([, label]) => label)].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
+          <thead><tr>{['Item details', 'Category', 'Stock group', 'Customer', 'Size', 'Brand', 'Packing', 'Unit', ...NUMBER_FIELDS.map(([, label]) => label)].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
           <tbody>{finishedProducts.map(p => <tr key={p.id} className="border-t">
-            {[p.itemDetails, finishedCategories[p.category] ?? p.category, p.size, p.brand, p.packingSize, p.unit,
+            {[p.itemDetails, finishedCategories[p.category] ?? p.category, p.subgroup, p.customer, p.size, p.brand, p.packingSize, p.unit,
               p.averageWeight, p.totalKg, p.sellingPriceUgx, p.sellingPricePerKgUgx].map((value, index) =>
               <td key={index} className="p-2">{typeof value === 'number' ? value.toLocaleString('en-UG', { maximumFractionDigits: 6 }) : value ?? '?'}</td>)}
           </tr>)}</tbody>

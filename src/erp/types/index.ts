@@ -48,6 +48,7 @@ export interface SalesOrderItem {
   estimateId?: string;
   fulfillmentSource?: "stock" | "manufacturing";
   itemId?: string;
+  wipId?: string;
   itemName: string;
   quantity: number;
   unit: string;

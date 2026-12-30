@@ -1,28 +1,23 @@
+import { useUnits } from '@erp/lib/unitsApi';
+import { newWipDetails, WipProductFields, type WipDetails } from './WipProductFields';
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { WipWorkbookPreview } from './WipWorkbookPreview';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { DateInput } from '../../../components/DateInput';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { TableSearch } from '@erp/components/ui/TableSearch';
 import { useConfirmSharedSave, useRefreshSharedEntry, useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { api } from '@erp/lib/api';
 import { inventoryError } from '@erp/lib/rawInventoryApi';
 import { useInventory } from '@erp/context/InventoryContext';
-import { finishedGoodLabel } from '@erp/lib/finishedGoodsData';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 import { matchesTableSearch } from '@erp/lib/tableSearch';
 
-type Wip = {
-  id: string; code: string; size: string; customer: string; group: string; grade: string; finish: string;
-  quantity: string; unit: string; cop: string; stage: string; date: string; remarks: string; finishedProductId: string;
+type Wip = WipDetails & {
+  id: string; quantity: string; cop: string; quotationSource?: { quotationId: string };
   transfers?: { id: string; quantity: string }[];
 };
 const remaining = (row: Wip) => Math.round((Number(row.quantity) - (row.transfers ?? []).reduce((sum, move) => sum + Number(move.quantity), 0)) * 1e6) / 1e6;
-const fields = [
-  ['code', 'Product code'], ['size', 'Size'], ['customer', 'Customer / description'],
-  ['grade', 'Grade / colour'], ['finish', 'Finish'], ['unit', 'Unit'], ['stage', 'Current stage'],
-] as const;
 
 export function WorkInProgress() {
   const [rows, setRows] = useSharedEntry<Wip[]>('work-in-progress', []);
@@ -30,6 +25,7 @@ export function WorkInProgress() {
   const confirm = useConfirmSharedSave();
   const { finishedProducts, reloadFinished } = useInventory();
   const refresh = useRefreshSharedEntry();
+  const { units, error: unitError } = useUnits();
   const [transfer, setTransfer] = useState<{ row: Wip; requestId: string; quantity: string }>();
   const [notice, setNotice] = useState('');
   const [uncertain, setUncertain] = useState(false);
@@ -63,9 +59,7 @@ export function WorkInProgress() {
   }
   function add() {
     setError('');
-    setDraft({ id: crypto.randomUUID(), code: '', size: '', customer: '', group: 'Virgin', grade: '', finish: '',
-      quantity: '', unit: 'kg', cop: '', stage: 'In progress', date: new Date().toLocaleDateString('en-CA'),
-      remarks: '', finishedProductId: '' });
+    setDraft({ ...newWipDetails(), id: crypto.randomUUID(), quantity: '', cop: '' });
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -103,25 +97,13 @@ export function WorkInProgress() {
     </form>}
     {draft && <form onSubmit={save} className="space-y-3 rounded border bg-white p-4">
       <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {fields.map(([key, label]) => <label key={key}>{label}<input className={ENTRY_INPUT} maxLength={200}
-          required={['code','unit','stage'].includes(key)} readOnly={key === 'unit' && !!draft.transfers?.length} value={draft[key]}
-          onChange={event => setDraft({ ...draft, [key]: event.target.value })} /></label>)}
-        <label>Material group<select className={ENTRY_INPUT} value={draft.group} onChange={event => setDraft({ ...draft, group: event.target.value })}>
-          <option>Virgin</option><option>Reprocessed</option>
-        </select></label>
-        <label>Date<DateInput required className={ENTRY_INPUT} value={draft.date} onValueChange={date => setDraft({ ...draft, date })} /></label>
+        <WipProductFields<Wip> value={draft} onChange={setDraft} locked={!!draft.transfers?.length} finishedProducts={finishedProducts} units={units} />
         <label>Batch quantity<NumberInput min="0" step="0.000001" className={ENTRY_INPUT} readOnly={!!draft.transfers?.length} value={draft.quantity}
           onChange={event => setDraft({ ...draft, quantity: event.target.value })} /></label>
         <label>COP per unit<NumberInput min="0" step="0.000001" className={ENTRY_INPUT} value={draft.cop}
           onChange={event => setDraft({ ...draft, cop: event.target.value })} /></label>
-        <label>Finished product<select className={ENTRY_INPUT} value={draft.finishedProductId} disabled={!!draft.transfers?.length}
-          onChange={event => setDraft({ ...draft, finishedProductId: event.target.value })}>
-          <option value="">Assign later</option>
-          {finishedProducts.map(product => <option key={product.id} value={product.id}>{finishedGoodLabel(product)}</option>)}
-        </select></label>
-        <label className="sm:col-span-2">Remarks<textarea maxLength={2000} className={ENTRY_INPUT} value={draft.remarks}
-          onChange={event => setDraft({ ...draft, remarks: event.target.value })} /></label>
       </fieldset>
+      {unitError && <p role="alert">{unitError}</p>}
       <div className="flex gap-3">
         <button className="rounded bg-navy px-3 py-2 text-white" disabled={busy}>Save WIP</button>
         <button type="button" className="underline" disabled={busy} onClick={() => setDraft(undefined)}>Cancel</button>
@@ -142,6 +124,8 @@ export function WorkInProgress() {
           <td className="p-3">{row.remarks || '—'}</td>
           <td className="space-y-1 p-3"><button type="button" className="underline" disabled={!access.writable || busy || !!draft || !!transfer}
             onClick={() => { setDraft(row); window.scrollTo({ top: 0 }); }}>Edit</button>
+            {row.quotationSource && <Link to={`/quotations/${row.quotationSource.quotationId}`} className="block underline">Source quotation</Link>}
+            {row.quotationSource && !row.quantity && <p className="text-xs">Planned</p>}
             {row.quantity !== '' && <p className="text-xs">{remaining(row)} {row.unit} remaining</p>}
             {row.finishedProductId && remaining(row) > 0 && <button type="button" className="block underline" disabled={!access.writable || busy || !!draft || !!transfer}
               onClick={() => { setError(''); setTransfer({ row, requestId: crypto.randomUUID(), quantity: '' }); window.scrollTo({ top: 0 }); }}>Transfer completed quantity</button>}

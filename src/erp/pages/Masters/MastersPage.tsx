@@ -1,3 +1,4 @@
+import { QuotationProductForm } from './QuotationProductForm';
 import { FinishedProductsMaster } from './FinishedProductsMaster';
 import { useAuth } from '@erp/context/AuthContext';
 import type { QuotationProductEntry } from '@erp/lib/quotationProducts';
@@ -69,7 +70,7 @@ export function MastersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const entry = useLocation().state as QuotationProductEntry | null;
-  const quotationEntry = params.get('create') === 'finished-product' && entry?.ownerId === user?.id ? entry : null;
+  const quotationEntry = params.get('create') === 'finished-product' && entry?.draft && entry.ownerId === user?.id ? entry : null;
   const initialSection = params.get('section') as MasterKey;
   const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
@@ -124,7 +125,7 @@ export function MastersPage() {
 
   return (
     <div>{quotationEntry && <><h1 className="mb-4 text-2xl font-semibold text-navy">Masters / Items</h1>
-      <FinishedProductsMaster fromQuotation onReturn={product => navigate(
+      <QuotationProductForm entry={quotationEntry} onReturn={product => navigate(
         `/quotations/${encodeURIComponent(quotationEntry.draft.id)}/edit`,
         { replace: true, state: { ...quotationEntry, product } },
       )} /></>}
