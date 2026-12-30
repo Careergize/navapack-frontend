@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { datedProcurementMetrics, procurementEditPlan, validatePlan, type ProcurementItem } from '@erp/lib/procurement';
@@ -65,19 +66,19 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="procurement-stock" className="block font-medium text-gray-900">Stock in Store ({draft.unit})</label>
-                <input id="procurement-stock" name="stock" aria-describedby="procurement-stock-help" type="number" min="0" step="0.000001" placeholder="Enter stock quantity" className={`${field} min-h-12 border-blue-400 text-lg text-gray-900`} value={stock} onChange={e=>setStock(e.target.value)}/>
+                <NumberInput id="procurement-stock" name="stock" aria-describedby="procurement-stock-help" min="0" step="0.000001" placeholder="Enter stock quantity" className={`${field} min-h-12 border-blue-400 text-lg text-gray-900`} value={stock} onChange={e=>setStock(e.target.value)}/>
                 <p id="procurement-stock-help" className="mt-1 text-xs text-gray-600">New plans prefill from Raw Material for your review. Saved plans keep the stock you entered until you update it manually. Consumption figures never reduce this balance. Blank means unknown.</p>
               </div>
               <label className="block font-medium text-gray-900">Stock date<DateInput required max={today()} className={field} value={stockDate} onValueChange={dateValue => setStockDate(dateValue)}/></label>
             </div>
           </section>
-          <label>Daily Consumption ({draft.unit})<input required type="number" min="0" step="0.000001" className={field} value={daily} onChange={e=>{basis.current='daily';setDaily(e.target.value);setMonthly(e.target.value===''?'':numberText(Number(e.target.value)*Number(days)));}}/></label>
-          <label>Monthly Consumption ({draft.unit})<input required type="number" min="0" step="0.000001" className={field} value={monthly} onChange={e=>{basis.current='monthly';setMonthly(e.target.value);setDaily(e.target.value===''?'':numberText(Number(e.target.value)/Number(days)));}}/></label>
-          <label>Consumption days per month<input required type="number" min="1" max="31" step="1" className={field} value={days} onChange={e=>{setDays(e.target.value);if(basis.current==='daily')setMonthly(numberText(Number(daily)*Number(e.target.value)));else setDaily(numberText(Number(monthly)/Number(e.target.value)));}}/></label>
+          <label>Daily Consumption ({draft.unit})<NumberInput required min="0" step="0.000001" className={field} value={daily} onChange={e=>{basis.current='daily';setDaily(e.target.value);setMonthly(e.target.value===''?'':numberText(Number(e.target.value)*Number(days)));}}/></label>
+          <label>Monthly Consumption ({draft.unit})<NumberInput required min="0" step="0.000001" className={field} value={monthly} onChange={e=>{basis.current='monthly';setMonthly(e.target.value);setDaily(e.target.value===''?'':numberText(Number(e.target.value)/Number(days)));}}/></label>
+          <label>Consumption days per month<NumberInput required min="1" max="31" step="1" className={field} value={days} onChange={e=>{setDays(e.target.value);if(basis.current==='daily')setMonthly(numberText(Number(daily)*Number(e.target.value)));else setDaily(numberText(Number(monthly)/Number(e.target.value)));}}/></label>
           <label>Remaining stock on {date}<input readOnly className={`${field} bg-gray-50`} value={display(preview?.stock??null)}/></label>
           <label>Number of days covered<input readOnly className={`${field} bg-gray-50`} value={preview?.coverage===null||!preview?'Not available':display(preview.coverage)}/></label>
           <label>Stock upto<input readOnly className={`${field} bg-gray-50`} value={preview?.stockUpto??'Not available'}/></label>
-          <label>Next Order Cycle (days)<input required type="number" min="0" max="3650" step="1" className={field} value={lead} onChange={e=>setLead(e.target.value)}/><span className="text-xs text-gray-500">75 days each cycle by default.</span></label>
+          <label>Next Order Cycle (days)<NumberInput required min="0" max="3650" step="1" className={field} value={lead} onChange={e=>setLead(e.target.value)}/><span className="text-xs text-gray-500">75 days each cycle by default.</span></label>
           <label>Next order date<input readOnly className={`${field} bg-gray-50`} value={preview?.reorder??'Not available'}/></label>
           <label className="sm:col-span-2">Comment<textarea className={field} maxLength={5000} rows={2} value={draft.comment} onChange={e=>setDraft({...draft,comment:e.target.value})}/></label>
         </div>
@@ -86,7 +87,7 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
         {draft.deliveries.map((d,i)=><div className="grid gap-2 sm:grid-cols-4" key={d.id}>
           <label className="text-sm">Supplier<input required className={field} maxLength={250} value={d.supplier} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,supplier:e.target.value}:x)})}/></label>
           <label className="text-sm">Arrival date<DateInput required className={field} value={d.date} onValueChange={dateValue => setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,date:dateValue}:x)})}/></label>
-          <label className="text-sm">Quantity ({draft.unit})<input required className={field} type="number" min="0.000001" step="0.000001" value={d.quantity} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x)})}/></label>
+          <label className="text-sm">Quantity ({draft.unit})<NumberInput required className={field} min="0.000001" step="0.000001" value={d.quantity} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x)})}/></label>
           <button type="button" className="self-end py-2 text-red-700" onClick={()=>setDraft({...draft,deliveries:draft.deliveries.filter(x=>x.id!==d.id)})}>Remove</button>
         </div>)}
         <button type="button" className="text-navy underline" onClick={()=>setDraft({...draft,deliveries:[...draft.deliveries,{id:crypto.randomUUID(),supplier:'',date:'',quantity:0}]})}>Add delivery</button>

@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -115,8 +116,8 @@ export function RecycledMaterials() {
       {rateForm && <form aria-label="Monthly bag option" onSubmit={e => void saveRate(e)} className="mt-4 space-y-3"><fieldset disabled={busy || pending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">Rate month<input className={INPUT} type="month" required value={rateForm.month} onChange={e => setRateForm({ ...rateForm, month: e.target.value })} /></label>
         <label className="text-sm">Material<select className={INPUT} value={rateForm.material} onChange={e => setRateForm({ ...rateForm, material: e.target.value })}>{materials.map(m => <option key={m}>{m}</option>)}</select></label>
-        <label className="text-sm">kg per bag<input className={INPUT} type="number" required min="0.001" max="1000000000" step="0.001" value={rateForm.kgPerBag} onChange={e => setRateForm({ ...rateForm, kgPerBag: e.target.value })} /></label>
-        <label className="text-sm">Price per kg<input className={INPUT} type="number" required min="0" max="1000000000" step="0.0001" value={rateForm.pricePerKg} onChange={e => setRateForm({ ...rateForm, pricePerKg: e.target.value })} /></label>
+        <label className="text-sm">kg per bag<NumberInput className={INPUT} required min="0.001" max="1000000000" step="0.001" value={rateForm.kgPerBag} onChange={e => setRateForm({ ...rateForm, kgPerBag: e.target.value })} /></label>
+        <label className="text-sm">Price per kg<NumberInput className={INPUT} required min="0" max="1000000000" step="0.0001" value={rateForm.pricePerKg} onChange={e => setRateForm({ ...rateForm, pricePerKg: e.target.value })} /></label>
         <label className="text-sm">Currency<select className={INPUT} value={rateForm.currency} onChange={e => setRateForm({ ...rateForm, currency: e.target.value })}>{['UGX','USD','NGN','GHS','ZAR'].map(c => <option key={c}>{c}</option>)}</select></label>
       </fieldset><div className="flex gap-3"><button className={BUTTON} disabled={busy || pending}>Save monthly option</button><button type="button" className={BUTTON} disabled={busy || pending} onClick={() => setRateForm(null)}>Cancel</button></div></form>}
     </Card>}
@@ -128,9 +129,9 @@ export function RecycledMaterials() {
       <label className="text-sm">Recycled material<select className={INPUT} value={form.material} onChange={e => update('material', e.target.value)}>{materials.map(m => <option key={m}>{m}</option>)}</select></label>
       <label className="text-sm">Supplier<input className={INPUT} maxLength={200} value={form.supplier} onChange={e => update('supplier', e.target.value)} /></label>
       <label className="text-sm">Monthly bag rate<select className={INPUT} value={rates.find(r => r.month === form.date.slice(0,7) && r.material === form.material && Number(r.kgPerBag) === Number(form.kgPerBag) && r.currency === form.currency && r.pricePerKg === form.pricePerKg)?.id ?? ''} onChange={e => { const rate = rates.find(r => r.id === e.target.value); if (rate) setForm({ ...form, kgPerBag: rate.kgPerBag, pricePerKg: rate.pricePerKg, currency: rate.currency }); }}><option value="">Select a saved option</option>{rates.filter(r => r.month === form.date.slice(0,7) && r.material === form.material).map(r => <option key={r.id} value={r.id}>{r.kgPerBag} kg bag · {r.currency} {r.pricePerKg}/kg</option>)}</select></label>
-      <label className="text-sm">kg per bag<input className={INPUT} type="number" required min="0.001" max="1000000000" step="0.001" value={form.kgPerBag} onChange={e => update('kgPerBag', e.target.value)} /></label>
-      <label className="text-sm">Number of bags<input className={INPUT} type="number" required min="1" max="1000000000" step="1" value={form.bags} onChange={e => update('bags', e.target.value)} /></label>
-      <label className="text-sm">Price per kg<input className={INPUT} type="number" required min="0" max="1000000000" step="0.0001" value={form.pricePerKg} onChange={e => update('pricePerKg', e.target.value)} /></label>
+      <label className="text-sm">kg per bag<NumberInput className={INPUT} required min="0.001" max="1000000000" step="0.001" value={form.kgPerBag} onChange={e => update('kgPerBag', e.target.value)} /></label>
+      <label className="text-sm">Number of bags<NumberInput className={INPUT} required min="1" max="1000000000" step="1" value={form.bags} onChange={e => update('bags', e.target.value)} /></label>
+      <label className="text-sm">Price per kg<NumberInput className={INPUT} required min="0" max="1000000000" step="0.0001" value={form.pricePerKg} onChange={e => update('pricePerKg', e.target.value)} /></label>
       <label className="text-sm">Currency<select className={INPUT} required value={form.currency} onChange={e => update('currency', e.target.value)}><option value="">Select currency</option>{['UGX','USD','NGN','GHS','ZAR'].map(c => <option key={c}>{c}</option>)}</select></label>
       <label className="text-sm">Notes<textarea className={INPUT} maxLength={1000} value={form.notes} onChange={e => update('notes', e.target.value)} /></label>
       {editing && <><label className="text-sm">Status<select className={INPUT} value={form.status} onChange={e => update('status', e.target.value)}><option>Active</option><option>Voided</option></select></label><label className="text-sm sm:col-span-2">Correction / void reason<textarea className={INPUT} required maxLength={500} value={form.correctionReason} onChange={e => update('correctionReason', e.target.value)} /></label></>}

@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { DateInput } from '../../components/DateInput';
@@ -53,7 +54,7 @@ function MaterialEditor({ items, rows, change, planned }: {
       ] : [];
       return <div key={itemKey(row)} className="space-y-2 border-b pb-3"><div className="flex flex-wrap items-center gap-3">
         <span className="min-w-48 flex-1">{row.code} · {row.name}<small className="block text-slate-600">{row.kind}{plan && ' · Planned ' + Number(plan.planned) + ' ' + row.unit}</small></span>
-        <label>{planned ? 'Used' : 'Quantity'} <input required aria-label={'Quantity for ' + row.name} className={field + ' w-24'} type="number"
+        <label>{planned ? 'Used' : 'Quantity'} <NumberInput required aria-label={'Quantity for ' + row.name} className={field + ' w-24'}
           min={planned ? 0 : 0.000001} step="0.000001" value={row.quantity}
           onChange={e => change(rows.map((r, i) => i === index ? { ...r, quantity: e.target.value } : r))} /> {row.unit}</label>
         {!plan && <button type="button" className={button} onClick={() => change(rows.filter((_, i) => i !== index))}>Remove</button>}

@@ -1,3 +1,4 @@
+import { NumberInput } from '../erp/components/ui/NumberInput';
 import { CalendarDays } from 'lucide-react';
 import styles from './DateInput.module.css';
 import React, { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
@@ -21,7 +22,8 @@ export function FormInput({ type, value, defaultValue, onValueChange, ...props }
       defaultValue={defaultValue === undefined ? undefined : String(defaultValue)}
       onValueChange={onValueChange} />;
   }
-  return <input {...props} type={type} value={value} defaultValue={defaultValue}
+  const Input = type === 'number' ? NumberInput : 'input';
+  return <Input {...props} type={type} value={value} defaultValue={defaultValue}
     onChange={onValueChange ? event => onValueChange(event.target.value) : undefined} />;
 }
 

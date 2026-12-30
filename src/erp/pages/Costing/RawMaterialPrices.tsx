@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useState, type FormEvent } from 'react';
 import { Card } from '@erp/components/ui/Card';
 import { useSharedEntry, useSharedEntryAccess, useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
@@ -51,9 +52,9 @@ export function RawMaterialPrices({ onCreated }: { onCreated?: (id: string) => v
       <form onSubmit={save} className="mt-4">
         <fieldset disabled={!access.writable || saving} className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
           <label className="text-sm">Row Labels<input required value={label} onChange={e => setLabel(e.target.value)} className={inputClass} /></label>
-          <label className="text-sm">Price per Bag<input required type="number" min="0" step="any" value={price} onChange={e => setPrice(e.target.value)} className={inputClass} /></label>
+          <label className="text-sm">Price per Bag<NumberInput required min="0" step="any" value={price} onChange={e => setPrice(e.target.value)} className={inputClass} /></label>
           {([['weight', 'Bag weight (kg)'], ['vat', 'VAT (%, optional)'], ['ledt', 'LEDT (UGX/kg, optional)']] as const)
-            .map(([key, title]) => <label key={key} className="text-sm">{title}<input type="number" min="0" step="any"
+            .map(([key, title]) => <label key={key} className="text-sm">{title}<NumberInput min="0" step="any"
               required={key === 'weight'} value={values[key]} onChange={event => setInputs({ ...values, [key]: event.target.value })}
               className={inputClass} /></label>)}
           <button type="submit" className="rounded-card bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-60">{saving ? 'Saving…' : editing ? 'Update RM price' : 'Add RM price'}</button>

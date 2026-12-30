@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useState } from 'react';
 import { DateInput } from '../../../components/DateInput';
 import { useAuth } from '@erp/context/AuthContext';
@@ -26,7 +27,7 @@ export function ExchangeRatesManager() {
       try { await refresh('exchange-rates'); setRates(rows => [...rows, { id: crypto.randomUUID(), currency: 'USD', targetCurrency: 'UGX', rate: Number(rate), date, enteredBy: user?.name ?? '' }]); await confirm(); setRate(''); setNotice('USD exchange rate saved.'); }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to save the rate.'); } finally { setBusy(false); }
     }}>
-      <label>1 USD in UGX<input required type="number" min="0.000001" step="any" value={rate} onChange={e => setRate(e.target.value)} disabled={!access.writable || busy} className={ENTRY_INPUT}/></label>
+      <label>1 USD in UGX<NumberInput required min="0.000001" step="any" value={rate} onChange={e => setRate(e.target.value)} disabled={!access.writable || busy} className={ENTRY_INPUT}/></label>
       <label>Effective date<DateInput required value={date} onValueChange={setDate} disabled={!access.writable || busy} className={ENTRY_INPUT}/></label>
       <button disabled={!access.writable || busy} className="rounded border px-4 py-2">{busy ? 'Saving…' : 'Save USD rate'}</button>
     </form>

@@ -1,3 +1,4 @@
+import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
 import { useId, useState } from 'react';
 import { useQuality } from '@erp/context/QualityContext';
 import { useModels } from '@erp/context/ModelsContext';
@@ -48,7 +49,7 @@ export function RoutingFields({ stages, onChange, readOnly = false }: { stages: 
             <label className="text-sm text-gray-600">Process name<input aria-label={`Process name step ${index + 1}`} className={ENTRY_INPUT} value={step.name} onChange={event => edit(step.id, { name: event.target.value, processId: undefined, machineId: undefined, machine: '' })} /></label>
             <label className="text-sm text-gray-600">Department name<input list={`${prefix}-departments`} className={ENTRY_INPUT} value={step.department} onChange={event => edit(step.id, selectStepDepartment(step, event.target.value))} /></label>
             <label className="text-sm text-gray-600">Machine name (optional)<input className={ENTRY_INPUT} value={step.machine ?? ''} onChange={event => edit(step.id, { machine: event.target.value, machineId: undefined })} /></label>
-            {(['expectedInput', 'expectedOutput'] as const).map(key => <label key={key} className="text-sm text-gray-600">{key === 'expectedInput' ? 'Planned input quantity' : 'Planned output quantity'}<input type="number" min="0" step="any" value={step[key] ?? ''} onChange={event => edit(step.id, { [key]: event.target.value === '' ? undefined : event.target.valueAsNumber })} className={ENTRY_INPUT} /></label>)}
+            {(['expectedInput', 'expectedOutput'] as const).map(key => <label key={key} className="text-sm text-gray-600">{key === 'expectedInput' ? 'Planned input quantity' : 'Planned output quantity'}<NumberInput min="0" step="any" value={step[key] ?? ''} onChange={event => edit(step.id, { [key]: event.target.value === '' ? undefined : parseNumericText(event.target.value) })} className={ENTRY_INPUT} /></label>)}
             <label className="text-sm text-gray-600">Instructions<textarea className={ENTRY_INPUT} value={step.instructions ?? ''} onChange={event => edit(step.id, { instructions: event.target.value })} /></label>
           </div>
           <div className="mt-3 flex flex-wrap gap-3 text-sm">{templates.filter(t => t.category === 'production' && t.active && !templates.some(n => n.id === t.id && n.revision > t.revision)).map(template => <label key={template.id}><input type="checkbox" checked={step.qcTemplateIds?.includes(template.id) ?? false} onChange={event => edit(step.id, { qcTemplateIds: event.target.checked ? [...(step.qcTemplateIds ?? []), template.id] : (step.qcTemplateIds ?? []).filter(id => id !== template.id) })} /> QC: {template.name}</label>)}</div>

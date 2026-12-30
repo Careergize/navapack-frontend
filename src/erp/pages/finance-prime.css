@@ -84,7 +84,7 @@
 .prime-accounting-picker>.prime-picker-heading { position:sticky; top:0; color:white; background:#2c67a5; padding:4px 7px; z-index:1; }
 .prime-accounting-picker li { min-height:22px; padding:3px 8px; cursor:pointer; }
 .prime-accounting-picker li[aria-selected=true] { background:#ffca32; }
-#finance-workspace.finance-gold .gold-voucher-receipt{background:#f2fbff;}.prime-cash-account{padding:24px 0 3px;}.prime-cash-account>.gold-current-balance{margin:0 0 0 129px;}.prime-single-entry{flex:1;min-height:300px;}.prime-single-entry td:first-child{width:85%;}.prime-single-entry td:last-child{width:15%;text-align:right;}.prime-single-entry input[type=number]{text-align:right;}.prime-single-entry thead th{background:transparent!important;}.prime-single-entry .gold-current-balance{margin-left:35px;}.prime-single-entry tfoot{border-top:1px solid #bbb;}
+#finance-workspace.finance-gold .gold-voucher-receipt{background:#f2fbff;}.prime-cash-account{padding:24px 0 3px;}.prime-cash-account>.gold-current-balance{margin:0 0 0 129px;}.prime-single-entry{flex:1;min-height:300px;}.prime-single-entry td:first-child{width:85%;}.prime-single-entry td:last-child{width:15%;text-align:right;}.prime-single-entry input[data-numeric-input]{text-align:right;}.prime-single-entry thead th{background:transparent!important;}.prime-single-entry .gold-current-balance{margin-left:35px;}.prime-single-entry tfoot{border-top:1px solid #bbb;}
 .prime-voucher-fields-dialog{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 0;}
 .prime-voucher-fields-dialog label{display:grid;grid-template-columns:minmax(120px,42%) minmax(0,1fr);align-items:center;gap:8px;}
 .prime-voucher-fields-dialog label input{width:100%;}

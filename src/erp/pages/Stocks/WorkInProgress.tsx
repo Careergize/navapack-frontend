@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { WipWorkbookPreview } from './WipWorkbookPreview';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -94,7 +95,7 @@ export function WorkInProgress() {
     {transfer && <form className="space-y-3 rounded border bg-white p-4" onSubmit={postTransfer}>
       <h2 className="font-semibold">Transfer completed stock · {transfer.row.code}</h2>
       <p>{remaining(transfer.row)} {transfer.row.unit} remaining in this batch.</p>
-      <label>Completed quantity<input required type="number" min="0.000001" max={remaining(transfer.row)} step="0.000001"
+      <label>Completed quantity<NumberInput required min="0.000001" max={remaining(transfer.row)} step="0.000001"
         className={ENTRY_INPUT} readOnly={uncertain} disabled={busy} value={transfer.quantity} onChange={event => setTransfer({ ...transfer, quantity: event.target.value })} /></label>
       <button className="rounded bg-navy px-3 py-2 text-white" disabled={busy}>{uncertain ? 'Retry same transfer' : 'Transfer to Finished Goods'}</button>
       <button type="button" className="ml-3 underline" disabled={busy || uncertain} onClick={() => setTransfer(undefined)}>Cancel</button>
@@ -109,9 +110,9 @@ export function WorkInProgress() {
           <option>Virgin</option><option>Reprocessed</option>
         </select></label>
         <label>Date<DateInput required className={ENTRY_INPUT} value={draft.date} onValueChange={date => setDraft({ ...draft, date })} /></label>
-        <label>Batch quantity<input type="number" min="0" step="0.000001" className={ENTRY_INPUT} readOnly={!!draft.transfers?.length} value={draft.quantity}
+        <label>Batch quantity<NumberInput min="0" step="0.000001" className={ENTRY_INPUT} readOnly={!!draft.transfers?.length} value={draft.quantity}
           onChange={event => setDraft({ ...draft, quantity: event.target.value })} /></label>
-        <label>COP per unit<input type="number" min="0" step="0.000001" className={ENTRY_INPUT} value={draft.cop}
+        <label>COP per unit<NumberInput min="0" step="0.000001" className={ENTRY_INPUT} value={draft.cop}
           onChange={event => setDraft({ ...draft, cop: event.target.value })} /></label>
         <label>Finished product<select className={ENTRY_INPUT} value={draft.finishedProductId} disabled={!!draft.transfers?.length}
           onChange={event => setDraft({ ...draft, finishedProductId: event.target.value })}>

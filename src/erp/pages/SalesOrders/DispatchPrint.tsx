@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useCommercial } from '@erp/context/CommercialContext';
@@ -41,14 +42,14 @@ export function DispatchPrint() {
     </div>
     {!invoice && <div className="print:hidden flex flex-wrap items-end gap-3 rounded border p-3 text-sm">
       <label>{vatEnabled && inclusive ? 'VAT-inclusive amount' : 'Amount'} ({currency})
-        <input className="block rounded border px-2 py-1" type="number" min="0" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} />
+        <NumberInput className="block rounded border px-2 py-1" min="0" step="0.01" value={amount} onChange={event => setAmount(event.target.value)} />
       </label>
       <label><input type="checkbox" checked={vatEnabled} onChange={event => setVatEnabled(event.target.checked)} /> Enable VAT</label>
       {vatEnabled && <>
         <label>Amount entered<select className="block rounded border px-2 py-1" value={inclusive ? 'gross' : 'net'} onChange={event => setInclusive(event.target.value === 'gross')}>
           <option value="net">Before VAT</option><option value="gross">VAT included</option>
         </select></label>
-        <label>VAT rate (%)<input className="block rounded border px-2 py-1" type="number" min="0" max="100" step="any" value={rate} onChange={event => setRate(event.target.value)} /></label>
+        <label>VAT rate (%)<NumberInput className="block rounded border px-2 py-1" min="0" max="100" step="any" value={rate} onChange={event => setRate(event.target.value)} /></label>
       </>}
       {invalid && <p role="alert">Enter a valid amount{vatEnabled ? ' and VAT rate' : ''} before printing.</p>}
     </div>}

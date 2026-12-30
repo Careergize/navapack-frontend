@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
 import { financeErrorMessage } from '@erp/lib/financeApiErrors';
@@ -113,7 +114,7 @@ export function PrimeStockMasters({initialKind,initialCreate=false,companyName,m
   });
   useEffect(()=>{list.current?.querySelector('[data-selected="true"]')?.scrollIntoView({block:'nearest'});},[selected,kind]);
   const input=(label:string,key:'name'|'alias'|'formalName'|'jobWorker'|'sku'|'reorder'|'dutyRate'|'sourceReference'|'openingQuantity'|'openingRate'|'openingBatch'|'openingSerial',numeric=false,disabled=false)=>
-    <label className="ps-field">{label}<input autoFocus={key==='name'} value={fields[key]} required={key==='name'} disabled={disabled}
+    <label className="ps-field">{label}<NumberInput autoFocus={key==='name'} value={fields[key]} required={key==='name'} disabled={disabled}
       type={numeric?'number':'text'} min={numeric?'0':undefined} step={numeric?'0.000001':undefined}
       onChange={e=>set(key,e.target.value)}/></label>;
   const select=(label:string,key:'parent'|'unit'|'group'|'category',type:string,required=false)=>
@@ -166,8 +167,8 @@ export function PrimeStockMasters({initialKind,initialCreate=false,companyName,m
             <label className="ps-check"><input type="checkbox" checked={fields.serialised} disabled={Boolean(currentProduct?.hasMovements)} onChange={e=>set('serialised',e.target.checked)}/> Serial number required</label></>}
           </>:<>{kind!=='unit'&&select('Under','parent',kind)}{kind==='unit'&&input('Formal name','formalName')}{kind==='godown'&&input('Job worker','jobWorker')}</>}
         </div>{kind==='items'&&<div className="ps-secondary"><b>Statutory Details</b>{input('Rate of Duty (eg 5)','dutyRate',true)}</div>}</div>
-        {kind==='items'&&<div className="ps-opening" aria-label={'Opening balance in '+currency}><div className="ps-opening-grid"><span>Opening Balance</span><label>Quantity<input aria-label="Opening quantity" type="number" min="0" step="0.000001" disabled={openingLocked} value={fields.openingQuantity} onChange={e=>set('openingQuantity',e.target.value)}/></label>
-          <label>Rate<input aria-label="Opening rate" type="number" min="0" step="0.000001" disabled={openingLocked} value={fields.openingRate} onChange={e=>set('openingRate',e.target.value)}/></label>
+        {kind==='items'&&<div className="ps-opening" aria-label={'Opening balance in '+currency}><div className="ps-opening-grid"><span>Opening Balance</span><label>Quantity<NumberInput aria-label="Opening quantity" min="0" step="0.000001" disabled={openingLocked} value={fields.openingQuantity} onChange={e=>set('openingQuantity',e.target.value)}/></label>
+          <label>Rate<NumberInput aria-label="Opening rate" min="0" step="0.000001" disabled={openingLocked} value={fields.openingRate} onChange={e=>set('openingRate',e.target.value)}/></label>
           <label>Per<input aria-label="Rate unit" readOnly value={unitName}/></label><label>Value<output>{openingLocked&&currentProduct?.openingValue?Number(currentProduct.openingValue).toLocaleString(undefined,{minimumFractionDigits:2}):(Number(fields.openingQuantity||0)*Number(fields.openingRate||0)).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}</output></label></div>
           {!openingLocked&&fields.batchRequired&&input('Opening batch','openingBatch')}{!openingLocked&&fields.serialised&&input('Opening serial','openingSerial')}
           {openingLocked&&<small>Posted balances are retained. Use a stock journal for adjustments.</small>}</div>}

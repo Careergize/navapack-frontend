@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useRef, useState } from 'react';
 import { useInventory } from '@erp/context/InventoryContext';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
@@ -67,7 +68,7 @@ export function FinishedProductsMaster({ fromQuotation, onReturn }: {
           {units.map(unit => <option key={unit.id} value={unit.code}>{unit.name} ({unit.code})</option>)}
         </select></label>
         {NUMBER_FIELDS.map(([key, label]) => <label key={key}>{label}
-          <input type="number" name={key} min="0" step="0.000001" className={ENTRY_INPUT} />
+          <NumberInput name={key} min="0" step="0.000001" className={ENTRY_INPUT} />
         </label>)}
       </fieldset>
       {unitsError && <p role="alert">{unitsError}</p>}

@@ -54,8 +54,6 @@
 .ps-opening-grid { display:grid; grid-template-columns:1.5fr 1fr 1fr .55fr 1.2fr; gap:4px; align-items:end; }
 .ps-opening-grid label { display:flex; flex-direction:column; text-align:right; min-width:0; }
 .ps-opening-grid :is(input,output) { text-align:right; width:100%; }
-.ps-screen input[type=number] { appearance:textfield; }
-.ps-screen input[type=number]::-webkit-inner-spin-button,.ps-screen input[type=number]::-webkit-outer-spin-button { appearance:none; margin:0; }
 .ps-opening small { display:block; color:#555; margin-top:5px; }
 .ps-form-actions { position:fixed; bottom:0; left:0; right:var(--ps-side); display:flex; gap:5px; padding:3px 5px; background:#d4eaf8; border-top:1px solid #afc4d1; min-height:28px; }
 .ps-form-actions button { min-width:130px; }

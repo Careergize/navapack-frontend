@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -113,7 +114,7 @@ export function FinishedMovementCorrection({ productId, label, movements, onClos
             <DateInput required className={ENTRY_INPUT} value={date} onValueChange={setDate} />
           </label>
           <label className="block text-sm">Correct quantity ({movement.unit})
-            <input type="number" min="0.000001" step="0.000001" required className={ENTRY_INPUT} value={quantity}
+            <NumberInput min="0.000001" step="0.000001" required className={ENTRY_INPUT} value={quantity}
               onChange={event => setQuantity(event.target.value)} />
           </label>
           <label className="block text-sm">Reason for correction

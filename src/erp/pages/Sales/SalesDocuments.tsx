@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -40,7 +41,7 @@ export function ReturnEditor({id,onClose}:{id?:string;onClose:()=>void}){
       <SalesField label="Batch Number"><input className={ENTRY_INPUT} readOnly value={line?.batch||'Not supplied on original invoice'}/></SalesField>
       <SalesField label="Original Sold Quantity"><input className={ENTRY_INPUT} readOnly value={line?.quantity??''}/></SalesField>
       <SalesField label="Previously Returned Quantity (approved)"><input className={ENTRY_INPUT} readOnly value={line?prior:''}/></SalesField>
-      <SalesField label="Return Quantity *"><input className={ENTRY_INPUT} type="number" required min="0.000001" step="0.000001" max={line?Math.max(0,line.quantity-prior):undefined} value={draft.quantity} onChange={e=>setDraft(d=>({...d,quantity:e.target.value}))}/></SalesField>
+      <SalesField label="Return Quantity *"><NumberInput className={ENTRY_INPUT} required min="0.000001" step="0.000001" max={line?Math.max(0,line.quantity-prior):undefined} value={draft.quantity} onChange={e=>setDraft(d=>({...d,quantity:e.target.value}))}/></SalesField>
       <SalesField label="Original Unit"><input className={ENTRY_INPUT} readOnly value={line?.unit||''}/></SalesField>
       <SalesField label="Original Unit Price"><input className={ENTRY_INPUT} readOnly value={line?`${invoice?.currency} ${line.unitPrice}`:''}/></SalesField>
       <SalesField label="Return Amount (tax inclusive)"><input className={ENTRY_INPUT} readOnly value={calculated?`${invoice?.currency} ${money(calculated.total)}`:''}/></SalesField>

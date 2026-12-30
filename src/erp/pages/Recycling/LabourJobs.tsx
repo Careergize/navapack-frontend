@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -127,7 +128,7 @@ export function LabourJobs() {
     <div>
     {form && <Card><form aria-label="Labour job entry" onSubmit={e => void save(e)} className="space-y-4"><h3>{editing ? 'Correct / void entry' : 'New labour job entry'}</h3><fieldset disabled={busy || pending} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><label>Date<DateInput className={INPUT}  required value={form.date} onValueChange={dateValue => update('date',dateValue)} /></label><label>Movement<select className={INPUT} value={form.direction} onChange={e => update('direction',e.target.value)}>{DIRECTIONS.map(v => <option key={v} value={v}>Material {v}</option>)}</select></label>
     {(['customer','material','color'] as const).map(k => <label key={k}>{k === 'customer' ? 'Customer' : k === 'material' ? 'Material type' : 'Colour'}<input className={INPUT} list={`labour-${k}-choices`} required maxLength={200} value={form[k]} onChange={e => update(k,e.target.value)} /></label>)}
-    <label>Quantity (kg)<input className={INPUT} required type="number" min="0.001" step="0.001" max="1000000000" value={form.quantity} onChange={e => update('quantity',e.target.value)} /></label><label>Notes<textarea className={INPUT} maxLength={1000} value={form.notes} onChange={e => update('notes',e.target.value)} /></label>
+    <label>Quantity (kg)<NumberInput className={INPUT} required min="0.001" step="0.001" max="1000000000" value={form.quantity} onChange={e => update('quantity',e.target.value)} /></label><label>Notes<textarea className={INPUT} maxLength={1000} value={form.notes} onChange={e => update('notes',e.target.value)} /></label>
     {editing && <><label>Status<select className={INPUT} value={form.status} onChange={e => update('status',e.target.value)}><option>Active</option><option>Voided</option></select></label><label>Correction / void reason<textarea className={INPUT} required maxLength={500} value={form.correctionReason} onChange={e => update('correctionReason',e.target.value)} /></label></>}
     </fieldset><button className={BUTTON} disabled={busy || pending} type="submit">{busy ? 'Saving…' : 'Save entry'}</button> <button className={BUTTON} disabled={busy || pending} type="button" onClick={() => setForm(null)}>Cancel</button></form></Card>}
     </div><Card><h3 className="font-semibold text-navy">Materials &amp; colours</h3><p className="mt-2 text-sm text-gray-500">Add reusable options here, then choose them in the entry form.</p>

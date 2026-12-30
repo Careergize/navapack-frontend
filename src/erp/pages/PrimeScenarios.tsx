@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '@erp/lib/api';
@@ -112,7 +113,7 @@ export function PrimeScenarios({company,companyId,accounts,fiscalMonth,start,end
         <div className="scenario-lines">{journal.lines.map((l,i)=><div key={i}>
           <select aria-label="Ledger" required value={l.account} onChange={e=>updateLine(i,'account',e.target.value)}><option value="">Select ledger</option>
             {accounts.filter(a=>!a.control).map(a=><option key={a.code} value={a.code}>{a.name}</option>)}</select>
-          {(['debit','credit'] as const).map(f=><input key={f} aria-label={f} placeholder={f} type="number" min="0" step="0.01" value={l[f]} onChange={e=>updateLine(i,f,e.target.value)}/>)}
+          {(['debit','credit'] as const).map(f=><NumberInput key={f} aria-label={f} placeholder={f} min="0" step="0.01" value={l[f]} onChange={e=>updateLine(i,f,e.target.value)}/>)}
           <button type="button" disabled={journal.lines.length<=2} onClick={()=>setJournal({...journal,lines:journal.lines.filter((_,n)=>n!==i)})}>×</button>
         </div>)}</div>
         <button className="scenario-add" type="button" onClick={()=>setJournal({...journal,lines:[...journal.lines,blankLine()]})}>Add line</button>

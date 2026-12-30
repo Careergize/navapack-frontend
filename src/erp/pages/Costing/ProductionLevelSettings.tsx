@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useState, type FormEvent } from 'react';
 import { Card } from '@erp/components/ui/Card';
 import { useSharedEntry, useSharedEntryAccess, useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
@@ -30,7 +31,7 @@ export function ProductionLevelSettings() {
     {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
     {saved && <p role="status" className="mt-2 text-sm text-green-700">Production level rates saved.</p>}
     <form onSubmit={save} className="mt-3"><fieldset disabled={!access.writable || saving} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {productionLevels.map(level => <label key={level.id} className="text-sm">{level.label} (UGX/kg)<input required type="number" min="0" step="any" className="mt-1 block w-full rounded-card border border-gray-200 px-3 py-2 text-sm" value={draft?.[level.id] ?? String(rates?.[level.id] ?? level.initialRate)} onChange={e => { setDraft(current => ({ ...current, [level.id]: e.target.value })); setSaved(false); }} /></label>)}
+      {productionLevels.map(level => <label key={level.id} className="text-sm">{level.label} (UGX/kg)<NumberInput required min="0" step="any" className="mt-1 block w-full rounded-card border border-gray-200 px-3 py-2 text-sm" value={draft?.[level.id] ?? String(rates?.[level.id] ?? level.initialRate)} onChange={e => { setDraft(current => ({ ...current, [level.id]: e.target.value })); setSaved(false); }} /></label>)}
       <button type="submit" className="rounded-card bg-navy px-4 py-2 text-sm text-white disabled:opacity-60">{saving ? 'Saving...' : 'Save level rates'}</button>
     </fieldset></form>
   </Card>;

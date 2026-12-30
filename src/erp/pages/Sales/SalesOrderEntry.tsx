@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@erp/lib/api';
@@ -27,9 +28,9 @@ export function SalesOrderEntry({kind='sale',onSaved}:{kind?:'sale'|'purchase';o
       <label>Order date<DateInput required className={ENTRY_INPUT} value={fields.date} onValueChange={dateValue => change('date',dateValue)}/></label>
       <label>Required date<DateInput required className={ENTRY_INPUT} min={fields.date} value={fields.requiredDate} onValueChange={dateValue => change('requiredDate',dateValue)}/></label>
       <label>{partyLabel}<SearchSelect label={partyLabel} value={customerName} options={data.customers.map(p=>({id:String(p.id),name:p.name}))} onChange={name=>{setCustomerName(name);change('party','');}} onSelect={p=>{setCustomerName(p.name);change('party',p.id);}}/></label>
-      <label>Ordered quantity<input required className={ENTRY_INPUT} type="number" min="0.000001" step="any" value={fields.quantity} onChange={e=>change('quantity',e.target.value)}/></label>
-      <label>Unit price<input required className={ENTRY_INPUT} type="number" min="0" step="any" value={fields.unitPrice} onChange={e=>change('unitPrice',e.target.value)}/></label>
-      {!purchase&&<label>Discount (%)<input required className={ENTRY_INPUT} type="number" min="0" max="100" step="any" value={fields.discount} onChange={e=>change('discount',e.target.value)}/></label>}
+      <label>Ordered quantity<NumberInput required className={ENTRY_INPUT} min="0.000001" step="any" value={fields.quantity} onChange={e=>change('quantity',e.target.value)}/></label>
+      <label>Unit price<NumberInput required className={ENTRY_INPUT} min="0" step="any" value={fields.unitPrice} onChange={e=>change('unitPrice',e.target.value)}/></label>
+      {!purchase&&<label>Discount (%)<NumberInput required className={ENTRY_INPUT} min="0" max="100" step="any" value={fields.discount} onChange={e=>change('discount',e.target.value)}/></label>}
       <label>Currency<input required className={ENTRY_INPUT} pattern="[A-Z]{3}" maxLength={3} placeholder="CHF, USD" value={fields.currency} onChange={e=>change('currency',e.target.value.toUpperCase())}/></label>
       <div><button disabled={busy||!fields.product||!fields.party} className="border bg-navy text-white px-4 py-2">{busy?'Saving...':'Save order'}</button></div>
     </fieldset></form></>}

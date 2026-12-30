@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useState, type FormEvent } from 'react';
 import { Card } from '@erp/components/ui/Card';
 import { useSharedEntry, useSharedEntryAccess, useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
@@ -48,7 +49,7 @@ export function ImportPurchases({ onCreated }: { onCreated?: (id: string) => voi
         <p className="col-span-full text-sm text-gray-600">These settings apply to this entry. Leave optional charges blank when they do not apply.</p>
         {fields.map(([key, label]) => {
           const optional = key === 'iflPercent' || key === 'ledtUgxPerKg' || key === 'vatPercent';
-          return <label key={key} className="text-sm">{label}<input type="number" required={!optional} min="0" step="any"
+          return <label key={key} className="text-sm">{label}<NumberInput required={!optional} min="0" step="any"
             value={values[key] == null || Number.isNaN(values[key]) ? '' : values[key]}
             onChange={e => setDraft({ ...values, [key]: e.target.value === '' ? optional ? null : NaN : Number(e.target.value) })}
             className={inputClass} /></label>;
@@ -57,8 +58,8 @@ export function ImportPurchases({ onCreated }: { onCreated?: (id: string) => voi
           onChange={e => setDraft({ ...values, bagPriceBasis: e.target.value as ImportSettings['bagPriceBasis'] })}>
           <option value="landed">Final landed cost</option><option value="cfr">Original CFR price</option></select></label>
         <label className="text-sm">Item Description<input required className={inputClass} value={description} onChange={e => setDescription(e.target.value)} /></label>
-        <label className="text-sm">Qty In MT<input required type="number" min="0" step="any" className={inputClass} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
-        <label className="text-sm">Price in USD/MT<input required type="number" min="0" step="any" className={inputClass} value={price} onChange={e => setPrice(e.target.value)} /></label>
+        <label className="text-sm">Qty In MT<NumberInput required min="0" step="any" className={inputClass} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
+        <label className="text-sm">Price in USD/MT<NumberInput required min="0" step="any" className={inputClass} value={price} onChange={e => setPrice(e.target.value)} /></label>
         <button type="submit" className="rounded-card bg-navy px-4 py-2 text-sm text-white disabled:opacity-60">{saving ? 'Saving...' : editing ? 'Update import price' : 'Add import price'}</button>
       </fieldset>{editing && <button type="button" disabled={saving} onClick={reset} className="mt-3 text-sm text-blue">Cancel edit</button>}</form>
     </Card>

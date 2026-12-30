@@ -1,3 +1,4 @@
+import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
@@ -61,7 +62,7 @@ export function ControlledDraftWorkspace({ orderId, onSaved }: { orderId?: strin
           <label>Marketing person<input required className={ENTRY_INPUT} value={content.marketingPersonName ?? ''} onChange={e => editor.change({ ...content, marketingPersonName: e.target.value })} /></label>
           <label>Customer type<select required className={ENTRY_INPUT} value={content.customerType ?? ''} onChange={e => editor.change({ ...content, customerType: e.target.value as 'B2B' | 'B2C' | '' })}><option value="">Select customer type</option><option value="B2B">B2B</option><option value="B2C">B2C</option></select></label>
           <label>Currency<input required className={ENTRY_INPUT} value={content.currency ?? ''} onChange={e => editor.change({ ...content, currency: e.target.value })} /></label>
-          <label>Applicable tax %<input required className={ENTRY_INPUT} type="number" min="0" max="100" step="any" value={content.taxRate ?? ''} onChange={e => editor.change({ ...content, taxRate: e.target.value })} /></label>
+          <label>Applicable tax %<NumberInput required className={ENTRY_INPUT} min="0" max="100" step="any" value={content.taxRate ?? ''} onChange={e => editor.change({ ...content, taxRate: e.target.value })} /></label>
         </div>
         {content.items.map((item, index) => <fieldset key={item.id} className="rounded-card border border-gray-200 p-3">
           <legend>Product {index + 1} · {item.id}</legend>
@@ -70,11 +71,11 @@ export function ControlledDraftWorkspace({ orderId, onSaved }: { orderId?: strin
             <label>Source<select className={ENTRY_INPUT} value={item.fulfillmentSource} onChange={e => changeItem(index, { fulfillmentSource: e.target.value as DraftItem['fulfillmentSource'] })}><option value="stock">Stock</option><option value="manufacturing">Manufacturing</option></select></label>
             {item.fulfillmentSource === 'stock' ? <label>Saved stock variant ID<input required className={ENTRY_INPUT} value={item.itemId ?? ''} onChange={e => changeItem(index, { itemId: e.target.value })} /></label> : <>
               <label>Saved model ID<input required className={ENTRY_INPUT} value={item.modelId ?? ''} onChange={e => changeItem(index, { modelId: e.target.value })} /></label>
-              <label>Saved model revision<input required type="number" min="1" step="1" className={ENTRY_INPUT} value={item.modelRevision ?? ''} onChange={e => changeItem(index, { modelRevision: e.target.valueAsNumber })} /></label>
+              <label>Saved model revision<NumberInput required min="1" step="1" className={ENTRY_INPUT} value={item.modelRevision ?? ''} onChange={e => changeItem(index, { modelRevision: parseNumericText(e.target.value) })} /></label>
               <label>Required date<DateInput required className={ENTRY_INPUT} value={item.requiredDate ?? ''} onValueChange={dateValue => changeItem(index, { requiredDate: dateValue })} /></label></>}
             <label>Exact unit<input required className={ENTRY_INPUT} value={item.unit} onChange={e => changeItem(index, { unit: e.target.value })} /></label>
-            <label>Quantity<input required type="number" min="0" step="any" className={ENTRY_INPUT} value={item.quantity} onChange={e => changeItem(index, { quantity: e.target.value })} /></label>
-            <label>Unit price<input required type="number" min="0" step="any" className={ENTRY_INPUT} value={item.unitPrice} onChange={e => changeItem(index, { unitPrice: e.target.value })} /></label>
+            <label>Quantity<NumberInput required min="0" step="any" className={ENTRY_INPUT} value={item.quantity} onChange={e => changeItem(index, { quantity: e.target.value })} /></label>
+            <label>Unit price<NumberInput required min="0" step="any" className={ENTRY_INPUT} value={item.unitPrice} onChange={e => changeItem(index, { unitPrice: e.target.value })} /></label>
           </div><button type="button" className={button} onClick={() => editor.change({ ...content, items: content.items.filter((_, i) => i !== index) })}>Remove product</button>
         </fieldset>)}
         <button type="button" className={button} onClick={() => editor.change({ ...content, items: [...content.items,

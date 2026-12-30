@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { advancePrimeField } from '@erp/lib/primeEntryNavigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SearchSelect } from '@erp/components/ui/SearchSelect';
@@ -249,7 +250,7 @@ export function PrimeAccountingMaster({
             {party && <section className="prime-native-master-options" aria-label="Bill details">
               <label className="prime-check-row"><span>Maintain balances bill-by-bill</span><select value={fields.maintain_bill_by_bill?'Yes':'No'} onChange={e=>setField('maintain_bill_by_bill',e.target.value==='Yes')}><option>No</option><option>Yes</option></select></label>
               {fields.maintain_bill_by_bill&&<>
-                <label>Default credit period<input type="number" min="0" max="3650" value={fields.default_credit_period_days} onChange={e => setField('default_credit_period_days', e.target.value)} /></label>
+                <label>Default credit period<NumberInput min="0" max="3650" value={fields.default_credit_period_days} onChange={e => setField('default_credit_period_days', e.target.value)} /></label>
                 <label className="prime-check-row"><span>Check for credit days during voucher entry</span><select value={fields.check_credit_days?'Yes':'No'} onChange={e=>setField('check_credit_days',e.target.value==='Yes')}><option>No</option><option>Yes</option></select></label>
               </>}
             </section>}
@@ -270,7 +271,7 @@ export function PrimeAccountingMaster({
         </div>}
       </div>
       {!isGroup&&<section className="prime-master-opening" aria-label="Opening balance">
-        <label>Opening Balance{openingDate&&<span>( on {formatDisplayDate(openingDate)} )</span>}<div className="prime-opening-balance"><input aria-label="Opening balance amount" type="number" step="0.01" value={fields.opening_balance} onChange={e => setField('opening_balance', e.target.value)} /><select aria-label="Opening balance side" value={fields.opening_balance_side} onChange={e => setField('opening_balance_side', e.target.value as 'Dr' | 'Cr')}><option>Dr</option><option>Cr</option></select></div></label>
+        <label>Opening Balance{openingDate&&<span>( on {formatDisplayDate(openingDate)} )</span>}<div className="prime-opening-balance"><NumberInput aria-label="Opening balance amount" step="0.01" value={fields.opening_balance} onChange={e => setField('opening_balance', e.target.value)} /><select aria-label="Opening balance side" value={fields.opening_balance_side} onChange={e => setField('opening_balance_side', e.target.value as 'Dr' | 'Cr')}><option>Dr</option><option>Cr</option></select></div></label>
       </section>}
       <footer><button type="submit" disabled={busy || (!canConfigure && (isGroup || !party))}>A: Accept</button>
         {error&&<span role="alert">{error}</span>}{saved&&!error&&<span role="status">Master saved.</span>}

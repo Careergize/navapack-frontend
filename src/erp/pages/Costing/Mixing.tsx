@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { ProductionLevelSettings } from './ProductionLevelSettings';
 import { productionLevels, levelCost, type LevelId, type LevelRates } from '@erp/lib/productionLevels';
 import type { ProductMix } from '@erp/lib/productPricing';
@@ -61,8 +62,8 @@ export function Mixing() {
         <datalist id="mixing-materials">{materialNames.map(name => <option key={name} value={name} />)}</datalist>
         <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="bg-gray-100"><tr>{['Items', 'Kgs', 'Actual Mixing (kg)', 'Actions'].map(title => <th key={title} className="px-3 py-2 font-medium">{title}</th>)}</tr></thead><tbody>{lines.map((line, index) => <tr key={line.id}>
           <td className="p-2"><input required list="mixing-materials" aria-label={`Item ${index + 1}`} className={inputClass} value={line.item} onChange={e => update(line.id, 'item', e.target.value)} placeholder="Select or enter material" /></td>
-          <td className="p-2"><input required type="number" min="0" step="any" aria-label={`Kgs ${index + 1}`} className={inputClass} value={line.kg} onChange={e => update(line.id, 'kg', e.target.value)} /></td>
-          <td className="p-2"><input type="number" min="0" step="any" aria-label={`Actual Mixing kg ${index + 1}`} className={inputClass} value={line.actualKg} onChange={e => update(line.id, 'actualKg', e.target.value)} /></td>
+          <td className="p-2"><NumberInput required min="0" step="any" aria-label={`Kgs ${index + 1}`} className={inputClass} value={line.kg} onChange={e => update(line.id, 'kg', e.target.value)} /></td>
+          <td className="p-2"><NumberInput min="0" step="any" aria-label={`Actual Mixing kg ${index + 1}`} className={inputClass} value={line.actualKg} onChange={e => update(line.id, 'actualKg', e.target.value)} /></td>
           <td className="p-2"><button type="button" disabled={lines.length === 1} className="text-red-700 disabled:opacity-40" onClick={() => setLines(current => current.filter(item => item.id !== line.id))}>Remove</button></td>
         </tr>)}</tbody><tfoot className="bg-gray-100 font-semibold"><tr><td className="px-3 py-2">Total</td><td className="px-3 py-2">{format(preview.kg)}</td><td className="px-3 py-2">{preview.actualKg === null ? '-' : format(preview.actualKg)}</td><td /></tr></tfoot></table></div>
         <div className="flex gap-4"><button type="button" className="text-sm text-blue" onClick={() => setLines(current => [...current, emptyLine()])}>+ Add item</button><button type="submit" className="rounded-card bg-navy px-4 py-2 text-sm text-white disabled:opacity-60">{saving ? 'Saving...' : 'Save product mixing'}</button></div>

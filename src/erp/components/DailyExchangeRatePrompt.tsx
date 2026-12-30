@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@erp/context/AuthContext';
 import { useConfirmSharedSave, useRefreshSharedEntry, useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
@@ -41,7 +42,7 @@ export function DailyExchangeRatePrompt() {
     }
   }}>
     <label className="text-sm font-medium">Today's exchange rate · UGX per USD{savedToday !== undefined ? ` (saved ${savedToday.toLocaleString()})` : ''}
-      <input aria-label="Today's exchange rate in UGX per USD" className="mt-1 block rounded-md border px-3 py-2" type="number" min="0.000001" max="1000000000000" step="any" required value={rate} onChange={event => { setRate(event.target.value); setConfirmed(false); }} disabled={busy} />
+      <NumberInput aria-label="Today's exchange rate in UGX per USD" className="mt-1 block rounded-md border px-3 py-2" min="0.000001" max="1000000000000" step="any" required value={rate} onChange={event => { setRate(event.target.value); setConfirmed(false); }} disabled={busy} />
     </label>
     <button className="rounded-md border px-3 py-2" disabled={busy}>{busy ? 'Saving…' : savedToday !== undefined ? 'Update today’s rate' : 'Save daily rate'}</button>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

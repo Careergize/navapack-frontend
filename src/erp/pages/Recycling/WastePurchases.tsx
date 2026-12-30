@@ -1,3 +1,4 @@
+import { NumberInput } from '@erp/components/ui/NumberInput';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -133,9 +134,9 @@ export function WastePurchases() {
         <label className="text-sm">Purchase date<DateInput className={INPUT}  required value={form.date} onValueChange={dateValue => update('date', dateValue)} /></label>
         <label className="text-sm">Material<select className={INPUT} value={form.material} onChange={e => update('material', e.target.value)}>{materials.map(m => <option key={m}>{m}</option>)}</select></label>
         <label className="text-sm">Supplier<input className={INPUT} required maxLength={200} value={form.supplier} onChange={e => update('supplier', e.target.value)} /></label>
-        <label className="text-sm">Quantity<input className={INPUT} type="number" min="0.001" max="1000000000" step="0.001" required value={form.quantity} onChange={e => update('quantity', e.target.value)} /></label>
+        <label className="text-sm">Quantity<NumberInput className={INPUT} min="0.001" max="1000000000" step="0.001" required value={form.quantity} onChange={e => update('quantity', e.target.value)} /></label>
         <label className="text-sm">Unit<select className={INPUT} value={form.unit} onChange={e => update('unit', e.target.value)}><option value="kg">kg</option><option value="pcs">pcs</option></select></label>
-        <label className="text-sm">Price per {form.unit}<input className={INPUT} type="number" min="0" max="1000000000" step="0.0001" required value={form.unitPrice} onChange={e => update('unitPrice', e.target.value)} /></label>
+        <label className="text-sm">Price per {form.unit}<NumberInput className={INPUT} min="0" max="1000000000" step="0.0001" required value={form.unitPrice} onChange={e => update('unitPrice', e.target.value)} /></label>
         <label className="text-sm">Currency<select className={INPUT} value={form.currency} onChange={e => update('currency', e.target.value)}>{CURRENCIES.map(c => <option key={c}>{c}</option>)}</select></label>
         <div className="text-sm">Total amount<output aria-live="polite" className={INPUT + ' block bg-gray-50 font-semibold tabular-nums'}>{form.currency} {spareTotalPrice(form.quantity, form.unitPrice)}</output></div>
         <label className="text-sm sm:col-span-2">Notes<textarea className={INPUT} maxLength={1000} value={form.notes} onChange={e => update('notes', e.target.value)} /></label>
