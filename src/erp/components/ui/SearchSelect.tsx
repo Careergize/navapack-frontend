@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 export interface SearchOption { id: string; name: string; detail?: string }
 interface Props {
+  matchesOption?: (option: SearchOption, query: string) => boolean;
   label: string; value: string; options: SearchOption[]; error?: string; inputId?: string;
   onChange: (value: string) => void; onSelect: (option: SearchOption) => void;
   onAdvance?: () => void;
@@ -14,7 +15,7 @@ interface Props {
   panelMode?: 'dropdown' | 'accounting';
 }
 export const ENTRY_INPUT = 'block w-full rounded-card border border-gray-200 px-3 py-2 text-sm text-ink focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy';
-export function SearchSelect({ label, value, options, error, inputId, onChange, onSelect, onAdvance, onBack, onEmptyEnter, onCreate, createFirst = false, advanceOnSelect = false, panelMode = 'dropdown' }: Props) {
+export function SearchSelect({ label, value, options, matchesOption, error, inputId, onChange, onSelect, onAdvance, onBack, onEmptyEnter, onCreate, createFirst = false, advanceOnSelect = false, panelMode = 'dropdown' }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -24,7 +25,9 @@ export function SearchSelect({ label, value, options, error, inputId, onChange, 
   const [searching, setSearching] = useState(false);
   const [navigated, setNavigated] = useState(false);
   const normalizeSearch = (text: string) => text.toLowerCase().replace(/\s+/g, '');
-  const matches = options.filter(option => !searching || normalizeSearch(`${option.name} ${option.detail ?? ''}`).includes(normalizeSearch(value)));
+  const matches = options.filter(option => !searching || (matchesOption
+    ? matchesOption(option, value)
+    : normalizeSearch(`${option.name} ${option.detail ?? ''}`).includes(normalizeSearch(value))));
   useLayoutEffect(() => {
     if (!open) return;
     const positionPanel = () => {

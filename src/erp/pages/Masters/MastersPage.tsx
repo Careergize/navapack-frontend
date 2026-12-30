@@ -1,10 +1,13 @@
+import { FinishedProductsMaster } from './FinishedProductsMaster';
+import { useAuth } from '@erp/context/AuthContext';
+import type { QuotationProductEntry } from '@erp/lib/quotationProducts';
 import { ExchangeRatesManager } from './ExchangeRatesManager';
 import { useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { fetchMachines } from '@erp/lib/machinesApi';
 import { UnitsManager } from './UnitsManager';
 import { DatabaseBackup } from './DatabaseBackup';
 import { UsersManager } from './UsersManager';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GenerateQuotation } from '@erp/components/GenerateQuotation';
 import { useCommercial } from '@erp/context/CommercialContext';
 import { useModels } from '@erp/context/ModelsContext';
@@ -63,6 +66,10 @@ const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
 
 export function MastersPage() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const entry = useLocation().state as QuotationProductEntry | null;
+  const quotationEntry = params.get('create') === 'finished-product' && entry?.ownerId === user?.id ? entry : null;
   const initialSection = params.get('section') as MasterKey;
   const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
@@ -116,7 +123,12 @@ export function MastersPage() {
   const config = configs[selected];
 
   return (
-    <div>{selected==='customers'&&<section className="mb-4 rounded-card border p-3"><h2 className="font-semibold">Customer quotation actions</h2>{customers.map(c=><p key={c.id}>{c.name} · <GenerateQuotation customerId={c.id}/></p>)}</section>}
+    <div>{quotationEntry && <><h1 className="mb-4 text-2xl font-semibold text-navy">Masters / Items</h1>
+      <FinishedProductsMaster fromQuotation onReturn={product => navigate(
+        `/quotations/${encodeURIComponent(quotationEntry.draft.id)}/edit`,
+        { replace: true, state: { ...quotationEntry, product } },
+      )} /></>}
+      {!quotationEntry && <>{selected==='customers'&&<section className="mb-4 rounded-card border p-3"><h2 className="font-semibold">Customer quotation actions</h2>{customers.map(c=><p key={c.id}>{c.name} · <GenerateQuotation customerId={c.id}/></p>)}</section>}
       <h1 className="text-2xl font-semibold text-navy">Masters</h1>
       <p className="mt-1 text-sm text-gray-500">Manage the reference data used across NavaPack operations.</p>
       <DatabaseBackup />
@@ -132,16 +144,16 @@ export function MastersPage() {
           })}
         </nav>
 
-        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <MasterTable
-          title={config.label}
+        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <div className="min-w-0 space-y-4">{selected === "items" && <FinishedProductsMaster fromQuotation={false} onReturn={() => {}} />}<MasterTable
+          title={selected === "items" ? "General items" : config.label}
           columns={config.columns}
           rows={config.rows}
           onAdd={addRow}
           onEdit={editRow}
           onDelete={selected === 'departments' && departmentAccess.writable ? deleteDepartment : undefined}
           editable={selected !== 'departments' || departmentAccess.writable}
-        />}
-      </div>
+        /></div>}
+      </div></>}
     </div>
   );
 }

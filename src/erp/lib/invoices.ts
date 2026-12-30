@@ -37,10 +37,13 @@ export function createInvoice(draft: InvoiceDraft, order: SalesOrder, dispatches
   if (![subtotal, tax, total].every(Number.isFinite)) throw new Error('Invoice amounts exceed the supported range.');
   return { ...draft, led, discount, taxMode, quotationDiscount, roundingAdjustment, id: crypto.randomUUID(), orderId: order.id, orderNumber: order.orderNumber, buyer: order.customerName, dispatchNumbers: selected.map(d => d.number), po: order.requisitionOrder ?? '', challans: selected.map(d => d.challan).join(', '), items, subtotal, tax, total };
 }
-export function amountInWords(amount: number, currency: string) {
+export function wholeNumberInWords(value: number, british = false) {
   const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
   const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-  const words = (n: number): string => n < 20 ? ones[n] : n < 100 ? tens[Math.floor(n / 10)] + (n % 10 ? ` ${ones[n % 10]}` : '') : n < 1000 ? `${ones[Math.floor(n / 100)]} hundred${n % 100 ? ` ${words(n % 100)}` : ''}` : [...[[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1000, 'thousand']] as [number, string][]].filter(([v]) => n >= v).slice(0, 1).map(([v, label]) => `${words(Math.floor(n / v))} ${label}${n % v ? ` ${words(n % v)}` : ''}`).join('');
+  const words = (n: number): string => n < 20 ? ones[n] : n < 100 ? tens[Math.floor(n / 10)] + (n % 10 ? `${british ? "-" : " "}${ones[n % 10]}` : '') : n < 1000 ? `${ones[Math.floor(n / 100)]} hundred${n % 100 ? `${british ? " and " : " "}${words(n % 100)}` : ''}` : [...[[1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million'], [1000, 'thousand']] as [number, string][]].filter(([v]) => n >= v).slice(0, 1).map(([v, label]) => `${words(Math.floor(n / v))} ${label}${n % v ? `${british && n % v < 100 ? " and " : " "}${words(n % v)}` : ''}`).join('');
+  return words(value);
+}
+export function amountInWords(amount: number, currency: string) {
   if (amount >= 1e15) return 'Amount exceeds supported words range';
-  const cents = Math.round(amount * 100); return `${currency} ${words(Math.floor(cents / 100))} and ${String(cents % 100).padStart(2, '0')}/100 only`;
+  const cents = Math.round(amount * 100); return `${currency} ${wholeNumberInWords(Math.floor(cents / 100))} and ${String(cents % 100).padStart(2, '0')}/100 only`;
 }

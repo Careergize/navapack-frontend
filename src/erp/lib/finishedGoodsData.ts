@@ -14,6 +14,10 @@ export interface FinishedGood {
   size: string;
   brand: string;
   packingSize: string;
+  averageWeight?: number | null;
+  totalKg?: number | null;
+  sellingPriceUgx?: number | null;
+  sellingPricePerKgUgx?: number | null;
   pieces?: number | null; // Optional pieces per package; never converts ledger quantities.
   unit: string;
   openingStock: number | null;
