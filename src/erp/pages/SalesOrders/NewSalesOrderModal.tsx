@@ -1,13 +1,10 @@
 import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
-import { calculateConfiguredLED } from '@erp/lib/led';
 import { AddSalesOrderCustomer } from './AddSalesOrderCustomer';
 import { DateInput } from '../../../components/DateInput';
 import { useCommercial } from '@erp/context/CommercialContext';
 import { RoutingFields, newRoutingStage } from '@erp/pages/JobCards/RoutingFields';
 import { workflowRequest } from '@erp/lib/productionWorkflowApi';
 import type { SearchOption } from '@erp/components/ui/SearchSelect';
-import { LEDFields } from '@erp/components/LEDFields';
-import { calculateCommercialTotals } from '@erp/lib/commercialPricing';
 import { useNavigate } from 'react-router-dom';
 import { ModelManager } from '@erp/pages/Masters/ModelManager';
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
@@ -44,7 +41,7 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
     const product = findFinishedGood(itemId, name, unit);
     return product && product.unit === unit ? (finishedBalance(product, finishedMovements).currentStock === null ? undefined : finishedBalance(product, finishedMovements).currentStock! - reserved(ledger, product.id)) : undefined;
   };
-  const [draft, setDraft] = useState<SalesOrderDraft>(() => ({ customerName: '', date: today(), marketingPersonName: '', customerType: '', requisitionOrder: '', items: [newItem()], creationKey: crypto.randomUUID(), allocateJobCard: false, currency: company.currency, taxRate: 18 }));
+  const [draft, setDraft] = useState<SalesOrderDraft>(() => ({ customerName: '', date: today(), marketingPersonName: '', customerType: '', requisitionOrder: '', items: [newItem()], creationKey: crypto.randomUUID(), allocateJobCard: false, currency: company.currency, taxRate: 0 }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -88,12 +85,10 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
     const available = getAvailableStock(item.itemId, item.itemName, item.unit);
     return available === 0 ? '' : available === undefined ? 'Stock is not recorded. Confirm a zero available balance before creating a Job Card for this existing item.' : 'Existing items can be manufactured only when available stock is zero. Use existing stock for this item.';
   };
-  const effective = { ...draft, commercialPricing: { taxMode: draft.commercialPricing?.taxMode ?? 'exclusive', discount: draft.commercialPricing?.discount ?? 0, roundingPolicy: draft.commercialPricing?.roundingPolicy ?? 'Round to 2 decimals.' }, items: draft.items.filter(item => !untouched(item)) };
+  const effective: SalesOrderDraft = { ...draft, taxRate: 0, commercialPricing: { taxMode: 'exclusive', discount: 0, roundingPolicy: 'Line amounts rounded to 2 decimals.' }, items: draft.items.filter(item => !untouched(item)) };
   const liveErrors = attempted ? validateOrder(effective) : {};
   const errorFor = (item: SalesOrderItem, field: string) => liveErrors[`${effective.items.findIndex(value => value.id === item.id)}.${field}`];
   const summary = orderSummary(effective.items);
-  const incompleteLED=effective.items.some(i=>i.led?.applies&&!i.ledSnapshot)||Object.keys(validateOrder(effective)).some(k=>k.endsWith('.led'));
-  let commercialTotals:ReturnType<typeof calculateCommercialTotals>|undefined;let totalWithLED:number|undefined;try{commercialTotals=calculateCommercialTotals(effective.items,effective.commercialPricing.discount,effective.taxRate??0,effective.commercialPricing.taxMode);totalWithLED=commercialTotals.total;}catch{/* Existing form validation handles incomplete items. */}
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (addingCustomer || customerSaving || locked.current || optionsLoading || finishedLoading || optionsError || finishedError) return;
@@ -128,7 +123,7 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
           <fieldset><legend className="mb-1 text-sm text-gray-600">Customer Type *</legend><div className="flex gap-2">{(['B2B', 'B2C'] as const).map(type => <label key={type} className={`flex cursor-pointer items-center gap-2 rounded-card border px-4 py-2 text-sm ${draft.customerType === type ? 'border-navy bg-navy/5 text-navy' : 'border-gray-200 text-gray-600'}`}><input id={`customer-type-${type}`} type="radio" name="customer-type" value={type} checked={draft.customerType === type} onChange={() => setDraft({ ...draft, customerType: type })} onKeyDown={event => advance(event, 'order-requisition')} />{type}</label>)}</div>{error(liveErrors.customerType)}</fieldset>
           <label className="text-sm text-gray-600">Requisition Order<input id="order-requisition" value={draft.requisitionOrder} onChange={event => setDraft({ ...draft, requisitionOrder: event.target.value })} onKeyDown={event => advance(event, `item-${draft.items[0].id}`)} className={`${ENTRY_INPUT} mt-1`} /></label>
         </div>
-        <div className="flex flex-wrap gap-4"><label>Price basis<select aria-label="Order price tax basis" className={ENTRY_INPUT} value={draft.commercialPricing?.taxMode ?? 'exclusive'} onChange={e => setDraft({ ...draft, commercialPricing: { taxMode: e.target.value as 'inclusive' | 'exclusive', discount: draft.commercialPricing?.discount ?? 0, roundingPolicy: 'Line amounts, VAT and total rounded to 2 decimals.' } })}><option value="exclusive">Rates exclude VAT</option><option value="inclusive">Rates include VAT</option></select></label><label>Currency<input aria-label="Transaction currency" required value={draft.currency ?? ''} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} className={ENTRY_INPUT} />{error(liveErrors.currency)}</label></div>
+        <div><label>Currency<input aria-label="Transaction currency" required value={draft.currency ?? ''} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} className={ENTRY_INPUT} />{error(liveErrors.currency)}</label></div>
         <section aria-label="Order items" className="rounded-card border border-gray-200">
           <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3"><h3 className="font-medium text-navy">Items</h3><span className="text-xs text-gray-500">{effective.items.length} item(s)</span></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead className="bg-gray-50 text-xs text-gray-500"><tr>{['Item', 'Fulfillment Source', 'Quantity', 'Unit', 'Rate', 'Amount', 'Action'].map(label => <th key={label} scope="col" className="px-3 py-3 font-medium">{label}</th>)}</tr></thead>
@@ -140,11 +135,7 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
               <td className="px-3 py-3"><NumberInput id={`rate-${item.id}`} aria-label={`Rate ${i + 1}`} min="0" step="0.01" value={Number.isNaN(item.unitPrice) ? '' : item.unitPrice} onChange={event => updateItem(item.id, { unitPrice: parseNumericText(event.target.value) })} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); nextItem(i); } }} className={`${ENTRY_INPUT} min-w-[100px]`} />{error(errorFor(item, 'price'))}</td>
               <td className="whitespace-nowrap px-3 py-5 font-medium tabular-nums text-navy"><output aria-label={`Amount ${i + 1}`} aria-live="polite">{money(lineTotal(item.quantity, item.unitPrice))}</output></td>
               <td className="px-3 py-3"><button data-button-icon type="button" disabled={draft.items.length === 1} aria-label={`Remove Item ${i + 1}`} onClick={() => setDraft({ ...draft, items: draft.items.filter(value => value.id !== item.id) })} className="rounded-card p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"><Trash2 size={16} /></button></td>
-            </tr><tr><td colSpan={7} className="border-t border-gray-100 bg-white p-4"><fieldset className="space-y-3"><legend className="mb-2 text-sm font-semibold text-navy">VAT / LED · {item.itemName || `Item ${i + 1}`}</legend>
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700"><input type="checkbox" aria-label={`Apply VAT item ${i + 1}`} checked={item.vatApplicable !== false} onChange={event => { const vatApplicable = event.target.checked; let ledSnapshot = item.ledSnapshot; if (item.led?.applies) { try { ledSnapshot = calculateConfiguredLED(item.led, item.quantity * item.unitPrice / (draft.commercialPricing?.taxMode === 'inclusive' && vatApplicable ? 1 + (draft.taxRate ?? 0) / 100 : 1), undefined, draft.currency ?? ''); } catch { ledSnapshot = undefined; } } updateItem(item.id, { vatApplicable, ledSnapshot }); }} /> Apply VAT (18%) to this item</label>
-              <LEDFields showVAT={item.vatApplicable !== false} value={item.led} onChange={(led, ledSnapshot) => updateItem(item.id, { led, ledSnapshot })} productId={item.itemId} modelId={item.modelId} quantity={item.quantity} unit={item.unit} date={draft.date} currency={draft.currency ?? ''} netSelling={item.quantity * item.unitPrice / (draft.commercialPricing?.taxMode === 'inclusive' && item.vatApplicable !== false ? 1 + (draft.taxRate ?? 0) / 100 : 1)} />
-              {error(errorFor(item, 'led'))}
-            </fieldset></td></tr>{item.fulfillmentSource === 'manufacturing'  && <tr><td colSpan={7} className="border-t border-gray-100 bg-gray-50/50 p-4">
+            </tr>{item.fulfillmentSource === 'manufacturing'  && <tr><td colSpan={7} className="border-t border-gray-100 bg-gray-50/50 p-4">
                 <h4 className="mb-3 font-semibold text-navy">Production steps · {item.itemName || `Item ${i + 1}`}</h4>
                 <RoutingFields stages={item.jobRouting ?? []} onChange={jobRouting => updateItem(item.id, { jobRouting })} />
                 {error(errorFor(item, 'item'))}
@@ -153,7 +144,7 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
           </table></div>
         </section>
 
-        <div className="flex flex-col justify-between gap-4 sm:flex-row"><div><button type="button" onClick={addItem} className="inline-flex items-center gap-1 rounded-card border border-gray-200 px-3 py-2 text-sm text-navy"><Plus size={16} /> Add Item</button>{error(liveErrors.items)}</div><dl className="w-full space-y-3 rounded-card bg-gray-50 p-4 sm:w-72"><div className="flex justify-between text-sm text-gray-600"><dt>Subtotal</dt><dd>{money(summary.subtotal)}</dd></div>{commercialTotals && <><div className="flex justify-between text-sm"><dt>VAT {draft.taxRate ?? 0}% {draft.commercialPricing?.taxMode === 'inclusive' ? '(included)' : ''}</dt><dd>{money(commercialTotals.tax)}</dd></div><div className="flex justify-between text-sm"><dt>LED</dt><dd>{money(commercialTotals.led ?? 0)}</dd></div></>}<div className="flex justify-between border-t border-gray-200 pt-3 font-semibold text-navy"><dt>Order Total</dt><dd><output aria-live="polite">{incompleteLED?'Complete LED weight/conversion/FX inputs':`${draft.currency ?? ""} ${(totalWithLED??summary.total*(1+(draft.taxRate??0)/100)).toFixed(2)}`}</output></dd></div></dl></div>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row"><div><button type="button" onClick={addItem} className="inline-flex items-center gap-1 rounded-card border border-gray-200 px-3 py-2 text-sm text-navy"><Plus size={16} /> Add Item</button>{error(liveErrors.items)}</div><dl className="w-full space-y-3 rounded-card bg-gray-50 p-4 sm:w-72"><div className="flex justify-between text-sm text-gray-600"><dt>Subtotal</dt><dd>{money(summary.subtotal)}</dd></div><div className="flex justify-between border-t border-gray-200 pt-3 font-semibold text-navy"><dt>Order Total</dt><dd><output aria-live="polite">{`${draft.currency ?? ''} ${money(summary.total)}`}</output></dd></div></dl></div>
         <p className="rounded-card border bg-sky-50 p-3 text-sm">This order starts as a draft. Project Manager, Production Manager or Admin approval creates a Job Card for manufacturing items. Stock-only items do not require a Job Card.</p>
         {error(errors.form)}
         <div className="flex justify-end gap-2 border-t border-gray-200 pt-4 flex-wrap max-w-full"><button type="button" onClick={onClose} className="rounded-card border border-gray-200 px-4 py-2 text-sm text-gray-600">Cancel</button><button type="submit" disabled={submitting || optionsLoading || finishedLoading || !!optionsError || !!finishedError} className="rounded-card bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{submitting ? 'Creating…' : 'Create Order'}</button></div>
