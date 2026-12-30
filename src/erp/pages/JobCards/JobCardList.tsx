@@ -11,6 +11,8 @@ import { StatusBadge } from '@erp/components/ui/StatusBadge';
 import { useJobCards } from '@erp/context/JobCardsContext';
 import { useSalesOrders } from '@erp/context/SalesOrdersContext';
 import { workflowRequest } from '@erp/lib/productionWorkflowApi';
+import { useInventory } from '@erp/context/InventoryContext';
+import { jobCardEligibleItems } from '@erp/lib/jobOrderEligibility';
 import { JOB_STATUS_LABELS, currentLocation, filterJobCards, fmtQuantity, isDelayed, jobSummary, orderedStages, productionTotals, type JobFilters } from '@erp/lib/jobCards';
 import { JOB_BUTTON, JobFields, JobProgress, JobStatus, jobDate } from './JobCardUI';
 
@@ -18,6 +20,7 @@ const emptyFilters: JobFilters = { query: '', status: 'all', department: 'all', 
 export function JobCardList() {
   const { cards, loading, workflowError, load } = useJobCards();
   const { orders, loading: ordersLoading, loadError: ordersError, reloadOrders } = useSalesOrders();
+  const { finishedProducts, finishedMovements, finishedLoading, finishedError } = useInventory();
   const approvedOrders = orders.filter(order => !!order.salesOrderApproval || order.status === 'Approved');
   const { user } = useAuth(); const [myQueue, setMyQueue] = useState(true);
   const [creatingOrder, setCreatingOrder] = useState<string | null>(null);
@@ -56,7 +59,7 @@ export function JobCardList() {
           <tbody>{approvedOrders.map(order => {
             const linked = cards.filter(card => card.salesOrderId === order.id || order.jobCardIds.includes(card.id));
             return <tr key={order.id} className="border-b"><td className="p-2"><Link className="text-navy underline" to={`/sales-orders/${order.id}`}>{order.orderNumber}</Link></td><td className="p-2">{order.customerName}</td><td className="p-2">{jobDate(order.date)}</td>
-              <td className="p-2">{linked.length ? linked.map(card => <Link key={card.id} className="mr-3 text-navy underline" to={`/job-cards/${card.id}`}>{card.jobCardNumber}</Link>) : order.items.some(item => item.fulfillmentSource === 'manufacturing') ? (canCreate ? <button type="button" className={JOB_BUTTON} disabled={!!creatingOrder} onClick={() => void createForOrder(order.id)}>{creatingOrder === order.id ? 'Creating…' : 'Create Job Card'}</button> : <span className="text-gray-500">Awaiting Job Card creation</span>) : <span className="text-gray-500">Stock fulfillment</span>}</td></tr>;
+              <td className="p-2">{linked.length ? linked.map(card => <Link key={card.id} className="mr-3 text-navy underline" to={`/job-cards/${card.id}`}>{card.jobCardNumber}</Link>) : finishedLoading || finishedError ? <span className="text-gray-500">Stock check unavailable</span> : jobCardEligibleItems(order.items, finishedProducts, finishedMovements).length > 0 ? (canCreate ? <button type="button" className={JOB_BUTTON} disabled={!!creatingOrder} onClick={() => void createForOrder(order.id)}>{creatingOrder === order.id ? 'Creating…' : 'Create Job Card'}</button> : <span className="text-gray-500">Awaiting Job Card creation</span>) : <span className="text-gray-500">No eligible manufacturing items</span>}</td></tr>;
           })}</tbody></table></div>}
     </section></Card>
     <p className="text-xs text-gray-500">Job Cards are loaded from the server, including their Sales Order links, PM decisions and Store Issues.</p>{['production_manager', 'store_keeper'].includes(user?.role ?? '') && <label className="text-sm"><input type="checkbox" checked={myQueue} onChange={e => setMyQueue(e.target.checked)}/> My department queue</label>}

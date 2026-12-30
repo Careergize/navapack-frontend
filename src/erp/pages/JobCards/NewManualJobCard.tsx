@@ -8,6 +8,7 @@ import { useInventory } from '@erp/context/InventoryContext';
 import { useJobCards } from '@erp/context/JobCardsContext';
 import { useSalesOrders } from '@erp/context/SalesOrdersContext';
 import { finishedBalance, finishedGoodLabel } from '@erp/lib/finishedGoodsData';
+import { jobCardEligibleItems } from '@erp/lib/jobOrderEligibility';
 import { reserved } from '@erp/lib/fulfillment';
 import { workflowRequest } from '@erp/lib/productionWorkflowApi';
 import { validateRouting } from '@erp/lib/productionRouting';
@@ -21,13 +22,14 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const { load, cards } = useJobCards();
   const { orders, loading: ordersLoading, loadError: ordersError, reloadOrders } = useSalesOrders();
+  const { finishedProducts, finishedMovements, ledger, finishedLoading, finishedError, reloadFinished, rawMaterials, rawLoading, rawError } = useInventory();
   const [source, setSource] = useState<'order' | 'manual'>('order');
   const [orderId, setOrderId] = useState('');
   const approvedOrders = orders.filter(order => !!order.salesOrderApproval || order.status === 'Approved');
   const selectedOrder = approvedOrders.find(order => order.id === orderId);
-  const manufacturingOrder = !!selectedOrder?.items.some(item => item.fulfillmentSource === 'manufacturing');
+  const eligibleItems = (items: import('@erp/types').SalesOrderItem[]) => jobCardEligibleItems(items, finishedProducts, finishedMovements);
+  const manufacturingOrder = !!selectedOrder && !finishedLoading && !finishedError && eligibleItems(selectedOrder.items).length > 0;
   const linkedCard = cards.find(card => card.salesOrderId === orderId || selectedOrder?.jobCardIds.includes(card.id));
-  const { finishedProducts, finishedMovements, ledger, finishedLoading, finishedError, reloadFinished, rawMaterials, rawLoading, rawError } = useInventory();
   const [costingProducts, setCostingProducts] = useState<CostingProductOption[]>([]);
   const [costingMixId, setCostingMixId] = useState(''), [mixingOutputKG, setMixingOutputKG] = useState('');
   const [mixingBasis, setMixingBasis] = useState<'kg' | 'actualKg'>('kg');
@@ -105,11 +107,12 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
       {ordersError && <p role="alert" className="text-red-700">{ordersError} <button type="button" onClick={() => void reloadOrders()} className={JOB_BUTTON}>Retry</button></p>}
       <label className="block text-sm">Sales Order<select required className={ENTRY_INPUT} value={orderId} disabled={saving || ordersLoading} onChange={e => { setOrderId(e.target.value); setError(''); }}>
         <option value="">Select approved Sales Order</option>
-        {approvedOrders.map(order => <option key={order.id} value={order.id}>{order.orderNumber} · {order.customerName}</option>)}
+        {approvedOrders.filter(order => !finishedLoading && !finishedError && eligibleItems(order.items).length > 0).map(order => <option key={order.id} value={order.id}>{order.orderNumber} · {order.customerName}</option>)}
       </select></label>
-      {!ordersLoading && !ordersError && approvedOrders.length === 0 && <p className="text-sm text-gray-500">No approved Sales Orders available.</p>}
+      {finishedError && <p role="alert" className="text-red-700">{finishedError} <button type="button" onClick={() => void reloadFinished()} className={JOB_BUTTON}>Reload stock</button></p>}
+      {!ordersLoading && !ordersError && !finishedLoading && !finishedError && !approvedOrders.some(order => eligibleItems(order.items).length > 0) && <p className="text-sm text-gray-500">No approved orders with eligible manufacturing items. Stocked items are fulfilled through Sales Orders.</p>}
       {selectedOrder && <div className="space-y-2 rounded border p-3"><p className="font-medium">{selectedOrder.customerName}</p>
-        {selectedOrder.items.filter(item => item.fulfillmentSource === 'manufacturing').map(item => <p key={item.id} className="text-sm">{item.itemName} · {item.quantity} {item.unit}</p>)}
+        {eligibleItems(selectedOrder.items).map(item => <p key={item.id} className="text-sm">{item.itemName} · {item.quantity} {item.unit}</p>)}
         {linkedCard && <p className="text-sm text-gray-600">Job Card already exists: {linkedCard.jobCardNumber}</p>}
         {!manufacturingOrder && <p className="text-sm text-gray-600">This order has no manufacturing items. Stock items do not require a Job Card.</p>}
         {!selectedOrder.salesOrderApproval && <p className="text-sm text-amber-700">The order is marked Approved, but its approval record is missing. Confirm approval before creating a Job Card.</p>}
