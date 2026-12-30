@@ -9,29 +9,56 @@ import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { StatusBadge } from '@erp/components/ui/StatusBadge';
 import { useJobCards } from '@erp/context/JobCardsContext';
+import { useSalesOrders } from '@erp/context/SalesOrdersContext';
+import { workflowRequest } from '@erp/lib/productionWorkflowApi';
 import { JOB_STATUS_LABELS, currentLocation, filterJobCards, fmtQuantity, isDelayed, jobSummary, orderedStages, productionTotals, type JobFilters } from '@erp/lib/jobCards';
 import { JOB_BUTTON, JobFields, JobProgress, JobStatus, jobDate } from './JobCardUI';
 
 const emptyFilters: JobFilters = { query: '', status: 'all', department: 'all', stage: 'all', from: '', to: '' };
 export function JobCardList() {
   const { cards, loading, workflowError, load } = useJobCards();
+  const { orders, loading: ordersLoading, loadError: ordersError, reloadOrders } = useSalesOrders();
+  const approvedOrders = orders.filter(order => !!order.salesOrderApproval || order.status === 'Approved');
   const { user } = useAuth(); const [myQueue, setMyQueue] = useState(true);
+  const [creatingOrder, setCreatingOrder] = useState<string | null>(null);
+  const [createError, setCreateError] = useState('');
+  const canCreate = !!user && ['admin', 'receptionist'].includes(user.role);
+  const createForOrder = async (id: string) => {
+    if (creatingOrder || !canCreate) return;
+    setCreatingOrder(id); setCreateError('');
+    try {
+      await workflowRequest(`orders/${id.replace('wf-order-', '')}/allocate/`, {});
+      await Promise.all([load(), reloadOrders()]);
+    } catch (error) { setCreateError(error instanceof Error ? error.message : 'Unable to create Job Card.'); }
+    finally { setCreatingOrder(null); }
+  };
   const [creating, setCreating] = useState(false);
   const [filters, setFilters] = useState(emptyFilters);
   useEffect(() => {
-    const refresh = () => { if (document.visibilityState === 'visible') void load(); };
-    void load(); const timer = window.setInterval(refresh, 30000); window.addEventListener('focus', refresh);
+    const refresh = () => { if (document.visibilityState === 'visible') { void load(); void reloadOrders(); } };
+    refresh(); const timer = window.setInterval(refresh, 30000); window.addEventListener('focus', refresh);
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
-  }, [load]);
+  }, [load, reloadOrders]);
   const locations = cards.flatMap(workItems).map(currentLocation);
   const departments = [...new Set(locations.map(location => location.department))].sort();
   const stages = [...new Set(locations.map(location => location.stage))].sort();
   const departmentCards = myQueue && user?.role === 'production_manager' ? cards.filter(c => ['Draft', 'PendingApproval'].includes(c.status)) : myQueue && user?.role === 'store_keeper' ? cards.filter(c => ['StoreIssuePending', 'Approved', 'MaterialIssued'].includes(c.status) && !c.storeIssueComplete) : cards;
   const filtered = filterJobCards(departmentCards, filters);
   const update = (key: keyof JobFilters, value: string) => setFilters(current => ({ ...current, [key]: value }));
-  return <div className="space-y-6">{workflowError && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{workflowError}</p>}<button className={JOB_BUTTON} onClick={() => void load()}>Reload shared Job Cards</button>
+  return <div className="space-y-6">{workflowError && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{workflowError}</p>}<button className={JOB_BUTTON} onClick={() => { void load(); void reloadOrders(); }}>Reload shared Job Cards</button>
     <header>{['admin', 'receptionist'].includes(user?.role ?? '') && <button className={JOB_BUTTON} onClick={() => setCreating(true)}>Create Job Card</button>}{creating && <NewManualJobCard onClose={() => setCreating(false)} />}<h1 className="text-2xl font-semibold text-navy">Job Cards</h1><p className="mt-1 text-sm text-gray-500">Produce existing or new products, review planned costing, and track materials and production.</p></header>
     <section aria-label="Job card summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{jobSummary(cards).map(([label, count]) => <Card key={label}><p className="text-sm text-gray-500">{label}</p><p className={`mt-1 text-2xl font-semibold ${label === 'Delayed' && count ? 'text-amber-700' : 'text-navy'}`}>{count}</p></Card>)}</section>
+    <Card><section aria-label="Approved Sales Orders" className="space-y-3">
+      <h2 className="font-semibold text-navy">Approved Sales Orders</h2>
+      {createError && <p role="alert" className="text-red-700">{createError}</p>}
+      {ordersLoading ? <p role="status">Loading approved Sales Orders…</p> : ordersError ? <p role="alert" className="text-red-700">{ordersError}</p> : approvedOrders.length === 0 ? <p className="text-sm text-gray-500">No approved Sales Orders found.</p> :
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-gray-500"><th className="p-2">Sales Order</th><th className="p-2">Customer</th><th className="p-2">Date</th><th className="p-2">Job Card</th></tr></thead>
+          <tbody>{approvedOrders.map(order => {
+            const linked = cards.filter(card => card.salesOrderId === order.id || order.jobCardIds.includes(card.id));
+            return <tr key={order.id} className="border-b"><td className="p-2"><Link className="text-navy underline" to={`/sales-orders/${order.id}`}>{order.orderNumber}</Link></td><td className="p-2">{order.customerName}</td><td className="p-2">{jobDate(order.date)}</td>
+              <td className="p-2">{linked.length ? linked.map(card => <Link key={card.id} className="mr-3 text-navy underline" to={`/job-cards/${card.id}`}>{card.jobCardNumber}</Link>) : order.items.some(item => item.fulfillmentSource === 'manufacturing') ? (canCreate ? <button type="button" className={JOB_BUTTON} disabled={!!creatingOrder} onClick={() => void createForOrder(order.id)}>{creatingOrder === order.id ? 'Creating…' : 'Create Job Card'}</button> : <span className="text-gray-500">Awaiting Job Card creation</span>) : <span className="text-gray-500">Stock fulfillment</span>}</td></tr>;
+          })}</tbody></table></div>}
+    </section></Card>
     <p className="text-xs text-gray-500">Job Cards are loaded from the server, including their Sales Order links, PM decisions and Store Issues.</p>{['production_manager', 'store_keeper'].includes(user?.role ?? '') && <label className="text-sm"><input type="checkbox" checked={myQueue} onChange={e => setMyQueue(e.target.checked)}/> My department queue</label>}
     <Card><div className="flex flex-wrap items-end gap-3"><div className="relative min-w-0 w-full flex-1 sm:min-w-[200px]"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input aria-label="Search job cards" type="search" placeholder="Job card, sales order, customer or product" value={filters.query} onChange={e => update('query', e.target.value)} className={`${ENTRY_INPUT} pl-9`} /></div>
       <label className="w-full text-xs text-gray-500 sm:w-auto">Status<select aria-label="Job status filter" value={filters.status} onChange={e => update('status', e.target.value)} className={`${ENTRY_INPUT} mt-1`}><option value="all">All statuses</option>{Object.entries(JOB_STATUS_LABELS).filter(([id]) => id !== 'Issued').map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="Delayed">Delayed</option></select></label>
