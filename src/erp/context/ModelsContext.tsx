@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, useEffect, type ReactNode } from 'react';
 import { api } from '@erp/lib/api';
 import { loadWorkflowCollection, workflowRequest } from '@erp/lib/productionWorkflowApi';
 import type { JobProductionStage } from '@erp/types';
@@ -7,12 +7,21 @@ import { useAuth } from './AuthContext';
 import type { Model } from '@erp/types';
 import { reviseProductModel } from '@erp/lib/productModels';
 export interface Machine { id: string; name: string; department: string; departmentId?: string; type: string; active: boolean; processIds?: string[] }
-const Context = createContext<{ machines: Machine[]; addMachine: (machine: Omit<Machine, 'id'>) => Promise<void>; models: Model[]; versions: Model[]; saveModel: (model: Model) => Promise<Model>; processes: JobProductionStage[]; updateProcess: (process: JobProductionStage) => Promise<JobProductionStage>; saveProcess: (process: JobProductionStage) => Promise<JobProductionStage>; error: string } | undefined>(undefined);
+const Context = createContext<{ machines: Machine[]; addMachine: (machine: Omit<Machine, 'id'>) => Promise<void>; reloadRoutingMasters: () => Promise<void>; models: Model[]; versions: Model[]; saveModel: (model: Model) => Promise<Model>; processes: JobProductionStage[]; updateProcess: (process: JobProductionStage) => Promise<JobProductionStage>; saveProcess: (process: JobProductionStage) => Promise<JobProductionStage>; error: string } | undefined>(undefined);
 export function ModelsProvider({ children }: { children: ReactNode }) {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [versions, setVersions] = useState<Model[]>(() => MOCK_MODELS.map(m => ({ ...m, revision: 1 })));
   const current = useRef(versions); const { user } = useAuth();
   const [processes, setProcesses] = useState<JobProductionStage[]>([]), [error, setError] = useState('');
+  const reloadRoutingMasters = useCallback(async () => {
+    if (!user || user.id.startsWith('demo-')) return;
+    const [savedProcesses, savedMachines] = await Promise.all([
+      loadWorkflowCollection<JobProductionStage>('processes/'),
+      loadWorkflowCollection<Machine>('machines/'),
+    ]);
+    setProcesses(savedProcesses);
+    setMachines(savedMachines);
+  }, [user?.id]);
   useEffect(() => {
     let active = true;
     const seed = user?.id.startsWith('demo-') ? MOCK_MODELS.map(m => ({ ...m, revision: 1 })) : []; current.current = seed; setVersions(seed); setProcesses([]); setError('');
@@ -60,6 +69,6 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
     const saved = await workflowRequest<Machine>('machines/', machine);
     setMachines(rows => [...rows, saved]);
   };
-  return <Context.Provider value={{ models, versions, saveModel, processes, saveProcess, updateProcess, error, machines, addMachine }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ models, versions, saveModel, processes, saveProcess, updateProcess, error, machines, addMachine, reloadRoutingMasters }}>{children}</Context.Provider>;
 }
 export function useModels() { const value = useContext(Context); if (!value) throw new Error('ModelsProvider required'); return value; }

@@ -10,15 +10,15 @@ export function CostingModuleDetails({ mixId, snapshot, quantity, unit, section 
   const [prices] = useSharedEntry<ProductPriceRecord[]>('product-prices', []);
   const id = snapshot?.mix.id ?? mixId;
   const saved = !!snapshot?.priceRecord;
-  const mix = saved ? snapshot!.mix : mixes.find(row => row.id === id) ?? snapshot?.mix;
+  const mix = snapshot?.mix ?? mixes.find(row => row.id === id);
   const price = saved ? snapshot!.priceRecord : prices.find(row => row.mixId === id);
   if (!id) return <p className="text-sm text-gray-600">Select a saved Costing product to show its mixing and pricing details.</p>;
   if (!mix) return <p className="text-sm text-amber-700">The linked Costing product is unavailable.</p>;
   if (section === 'mixing') return <div className="space-y-2">
     <p className="text-sm font-semibold">{mix.product}{mix.colour ? ' · ' + mix.colour : ''} · Costing mixing</p>
-    <div className="client-job-table-wrap overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Material</th><th>Kgs</th><th>Actual mixing (kg)</th></tr></thead>
-      <tbody>{mix.lines.map(line => <tr key={line.id}><td>{line.item}</td><td>{format(line.kg)}</td><td>{line.actualKg == null ? 'Not recorded' : format(line.actualKg)}</td></tr>)}</tbody></table></div>
-    <p className="text-xs text-gray-600">{saved ? 'Saved Job Card source snapshot.' : 'Current saved Costing module reference.'}</p>
+    <div className="client-job-table-wrap overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Material</th><th>Actual recipe (kg)</th></tr></thead>
+      <tbody>{mix.lines.map(line => <tr key={line.id}><td>{line.item}</td><td>{line.actualKg == null ? 'Not recorded' : format(line.actualKg)}</td></tr>)}</tbody></table></div>
+    <p className="text-xs text-gray-600">{snapshot ? 'Saved Job Card source snapshot.' : 'Current saved Costing module reference.'}</p>
   </div>;
   if (!price) return <p className="text-sm text-amber-700">No saved Product Prices record exists for this mix.</p>;
   let result: ReturnType<typeof calculateProductPrice>;

@@ -192,6 +192,8 @@ export interface JobCardMaterial {
 }
 export type ProductionStageStatus = "Pending" | "Received" | "InProgress" | "Completed" | "OnHold";
 export interface JobProductionStage {
+  assignedOperatorId?: string;
+  assignedOperatorName?: string;
   processId?: string;
   qcTemplateIds?: string[];
   machineId?: string;

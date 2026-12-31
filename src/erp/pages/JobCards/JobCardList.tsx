@@ -45,8 +45,15 @@ export function JobCardList() {
   const locations = cards.flatMap(workItems).map(currentLocation);
   const departments = [...new Set(locations.map(location => location.department))].sort();
   const stages = [...new Set(locations.map(location => location.stage))].sort();
-  const departmentCards = myQueue && user?.role === 'production_manager' ? cards.filter(c => ['Draft', 'PendingApproval'].includes(c.status)) : myQueue && user?.role === 'store_keeper' ? cards.filter(c => ['StoreIssuePending', 'Approved', 'MaterialIssued'].includes(c.status) && !c.storeIssueComplete) : cards;
-  const filtered = filterJobCards(departmentCards, filters);
+  const assignedToMe = (card: typeof cards[number]) => workItems(card).some(item =>
+    orderedStages(item).some(stage => stage.assignedOperatorId === user?.id && stage.status !== 'Completed'));
+  const departmentCards = myQueue && user?.role === 'production_manager'
+    ? cards.filter(c => ['Draft', 'PendingApproval'].includes(c.status) || assignedToMe(c))
+    : myQueue && user?.role === 'production_operator' ? cards.filter(assignedToMe)
+    : myQueue && user?.role === 'store_keeper' ? cards.filter(c => workItems(c).some(item =>
+      item.status === 'ReadyForStock' || (['StoreIssuePending', 'Approved', 'MaterialIssued'].includes(item.status) && !item.storeIssueComplete))) : cards;
+  // A search by job number must also find cards outside the signed-in user's queue.
+  const filtered = filterJobCards(filters.query.trim() ? cards : departmentCards, filters);
   const update = (key: keyof JobFilters, value: string) => setFilters(current => ({ ...current, [key]: value }));
   return <div className="space-y-6">{workflowError && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{workflowError}</p>}<button className={JOB_BUTTON} onClick={() => { void load(); void reloadOrders(); }}>Reload shared Job Cards</button>
     <header>{['admin', 'receptionist'].includes(user?.role ?? '') && <button className={JOB_BUTTON} onClick={() => setCreating(true)}>Create Job Card</button>}{creating && <NewManualJobCard onClose={() => setCreating(false)} />}<h1 className="text-2xl font-semibold text-navy">Job Cards</h1><p className="mt-1 text-sm text-gray-500">Produce existing or new products, review planned costing, and track materials and production.</p></header>
@@ -62,7 +69,7 @@ export function JobCardList() {
               <td className="p-2">{linked.length ? linked.map(card => <Link key={card.id} className="mr-3 text-navy underline" to={`/job-cards/${card.id}`}>{card.jobCardNumber}</Link>) : finishedLoading || finishedError ? <span className="text-gray-500">Stock check unavailable</span> : jobCardEligibleItems(order.items, finishedProducts, finishedMovements).length > 0 ? (canCreate ? <button type="button" className={JOB_BUTTON} disabled={!!creatingOrder} onClick={() => void createForOrder(order.id)}>{creatingOrder === order.id ? 'Creating…' : 'Create Job Card'}</button> : <span className="text-gray-500">Awaiting Job Card creation</span>) : <span className="text-gray-500">No eligible manufacturing items</span>}</td></tr>;
           })}</tbody></table></div>}
     </section></Card>
-    <p className="text-xs text-gray-500">Job Cards are loaded from the server, including their Sales Order links, PM decisions and Store Issues.</p>{['production_manager', 'store_keeper'].includes(user?.role ?? '') && <label className="text-sm"><input type="checkbox" checked={myQueue} onChange={e => setMyQueue(e.target.checked)}/> My department queue</label>}
+    <p className="text-xs text-gray-500">Job Cards are loaded from the server, including their Sales Order links, PM decisions and Store Issues.</p>{['production_manager', 'production_operator', 'store_keeper'].includes(user?.role ?? '') && <label className="text-sm"><input type="checkbox" checked={myQueue} onChange={e => setMyQueue(e.target.checked)}/> My assigned work / department queue</label>}
     <Card><div className="flex flex-wrap items-end gap-3"><div className="relative min-w-0 w-full flex-1 sm:min-w-[200px]"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input aria-label="Search job cards" type="search" placeholder="Job card, sales order, customer or product" value={filters.query} onChange={e => update('query', e.target.value)} className={`${ENTRY_INPUT} pl-9`} /></div>
       <label className="w-full text-xs text-gray-500 sm:w-auto">Status<select aria-label="Job status filter" value={filters.status} onChange={e => update('status', e.target.value)} className={`${ENTRY_INPUT} mt-1`}><option value="all">All statuses</option>{Object.entries(JOB_STATUS_LABELS).filter(([id]) => id !== 'Issued').map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="Delayed">Delayed</option></select></label>
       <label className="w-full text-xs text-gray-500 sm:w-auto">Department<select aria-label="Department filter" value={filters.department} onChange={e => update('department', e.target.value)} className={`${ENTRY_INPUT} mt-1`}><option value="all">All departments</option>{departments.map(name => <option key={name}>{name}</option>)}</select></label>

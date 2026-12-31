@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { JobProductionStage } from '../src/erp/types';
-import { selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines, selectRoutingDepartment, removeRoutingDepartment } from '../src/erp/lib/routingSteps';
+import { selectStepDepartment, selectStepProcess, selectStepMachine, sequenceSteps, stepMachines, resolveStepProcess, selectRoutingDepartment, removeRoutingDepartment } from '../src/erp/lib/routingSteps';
 import { validateRouting } from '../src/erp/lib/productionRouting';
 
 const step = (id: string, name = ''): JobProductionStage => ({ id, name, department: 'Printing', sequence: 1, required: true, kind: 'production', status: 'Pending', inputQuantity: null, outputQuantity: null, wasteQuantity: null, inputUnit: 'kg', outputUnit: 'kg', wasteUnit: 'kg', operator: '', remarks: '' });
@@ -45,7 +45,7 @@ test('changing department clears stale process and machine selections only on th
   assert.equal(original.machineId, 'printer');
 });
 
-test('machine choices require the selected department, supported process and active status', () => {
+test('machine choices follow explicit process assignments and active status', () => {
   const machines = [
     { id: 'printer', name: 'Printer', department: 'Printing', type: 'printer', active: true, processIds: [print.id] },
     { id: 'wrong-process', name: 'Other', department: 'Printing', type: 'other', active: true, processIds: [cut.id] },
@@ -53,8 +53,29 @@ test('machine choices require the selected department, supported process and act
     { id: 'inactive', name: 'Inactive', department: 'Printing', type: 'printer', active: false, processIds: [print.id] },
     { id: 'general', name: 'General', department: 'Printing', type: 'general', active: true },
   ];
-  assert.deepEqual(stepMachines(selectStepProcess(step('one'), print), machines).map(m => m.id), ['printer']);
-  assert.deepEqual(stepMachines(step('custom'), machines).map(m => m.id), ['general']);
+  assert.deepEqual(stepMachines(selectStepProcess(step('one'), print), machines).map(m => m.id), ['printer', 'wrong-department', 'general']);
+  assert.deepEqual(stepMachines(step('custom'), machines).map(m => m.id), ['printer', 'wrong-process', 'inactive', 'general'].filter(id => id !== 'inactive'));
+});
+
+test('selecting a department machine links its unique process', () => {
+  const machine = { id: 'printer', name: 'Printer', department: 'Printing', type: 'printer', active: true, processIds: [print.id] };
+  const selected = selectStepMachine(step('one'), machine, [print, cut]);
+  assert.equal(selected.processId, print.id);
+  assert.equal(selected.machineId, machine.id);
+  assert.throws(() => selectStepMachine(step('one'), { ...machine, processIds: [print.id, 'other'] }, [print, { ...print, id: 'other' }]));
+});
+
+test('legacy names resolve only to an unambiguous process in the selected department', () => {
+  const legacy = { ...step('one', ' printing '), department: 'PRINTING' };
+  assert.equal(resolveStepProcess(legacy, [print, cut])?.id, print.id);
+  assert.equal(resolveStepProcess(legacy, [print, { ...print, id: 'another' }]), undefined);
+  assert.equal(resolveStepProcess({ ...legacy, department: 'Extrusion' }, [print]), undefined);
+  assert.equal(resolveStepProcess({ ...legacy, processId: cut.id }, [print, cut])?.id, cut.id);
+});
+
+test('legacy machine assignments compare numeric and string IDs', () => {
+  const machines = [{ id: 'm', name: 'Press', department: 'Printing', type: '', active: true, processIds: [12 as unknown as string] }];
+  assert.deepEqual(stepMachines({ ...step('one'), processId: '12' }, machines).map(m => m.id), ['m']);
 });
 
 test('reordering, removing and repeating processes preserves each occurrence and selected machine in the saved route', () => {

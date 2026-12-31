@@ -1,23 +1,46 @@
 import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuality } from '@erp/context/QualityContext';
 import { useModels } from '@erp/context/ModelsContext';
 import { useSharedEntry } from '@erp/context/SharedEntriesContext';
 import type { Department, JobProductionStage } from '@erp/types';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
-import { CLIENT_ROUTING_DEPARTMENTS, departmentKey, removeRoutingDepartment, selectRoutingDepartment, selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines } from '@erp/lib/routingSteps';
+import { CLIENT_ROUTING_DEPARTMENTS, departmentKey, removeRoutingDepartment, resolveStepProcess, selectRoutingDepartment, selectStepDepartment, selectStepMachine, selectStepProcess, sequenceSteps, stepMachines } from '@erp/lib/routingSteps';
 import { useUnits } from '@erp/lib/unitsApi';
+import { workflowRequest } from '@erp/lib/productionWorkflowApi';
 
 export const newRoutingStage = (): JobProductionStage => ({ id: crypto.randomUUID(), name: '', department: '', sequence: 1, required: true, kind: 'production', status: 'Pending', inputQuantity: null, outputQuantity: null, wasteQuantity: null, inputUnit: '', outputUnit: '', wasteUnit: '', operator: '', remarks: '' });
 
-export function RoutingFields({ stages, onChange, readOnly = false }: { stages: JobProductionStage[]; onChange: (stages: JobProductionStage[]) => void; readOnly?: boolean }) {
+export function RoutingFields({ stages, onChange, readOnly = false, requireOperators = false }: { stages: JobProductionStage[]; onChange: (stages: JobProductionStage[]) => void; readOnly?: boolean; requireOperators?: boolean }) {
   const { templates } = useQuality();
-  const { machines, processes, saveProcess, error: masterError } = useModels();
+  const { machines, processes, saveProcess, reloadRoutingMasters, error: masterError } = useModels();
   const [departments] = useSharedEntry<Department[]>('master-departments', []);
   const { units, loading: unitsLoading, error: unitsError, reload: reloadUnits } = useUnits();
   const [error, setError] = useState(''), [saving, setSaving] = useState(false);
   const [otherDepartment, setOtherDepartment] = useState('');
   const [customDepartments, setCustomDepartments] = useState<string[]>([]);
+  const [routingMasterError, setRoutingMasterError] = useState(''), [reloading, setReloading] = useState(false);
+  const [operators, setOperators] = useState<{ id: string; name: string }[]>([]);
+  const [operatorError, setOperatorError] = useState('');
+  useEffect(() => {
+    if (readOnly) return;
+    let active = true;
+    void workflowRequest<{ id: string; name: string }[]>('operators/').then(rows => { if (active) setOperators(rows); })
+      .catch(() => { if (active) setOperatorError('Unable to load production operators and supervisors. Refresh processes and machines to retry.'); });
+    return () => { active = false; };
+  }, [readOnly]);
+  const refreshRoutingMasters = async () => {
+    setReloading(true); setRoutingMasterError('');
+    try {
+      await reloadRoutingMasters();
+      const rows = await workflowRequest<{ id: string; name: string }[]>('operators/');
+      setOperators(rows); setOperatorError('');
+    }
+    catch (cause) { setRoutingMasterError(cause instanceof Error ? cause.message : 'Unable to load assigned machines.'); }
+    finally { setReloading(false); }
+  };
+  useEffect(() => { void refreshRoutingMasters(); }, [reloadRoutingMasters]);
   const prefix = useId();
   const publish = (next: JobProductionStage[]) => onChange(sequenceSteps(next));
   const edit = (id: string, change: Partial<JobProductionStage>) => publish(stages.map(step => step.id === id ? { ...step, ...change } : step));
@@ -68,21 +91,42 @@ export function RoutingFields({ stages, onChange, readOnly = false }: { stages: 
       <p className="text-xs text-gray-500">Set the process, assigned machine and units for each selected step below.</p>
     </fieldset>
     {masterError && !readOnly && <p role="alert" className="whitespace-pre-line text-sm text-amber-800">{masterError}</p>}
+    {!readOnly && <div className="flex flex-wrap items-center gap-3 text-sm">
+      <button type="button" disabled={reloading} onClick={() => void refreshRoutingMasters()} className="text-navy underline disabled:opacity-40">{reloading ? 'Loading machines…' : 'Refresh processes and machines'}</button>
+      <Link to="/machines" className="text-navy underline">Manage machine assignments</Link>
+    </div>}
+    {routingMasterError && !readOnly && <p role="alert" className="text-sm text-amber-800">{routingMasterError}</p>}
+    {operatorError && !readOnly && <p role="alert" className="text-sm text-amber-800">{operatorError}</p>}
+    {requireOperators && !readOnly && !operatorError && !operators.length && <p className="text-sm text-amber-800">Add an active Production Operator or Production Manager in Users to assign each step.</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!readOnly && <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500"><button type="button" disabled={unitsLoading} onClick={reloadUnits} className="text-navy underline disabled:opacity-40">Refresh units</button>{unitsLoading && <span role="status">Loading saved units…</span>}{!unitsLoading && !unitsError && !units.length && <span>Add units in Masters → Units to select them here.</span>}</div>}
     {unitsError && !readOnly && <p role="alert" className="text-sm text-amber-800">{unitsError}</p>}
     {stages.map((step, index) => {
-      const availableProcesses = processes.filter(process => !step.department || process.department === step.department);
-      const availableMachines = stepMachines(step, machines);
-      const linkedProcess = processes.find(process => process.id === step.processId);
+      const availableProcesses = processes.filter(process => !step.department || departmentKey(process.department) === departmentKey(step.department));
+      const linkedProcess = resolveStepProcess(step, processes);
+      const availableMachines = stepMachines({ ...step, processId: linkedProcess?.id ?? step.processId }, machines);
       return <fieldset key={step.id} disabled={readOnly} className="space-y-4 rounded-card border border-gray-200 bg-white p-4">
         <legend className="px-2 text-sm font-semibold text-navy">Step {index + 1}{step.name ? ` · ${step.name}` : ''}</legend>
         <div className="grid gap-4 md:grid-cols-3">
           <label className="text-sm text-gray-600">Department<select aria-label={`Department step ${index + 1}`} className={ENTRY_INPUT} value={step.department} onChange={event => edit(step.id, selectStepDepartment(step, event.target.value))}><option value="">Select department</option>{departmentNames.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
-          <label className="text-sm text-gray-600">Process<select aria-label={`Process step ${index + 1}`} className={ENTRY_INPUT} value={linkedProcess ? step.processId : step.name ? 'custom' : ''} onChange={event => edit(step.id, selectStepProcess(step, processes.find(process => process.id === event.target.value)))}><option value="">Select process</option>{step.name && !linkedProcess && <option value="custom">{step.name} (custom)</option>}{availableProcesses.map(process => <option key={process.id} value={process.id}>{process.name}</option>)}</select></label>
-          <label className="text-sm text-gray-600">Machine<select aria-label={`Machine step ${index + 1}`} className={ENTRY_INPUT} value={step.machineId ?? ''} onChange={event => { const machine = availableMachines.find(m => m.id === event.target.value); edit(step.id, { machineId: machine?.id, machine: machine?.name ?? '' }); }}><option value="">{step.processId && !availableMachines.length ? 'No machines assigned to this process' : 'Select machine / not assigned'}</option>{step.machineId && !availableMachines.some(m => m.id === step.machineId) && <option value={step.machineId} disabled>{step.machine || 'Saved machine'} (saved)</option>}{availableMachines.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}</select><span className="mt-1 block text-xs text-gray-500">{step.processId ? 'Only active machines assigned to this process and department.' : 'Select a saved process to see its assigned machines.'}</span></label>
+          <label className="text-sm text-gray-600">Process<select aria-label={`Process step ${index + 1}`} className={ENTRY_INPUT} value={linkedProcess ? linkedProcess.id : step.name ? 'custom' : ''} onChange={event => edit(step.id, selectStepProcess(step, processes.find(process => process.id === event.target.value)))}><option value="">Select process</option>{step.name && !linkedProcess && <option value="custom">{step.name} (custom)</option>}{availableProcesses.map(process => <option key={process.id} value={process.id}>{process.name}</option>)}</select></label>
+          <label className="text-sm text-gray-600">Machine<select aria-label={`Machine step ${index + 1}`} className={ENTRY_INPUT} value={step.machineId ?? ''} onChange={event => {
+            try { const next = selectStepMachine({ ...step, processId: linkedProcess?.id ?? step.processId }, availableMachines.find(m => m.id === event.target.value), processes); edit(step.id, next); setError(''); }
+            catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to select machine.'); }
+          }}><option value="">{!availableMachines.length ? 'No active machines assigned' : 'Select machine'}</option>{step.machineId && !availableMachines.some(m => m.id === step.machineId) && <option value={step.machineId} disabled>{step.machine || 'Saved machine'} (saved)</option>}{availableMachines.map(machine => <option key={machine.id} value={machine.id}>{machine.name} · {machine.department}</option>)}</select><span className="mt-1 block text-xs text-gray-500">{linkedProcess ? 'Active machines assigned to this process.' : 'Department machines are shown until a process is selected.'}</span></label>
             {(['inputUnit', 'outputUnit', 'wasteUnit'] as const).map(key => <label key={key} className="text-sm text-gray-600">{{ inputUnit: 'Input unit', outputUnit: 'Output unit', wasteUnit: 'Waste unit' }[key]}<select aria-label={`${{ inputUnit: 'Input unit', outputUnit: 'Output unit', wasteUnit: 'Waste unit' }[key]} step ${index + 1}`} className={ENTRY_INPUT} value={step[key]} onChange={event => edit(step.id, { [key]: event.target.value })}><option value="">Select unit</option>{step[key] && !units.some(unit => unit.code === step[key]) && <option value={step[key]}>{step[key]} (saved)</option>}{units.map(unit => <option key={unit.id} value={unit.code}>{unit.code} · {unit.name}</option>)}</select></label>)}
         </div>
+        <label className="block text-sm text-gray-600">Assigned operator / supervisor
+          <select aria-label={`Assigned operator step ${index + 1}`} required={requireOperators} className={ENTRY_INPUT}
+            value={step.assignedOperatorId ?? ''} onChange={event => {
+              const selected = operators.find(row => row.id === event.target.value);
+              edit(step.id, { assignedOperatorId: selected?.id, assignedOperatorName: selected?.name });
+            }}>
+            <option value="">Select operator or supervisor</option>
+            {step.assignedOperatorId && !operators.some(row => row.id === step.assignedOperatorId) && <option value={step.assignedOperatorId}>{step.assignedOperatorName || 'Saved assignment'}</option>}
+            {operators.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+          </select>
+        </label>
         <details className="rounded-lg bg-gray-50 p-3" open={!step.name || !step.department || !step.inputUnit || !step.outputUnit || !step.wasteUnit}>
           <summary className="cursor-pointer text-sm font-medium text-navy">Additional step details and instructions</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">

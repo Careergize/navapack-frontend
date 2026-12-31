@@ -137,7 +137,7 @@ export function NewSalesOrderModal({ onClose, onCreated }: { onClose: () => void
               <td className="px-3 py-3"><button data-button-icon type="button" disabled={draft.items.length === 1} aria-label={`Remove Item ${i + 1}`} onClick={() => setDraft({ ...draft, items: draft.items.filter(value => value.id !== item.id) })} className="rounded-card p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"><Trash2 size={16} /></button></td>
             </tr>{item.fulfillmentSource === 'manufacturing'  && <tr><td colSpan={7} className="border-t border-gray-100 bg-gray-50/50 p-4">
                 <h4 className="mb-3 font-semibold text-navy">Production steps · {item.itemName || `Item ${i + 1}`}</h4>
-                <RoutingFields stages={item.jobRouting ?? []} onChange={jobRouting => updateItem(item.id, { jobRouting })} />
+                <RoutingFields stages={item.jobRouting ?? []} onChange={jobRouting => updateItem(item.id, { jobRouting })} requireOperators />
                 {error(errorFor(item, 'item'))}
                 <p className="mt-3 text-xs text-gray-500">These steps are saved with this order and used when manager approval creates its Job Card.</p>
               </td></tr>}</Fragment>; })}</tbody>

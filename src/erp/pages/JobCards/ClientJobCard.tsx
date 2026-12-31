@@ -162,15 +162,15 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
               <span>{name}{step ? ` · Step ${step.sequence}` : ''}</span></label>;
           })}
         </div>
-        <div className="client-job-table-wrap"><table><thead><tr>{['Step / Department', 'Process / Machine', 'Input', 'Output', 'Waste', 'Waste %', 'Status'].map(h => <th key={h}>{h}</th>)}</tr></thead>
+        <div className="client-job-table-wrap"><table><thead><tr>{['Step / Department', 'Process / Machine', 'Opening balance', 'Closing balance', 'Waste', 'Waste %', 'Operator', 'Date completed', 'Status'].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{stages.map(s => { const waste = s.wasteQuantity; const pct = s.inputUnit === s.wasteUnit ? wastePercent(s.inputQuantity, waste) : null;
             const plannedWaste = stageWaste(s.expectedInput ?? null, s.expectedOutput ?? null, s.inputUnit, s.outputUnit, s.wasteUnit);
             return <tr key={s.id}><td>{s.sequence}. {s.department}</td><td>{s.name}<small>{display(s.machine)}</small></td>
               <td>{fmtQuantity(s.inputQuantity, s.inputUnit)}{s.expectedInput != null && <small>Plan: {fmtQuantity(s.expectedInput, s.inputUnit)}</small>}</td>
               <td>{fmtQuantity(s.outputQuantity, s.outputUnit)}{s.expectedOutput != null && <small>Plan: {fmtQuantity(s.expectedOutput, s.outputUnit)}</small>}</td>
               <td>{fmtQuantity(waste, s.wasteUnit)}{plannedWaste != null && <small>Plan: {fmtQuantity(plannedWaste, s.wasteUnit)}</small>}</td>
-              <td>{pct == null ? '—' : pct + '%'}</td><td>{s.status}</td></tr>; })}
-            {!stages.length && <tr><td colSpan={7}>No routing steps recorded.</td></tr>}</tbody></table></div>
+              <td>{pct == null ? '—' : pct + '%'}</td><td>{s.operator || '—'}</td><td>{jobDate(s.completedAt)}</td><td>{s.status}</td></tr>; })}
+            {!stages.length && <tr><td colSpan={9}>No routing steps recorded.</td></tr>}</tbody></table></div>
         <dl className="client-job-fields">{value('Routing sequence / remarks', d.routingRemarks)}</dl>
         <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Production Routing')}>Set department routing</button>
       </section>

@@ -142,7 +142,10 @@ LED weight, exchange-rate and snapshot validation remains required.
 Checks: `node --import tsx --test tests/salesOrderTaxes.test.ts`.
 Production steps select input, output and waste units from the active unit master.
 Machine dropdowns show active machines explicitly assigned to the selected process
-and department; changing process or department clears the previous machine.
+in the machine register. The assignment is matched by process ID even when department
+labels differ. Changing process or department clears the previous machine. Use
+Inventory → Machines to edit supported processes on an existing machine, then
+refresh processes and machines in the routing form.
 
 Project Manager and Production Manager logins include Sales Orders in navigation.
 The Sales Order approvals queue lists saved orders awaiting approval, with review
