@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import type { Worksheet } from 'exceljs';
 import { Plus, Trash2 } from 'lucide-react';
 import './WipMonthlyPanel.css';
 import { api } from '@erp/lib/api';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { today } from '@erp/lib/salesOrders';
 import { blankDetail, blankRates, calculateCost, defaultCosting, type CostField, type WipDraft, type WipGroup, type WipSnapshot } from './wipMonthly';
+import { readWipSheet, sheetInfo } from './wipWorkbookImport';
 
 const groups: WipGroup[] = ['Virgin', 'Reprocessed'];
 const costFields: [CostField, string][] = [
@@ -24,6 +26,9 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   const [draft, setDraft] = useState<WipDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
+  const [sheets, setSheets] = useState<Worksheet[]>([]);
+  const [sheetName, setSheetName] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [categoryName, setCategoryName] = useState('');
   const [showCosting, setShowCosting] = useState(false);
   const [costingAvailable, setCostingAvailable] = useState(false);
@@ -67,6 +72,40 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
     const next = saved ? structuredClone(saved) : empty(target, `${month}-01`);
     if (append && saved) next.details.push(blankDetail());
     setDraft(next);
+  }
+  async function openWorkbook(file: File) {
+    setError(''); setNotice(''); setSheets([]); setSheetName(''); setWarnings([]);
+    if (file.size > 5 * 1024 * 1024) { setError('Select an XLSX file under 5 MB.'); return; }
+    setBusy(true);
+    try {
+      const { default: ExcelJS } = await import('exceljs');
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await file.arrayBuffer());
+      const found = workbook.worksheets.filter(sheet => sheetInfo(sheet));
+      if (!found.length) throw new Error('No dated Virgin or RP sheets were found.');
+      setSheets(found); setSheetName(found[0].name);
+    } catch (cause) { fail(cause); } finally { setBusy(false); }
+  }
+  function reviewWorkbookSheet() {
+    setError(''); setNotice(''); setWarnings([]);
+    try {
+      const sheet = sheets.find(row => row.name === sheetName);
+      if (!sheet) return;
+      const { warnings: checks, ...imported } = readWipSheet(sheet);
+      const existing = snapshots.find(row => row.month === imported.asOf.slice(0, 7) && row.group === imported.group);
+      const retainedCosting = existing?.costing
+        ? Object.fromEntries(Object.entries(existing.costing).filter(([category]) => category in imported.rates))
+        : undefined;
+      setWarnings(checks);
+      setEditingId(existing?.id ?? null);
+      setAdding(!existing);
+      setDraft({ ...imported, version: existing?.version ?? 0, costing: retainedCosting });
+      setMonth(imported.asOf.slice(0, 7)); setGroup(imported.group);
+      setShowCosting(!!retainedCosting && Object.keys(retainedCosting).length > 0);
+      setNotice(existing
+        ? 'Review the imported data before replacing this month and group. Matching category costing was retained.'
+        : 'Review quantities and COP rates before saving this imported snapshot.');
+    } catch (cause) { fail(cause); }
   }
   async function download() {
     setBusy(true); setError('');
@@ -193,6 +232,20 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
         <button type="button" disabled={busy || !snapshots.some(s => s.month === month)} onClick={() => void download()}
           className="rounded border px-4 py-2">Download month as Excel</button>
       </div>
+      {writable && <details className="rounded border bg-white p-3">
+        <summary className="cursor-pointer font-medium">Import a WIP workbook</summary>
+        <p className="my-2 text-sm text-gray-600">Choose a dated Virgin or RP sheet, review its quantities and COP rates, then save it to its month. Import does not change inventory or create a transferable live WIP batch.</p>
+        <input type="file" accept=".xlsx" disabled={busy} onChange={event => {
+          const file = event.target.files?.[0];
+          if (file) void openWorkbook(file);
+        }} />
+        {sheets.length > 0 && <div className="mt-3 flex flex-wrap gap-3">
+          <select aria-label="Workbook sheet" className={ENTRY_INPUT} value={sheetName} onChange={event => setSheetName(event.target.value)}>
+            {sheets.map(sheet => <option key={sheet.name}>{sheet.name}</option>)}
+          </select>
+          <button type="button" disabled={busy} onClick={reviewWorkbookSheet} className="rounded border px-3 py-2">Review sheet</button>
+        </div>}
+      </details>}
       {writable && deletionAvailable && <>
         <button type="button" disabled={busy} className="underline" onClick={() => {
           if (showDeleted) { setShowDeleted(false); return; }
@@ -253,6 +306,8 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
     </>}
     {draft && <form className="space-y-4 rounded border bg-white p-4" onSubmit={e => { e.preventDefault(); void save(); }}>
       <h3 className="font-semibold">{adding ? 'Add' : 'Edit'} {draft.group === 'Reprocessed' ? 'RP' : draft.group} WIP</h3>
+      {warnings.length > 0 && <div role="alert" className="text-amber-800"><p>Review differences found in the worksheet summary.</p>
+        <ul className="list-disc pl-5">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div>}
       <fieldset disabled={busy} className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <label>As of<input required type="date" className={ENTRY_INPUT} value={draft.asOf}
@@ -350,7 +405,7 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           })}</tbody></table></div>
         </div>}
         <div className="flex gap-3"><button className="rounded bg-navy px-4 py-2 text-white">Save WIP</button>
-          <button type="button" onClick={() => { setDraft(null); setError(''); setNotice(''); setCategoryName(''); }}>Cancel</button></div>
+          <button type="button" onClick={() => { setDraft(null); setError(''); setNotice(''); setCategoryName(''); setWarnings([]); }}>Cancel</button></div>
       </fieldset>
     </form>}
   </section>;
