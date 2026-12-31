@@ -5,7 +5,7 @@ import { useModels } from '@erp/context/ModelsContext';
 import { useSharedEntry } from '@erp/context/SharedEntriesContext';
 import type { Department, JobProductionStage } from '@erp/types';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
-import { selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines } from '@erp/lib/routingSteps';
+import { CLIENT_ROUTING_DEPARTMENTS, departmentKey, removeRoutingDepartment, selectRoutingDepartment, selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines } from '@erp/lib/routingSteps';
 import { useUnits } from '@erp/lib/unitsApi';
 
 export const newRoutingStage = (): JobProductionStage => ({ id: crypto.randomUUID(), name: '', department: '', sequence: 1, required: true, kind: 'production', status: 'Pending', inputQuantity: null, outputQuantity: null, wasteQuantity: null, inputUnit: '', outputUnit: '', wasteUnit: '', operator: '', remarks: '' });
@@ -16,6 +16,8 @@ export function RoutingFields({ stages, onChange, readOnly = false }: { stages: 
   const [departments] = useSharedEntry<Department[]>('master-departments', []);
   const { units, loading: unitsLoading, error: unitsError, reload: reloadUnits } = useUnits();
   const [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  const [otherDepartment, setOtherDepartment] = useState('');
+  const [customDepartments, setCustomDepartments] = useState<string[]>([]);
   const prefix = useId();
   const publish = (next: JobProductionStage[]) => onChange(sequenceSteps(next));
   const edit = (id: string, change: Partial<JobProductionStage>) => publish(stages.map(step => step.id === id ? { ...step, ...change } : step));
@@ -25,8 +27,46 @@ export function RoutingFields({ stages, onChange, readOnly = false }: { stages: 
     publish(next);
   };
   const departmentNames = [...new Set([...departments.map(d => d.name), ...processes.map(p => p.department), ...machines.map(m => m.department), ...stages.map(s => s.department)].filter(Boolean))].sort();
+  const routingDepartments = [...CLIENT_ROUTING_DEPARTMENTS, ...departmentNames, ...customDepartments]
+    .filter((name, index, all) => all.findIndex(n => departmentKey(n) === departmentKey(name)) === index)
+    .map(name => departmentNames.find(n => departmentKey(n) === departmentKey(name)) ?? name);
+  const selected = (name: string) => stages.some(s => departmentKey(s.department) === departmentKey(name));
+  const toggleDepartment = (name: string, checked: boolean) => {
+    if (readOnly) return;
+    if (checked) { publish(selectRoutingDepartment(stages, name, newRoutingStage)); return; }
+    const matching = stages.filter(s => departmentKey(s.department) === departmentKey(name));
+    const configured = matching.some(s => s.name || s.machine || s.instructions || s.expectedInput != null || s.expectedOutput != null);
+    if (configured && !window.confirm(`Remove all ${name} steps and their configured settings from this draft route?`)) return;
+    publish(removeRoutingDepartment(stages, name));
+  };
+  const addOther = () => {
+    const name = otherDepartment.trim();
+    if (!name || !departmentKey(name)) return;
+    const existing = routingDepartments.find(n => departmentKey(n) === departmentKey(name));
+    const chosen = existing ?? name;
+    if (!existing) setCustomDepartments(current => [...current, name]);
+    if (!selected(chosen)) toggleDepartment(chosen, true);
+    setOtherDepartment('');
+  };
   return <section className="space-y-4" aria-label="Production steps">
     <div className="rounded-card bg-sky-50 p-4"><h3 className="font-semibold text-navy">Build the production workflow</h3><p className="mt-1 text-sm text-gray-600">Choose the department, process and machine for Step 1. Add steps until production is complete, in the order they should run.</p></div>
+    <fieldset disabled={readOnly} className="space-y-3 rounded-card border border-gray-200 bg-white p-4">
+      <legend className="px-2 text-sm font-semibold text-navy">Department routing</legend>
+      <p className="text-sm text-gray-600">Tick departments in the order required before mixing. Each tick adds the next step. Use Move up or Move down to change the sequence.</p>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{routingDepartments.map(name => {
+        const checked = selected(name);
+        return <label key={departmentKey(name)} className={`flex items-center gap-3 rounded-lg border p-3 text-sm ${checked ? 'border-navy bg-sky-50 text-navy' : 'border-gray-200'}`}>
+          <input type="checkbox" checked={checked} disabled={!checked && stages.length >= 50} onChange={e => toggleDepartment(name, e.target.checked)} />
+          <span>{name}</span>{checked && <span className="ml-auto text-xs text-gray-500">Step {stages.findIndex(s => departmentKey(s.department) === departmentKey(name)) + 1}</span>}
+        </label>;
+      })}</div>
+      {!readOnly && <div className="flex flex-wrap items-end gap-2">
+        <label className="min-w-0 flex-1 text-sm">Other department<input className={ENTRY_INPUT} value={otherDepartment} maxLength={150}
+          onChange={e => setOtherDepartment(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addOther(); } }} /></label>
+        <button type="button" disabled={!otherDepartment.trim() || stages.length >= 50} onClick={addOther}>Add department</button>
+      </div>}
+      <p className="text-xs text-gray-500">Set the process, assigned machine and units for each selected step below.</p>
+    </fieldset>
     {masterError && !readOnly && <p role="alert" className="whitespace-pre-line text-sm text-amber-800">{masterError}</p>}
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {!readOnly && <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500"><button type="button" disabled={unitsLoading} onClick={reloadUnits} className="text-navy underline disabled:opacity-40">Refresh units</button>{unitsLoading && <span role="status">Loading saved units…</span>}{!unitsLoading && !unitsError && !units.length && <span>Add units in Masters → Units to select them here.</span>}</div>}

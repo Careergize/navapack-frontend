@@ -11,6 +11,7 @@ import { JOB_BUTTON, JOB_PRIMARY, jobDate } from './JobCardUI';
 import { useSharedEntry } from '@erp/context/SharedEntriesContext';
 import type { ProductMix } from '@erp/lib/productPricing';
 import { CostingModuleDetails } from './CostingModuleDetails';
+import { CLIENT_ROUTING_DEPARTMENTS, departmentKey } from '@erp/lib/routingSteps';
 import './ClientJobCard.css';
 
 type TextField = Exclude<keyof ClientJobDetails, 'costBreakdown' | 'costCurrency' | 'stageSettings' | 'costingMixId'>;
@@ -61,6 +62,8 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
   const d = card.clientDetails ?? {};
   const mixId = card.costingMixing?.mix.id ?? d.costingMixId;
   const stages = orderedStages(card).filter(s => s.required && s.kind === 'production');
+  const routingNames = [...CLIENT_ROUTING_DEPARTMENTS, ...stages.map(s => s.department)]
+    .filter((name, index, all) => all.findIndex(n => departmentKey(n) === departmentKey(name)) === index);
   const materials = card.requiredMaterials ?? [];
   const cost = card.plannedCosting;
   const save = async (e: FormEvent) => {
@@ -153,6 +156,12 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
       </dl></section>
       <section>{section(3, 'Department routing')}
         <p className="client-job-hint">Select departments in the required order before mixing. Each completed step passes its output to the next step when units match. Waste is recorded separately at every level.</p>
+        <div className="client-job-departments" aria-label="Selected departments">
+          {routingNames.map(name => { const step = stages.find(s => departmentKey(s.department) === departmentKey(name));
+            return <label key={departmentKey(name)}><input type="checkbox" checked={!!step} disabled />
+              <span>{name}{step ? ` · Step ${step.sequence}` : ''}</span></label>;
+          })}
+        </div>
         <div className="client-job-table-wrap"><table><thead><tr>{['Step / Department', 'Process / Machine', 'Input', 'Output', 'Waste', 'Waste %', 'Status'].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{stages.map(s => { const waste = s.wasteQuantity; const pct = s.inputUnit === s.wasteUnit ? wastePercent(s.inputQuantity, waste) : null;
             const plannedWaste = stageWaste(s.expectedInput ?? null, s.expectedOutput ?? null, s.inputUnit, s.outputUnit, s.wasteUnit);
@@ -163,7 +172,7 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
               <td>{pct == null ? '—' : pct + '%'}</td><td>{s.status}</td></tr>; })}
             {!stages.length && <tr><td colSpan={7}>No routing steps recorded.</td></tr>}</tbody></table></div>
         <dl className="client-job-fields">{value('Routing sequence / remarks', d.routingRemarks)}</dl>
-        <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Production Routing')}>Open production routing</button>
+        <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Production Routing')}>Set department routing</button>
       </section>
       <section>{section(4, 'Mixing details')}<dl className="client-job-fields">
         {value('Material / Resin', materials.map(m => m.name).join(', '))}{value('Grade', d.resinGrade)}

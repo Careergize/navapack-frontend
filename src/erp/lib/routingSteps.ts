@@ -3,6 +3,24 @@ import type { Machine } from '../context/ModelsContext';
 
 export const sequenceSteps = (steps: JobProductionStage[]) => steps.map((step, index) => ({ ...step, sequence: index + 1 }));
 
+export const departmentKey = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+export const CLIENT_ROUTING_DEPARTMENTS = ['Extrusion', 'Printing', 'Bag Making', 'D-Punch', 'BOPP Slitting', 'BOPP Pouch'];
+
+/** Add departments in selection order while preserving configured steps. */
+export function selectRoutingDepartment(steps: JobProductionStage[], department: string, createStep: () => JobProductionStage) {
+  const key = departmentKey(department);
+  if (!key || steps.some(step => departmentKey(step.department) === key)) return steps;
+  const blank = steps.findIndex(step => !step.department && !step.name && !step.machine &&
+    !step.instructions && step.expectedInput == null && step.expectedOutput == null);
+  if (steps.length === 1 && blank === 0) return sequenceSteps([{ ...steps[0], department }]);
+  if (steps.length >= 50) return steps;
+  return sequenceSteps([...steps, { ...createStep(), department }]);
+}
+
+export function removeRoutingDepartment(steps: JobProductionStage[], department: string) {
+  return sequenceSteps(steps.filter(step => departmentKey(step.department) !== departmentKey(department)));
+}
+
 export function selectStepDepartment(step: JobProductionStage, department: string): JobProductionStage {
   if (step.department === department) return step;
   return { ...step, department, processId: undefined, name: '', machineId: undefined, machine: '', qcTemplateIds: [], instructions: '', expectedInput: undefined, expectedOutput: undefined };

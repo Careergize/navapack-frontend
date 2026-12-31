@@ -1,12 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { JobProductionStage } from '../src/erp/types';
-import { selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines } from '../src/erp/lib/routingSteps';
+import { selectStepDepartment, selectStepProcess, sequenceSteps, stepMachines, selectRoutingDepartment, removeRoutingDepartment } from '../src/erp/lib/routingSteps';
 import { validateRouting } from '../src/erp/lib/productionRouting';
 
 const step = (id: string, name = ''): JobProductionStage => ({ id, name, department: 'Printing', sequence: 1, required: true, kind: 'production', status: 'Pending', inputQuantity: null, outputQuantity: null, wasteQuantity: null, inputUnit: 'kg', outputUnit: 'kg', wasteUnit: 'kg', operator: '', remarks: '' });
 const print = { ...step('process-print', 'Printing'), instructions: 'Print artwork' };
 const cut = { ...step('process-cut', 'Cutting'), department: 'Bag Making', outputUnit: 'pcs' };
+
+test('department ticks create steps in selection order and preserve configured routes', () => {
+  let id = 0;
+  const create = () => ({ ...step(String(++id)), department: '', inputUnit: '', outputUnit: '', wasteUnit: '' });
+  let route = [create()];
+  route = selectRoutingDepartment(route, 'Extrusion', create);
+  route = selectRoutingDepartment(route, 'Printing', create);
+  route = selectRoutingDepartment(route, 'Bag Making', create);
+  assert.deepEqual(route.map(s => [s.sequence, s.department]), [[1, 'Extrusion'], [2, 'Printing'], [3, 'Bag Making']]);
+  const configured = { ...route[1], name: 'Print', machine: 'Printer 1' };
+  route[1] = configured;
+  assert.equal(selectRoutingDepartment(route, 'printing', create), route);
+  assert.deepEqual(removeRoutingDepartment(route, 'Extrusion').map(s => [s.sequence, s.department]), [[1, 'Printing'], [2, 'Bag Making']]);
+  assert.equal(removeRoutingDepartment(route, 'Extrusion')[0].machine, 'Printer 1');
+});
 
 test('each step selects its own process without copying the reusable process ID or machine', () => {
   const chosen = selectStepProcess({ ...step('occurrence-1'), machineId: 'extruder', machine: 'Extruder' }, print);

@@ -19,6 +19,9 @@
 .client-job-field dt { font-size: 12px; color: #52657d; }
 .client-job-field dd { margin: 3px 0 0; font-size: 14px; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
 .client-job-hint { font-size: 12px; color: #52657d; margin: 8px 0; }
+.client-job-departments { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0 14px; }
+.client-job-departments label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.client-job-departments input { accent-color: #17365d; }
 .client-job-table-wrap { overflow-x: auto; }
 .client-job-sheet table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
 .client-job-sheet th, .client-job-sheet td { padding: 9px 10px; border: 1px solid #dbe3ed; vertical-align: top; }
