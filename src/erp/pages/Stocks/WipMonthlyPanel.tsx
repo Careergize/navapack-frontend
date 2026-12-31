@@ -25,6 +25,11 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   const [categoryName, setCategoryName] = useState('');
   const [showCosting, setShowCosting] = useState(false);
   const [costingAvailable, setCostingAvailable] = useState(false);
+  const [deletionAvailable, setDeletionAvailable] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [deleted, setDeleted] = useState<WipSnapshot[]>([]);
+  const [managedCategory, setManagedCategory] = useState('');
+  const [replacementName, setReplacementName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -41,8 +46,9 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   useEffect(() => {
     setBusy(true);
     void load().then(data => { if (data.length) setMonth(data[0].month); }).catch(fail).finally(() => setBusy(false));
-    void api.get<{ costing: boolean }>('/work-in-progress/monthly/capabilities/')
-      .then(({ data }) => setCostingAvailable(data.costing === true)).catch(() => setCostingAvailable(false));
+    void api.get<{ costing: boolean; deletion?: boolean }>('/work-in-progress/monthly/capabilities/')
+      .then(({ data }) => { setCostingAvailable(data.costing === true); setDeletionAvailable(data.deletion === true); })
+      .catch(() => { setCostingAvailable(false); setDeletionAvailable(false); });
   }, []);
   function edit(target: WipGroup, append = false) {
     const saved = snapshots.find(s => s.month === month && s.group === target);
@@ -51,6 +57,7 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
       return;
     }
     setError(''); setNotice(''); setCategoryName('');
+    setManagedCategory(''); setReplacementName('');
     setShowCosting(!!saved && Object.keys(saved.costing ?? {}).length > 0);
     setGroup(target);
     setEditingId(saved?.id ?? null);
@@ -92,6 +99,54 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
     setDraft({ ...draft, costing: { ...draft.costing,
       [category]: { ...draft.costing?.[category], [field]: value || null } } });
   }
+  function renameCategory() {
+    if (!draft || !managedCategory) return;
+    const name = replacementName.trim();
+    if (!name || name.length > 100 || Object.keys(draft.rates).some(k => k !== managedCategory && k.toLowerCase() === name.toLowerCase())) {
+      setError('Enter a unique category name of up to 100 characters.'); return;
+    }
+    const rename = <T,>(values: Record<string, T>) => Object.fromEntries(
+      Object.entries(values).map(([key, value]) => [key === managedCategory ? name : key, value]));
+    setDraft({ ...draft, rates: rename(draft.rates),
+      costing: draft.costing ? rename(draft.costing) : undefined,
+      details: draft.details.map(row => ({ ...row, quantities: rename(row.quantities) })) });
+    setManagedCategory(name); setReplacementName(''); setError('');
+  }
+  function removeCategory() {
+    if (!draft || !managedCategory || Object.keys(draft.rates).length <= 1) return;
+    if (!window.confirm(`Remove ${managedCategory} and all its quantities, COP and costing fields from this entry?`)) return;
+    const omit = <T,>(values: Record<string, T>) => Object.fromEntries(Object.entries(values).filter(([key]) => key !== managedCategory));
+    setDraft({ ...draft, rates: omit(draft.rates), costing: draft.costing ? omit(draft.costing) : undefined,
+      details: draft.details.map(row => ({ ...row, quantities: omit(row.quantities) })) });
+    setManagedCategory(''); setReplacementName(''); setError('');
+  }
+  function removeDetail(index: number) {
+    if (!draft) return;
+    if (!window.confirm('Remove this size/customer row and its quantities? Changes take effect when you save.')) return;
+    const details = draft.details.filter((_, i) => i !== index);
+    setDraft({ ...draft, details: details.length ? details : [blankDetail()] });
+  }
+  async function loadDeleted() {
+    const { data } = await api.get<WipSnapshot[]>('/work-in-progress/monthly/', { params: { deleted: 'true' } });
+    setDeleted(data);
+  }
+  async function deleteEntry(row: WipSnapshot) {
+    if (!window.confirm(`Delete ${row.group === 'Reprocessed' ? 'RP' : row.group} WIP for ${row.month}? You can restore it from Deleted entries.`)) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api.delete(`/work-in-progress/monthly/${row.id}/`, { params: { version: row.version } });
+      await load(); if (showDeleted) await loadDeleted();
+      setNotice('WIP entry deleted.');
+    } catch (cause) { fail(cause); } finally { setBusy(false); }
+  }
+  async function restoreEntry(row: WipSnapshot) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await api.post(`/work-in-progress/monthly/${row.id}/restore/`, { version: row.version });
+      await load(); await loadDeleted(); setMonth(row.month); setGroup(row.group);
+      setNotice('WIP entry restored.');
+    } catch (cause) { fail(cause); } finally { setBusy(false); }
+  }
   async function save() {
     if (!draft) return;
     if (Object.keys(draft.costing ?? {}).length && !costingAvailable) {
@@ -130,10 +185,27 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           className="rounded border px-4 py-2">Add {g === 'Reprocessed' ? 'RP' : g}</button>)}
         {writable && current && <button type="button" disabled={busy} onClick={() => edit(group)}
           className="rounded border px-4 py-2">Edit {group === 'Reprocessed' ? 'RP' : group}</button>}
+        {writable && deletionAvailable && current && <button type="button" disabled={busy} onClick={() => void deleteEntry(current)}
+          className="rounded border border-red-600 px-4 py-2 text-red-700">Delete {group === 'Reprocessed' ? 'RP' : group}</button>}
         <button type="button" disabled={busy} onClick={() => { setBusy(true); void load().catch(fail).finally(() => setBusy(false)); }} className="rounded border px-4 py-2">Refresh</button>
         <button type="button" disabled={busy || !snapshots.some(s => s.month === month)} onClick={() => void download()}
           className="rounded border px-4 py-2">Download month as Excel</button>
       </div>
+      {writable && deletionAvailable && <>
+        <button type="button" disabled={busy} className="underline" onClick={() => {
+          if (showDeleted) { setShowDeleted(false); return; }
+          setBusy(true); setError('');
+          void loadDeleted().then(() => setShowDeleted(true)).catch(fail).finally(() => setBusy(false));
+        }}>{showDeleted ? 'Hide deleted entries' : 'Deleted entries'}</button>
+        {showDeleted && <div className="rounded border bg-white p-3">
+          <h3 className="font-semibold">Deleted WIP entries</h3>
+          {!deleted.length && <p>No deleted entries.</p>}
+          {deleted.map(row => <div key={row.id} className="flex items-center gap-3 border-t p-2">
+            <span>{row.month} · {row.group === 'Reprocessed' ? 'RP' : row.group}</span>
+            <button type="button" disabled={busy} className="underline" onClick={() => void restoreEntry(row)}>Restore</button>
+          </div>)}
+        </div>}
+      </>}
       <div className="grid gap-3 sm:grid-cols-2">
         {groups.map(g => {
           const saved = snapshots.find(s => s.month === month && s.group === g);
@@ -181,8 +253,14 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
       <h3 className="font-semibold">{adding ? 'Add' : 'Edit'} {draft.group === 'Reprocessed' ? 'RP' : draft.group} WIP</h3>
       <fieldset disabled={busy} className="space-y-4">
         <div className="flex flex-wrap gap-3">
-          <label>As of<input required type="date" disabled={editingId !== null} className={ENTRY_INPUT} value={draft.asOf}
-            onChange={e => setDraft({ ...draft, asOf: e.target.value })} /></label>
+          <label>As of<input required type="date" className={ENTRY_INPUT} value={draft.asOf}
+            onChange={e => {
+              const savedMonth = snapshots.find(s => s.id === editingId)?.month;
+              if (savedMonth && e.target.value && e.target.value.slice(0, 7) !== savedMonth) {
+                setError('The date must stay within the saved month. Add a new entry for another month.'); return;
+              }
+              setError(''); setDraft({ ...draft, asOf: e.target.value });
+            }} /></label>
           <label>Unit<input required maxLength={30} className={ENTRY_INPUT} value={draft.unit}
             onChange={e => setDraft({ ...draft, unit: e.target.value })} /></label>
         </div>
@@ -192,6 +270,18 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
             onChange={e => setCategoryName(e.target.value)} /></label>
           <button type="button" className="rounded border px-3 py-2" onClick={addCategory}>Add category</button>
         </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label>Manage category<select className={ENTRY_INPUT} value={managedCategory} onChange={e => {
+            setManagedCategory(e.target.value); setReplacementName(e.target.value);
+          }}><option value="">Select category</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+          {managedCategory && <>
+            <label>Category name<input className={ENTRY_INPUT} maxLength={100} value={replacementName}
+              onChange={e => setReplacementName(e.target.value)} /></label>
+            <button type="button" className="rounded border px-3 py-2" onClick={renameCategory}>Rename</button>
+            <button type="button" disabled={categories.length <= 1} className="rounded border border-red-600 px-3 py-2 text-red-700"
+              onClick={removeCategory}>Remove category</button>
+          </>}
+        </div>
         <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr>
           {['Size', 'Customer', ...categories, ''].map((c, i) => <th key={i} className="whitespace-nowrap p-2">{c}</th>)}
         </tr></thead><tbody>{draft.details.map((r, i) => <tr key={i} className="border-t">
@@ -200,7 +290,7 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           {categories.map(c => <td key={c}><input aria-label={`${c} row ${i + 1}`} type="number" min="0" step="0.000001"
             className="w-24 rounded border p-1" value={r.quantities[c] ?? ''} onChange={e => setDraft({ ...draft,
               details: draft.details.map((row, n) => n === i ? { ...row, quantities: { ...row.quantities, [c]: e.target.value } } : row) })} /></td>)}
-          <td><button type="button" disabled={draft.details.length === 1} onClick={() => setDraft({ ...draft, details: draft.details.filter((_, n) => n !== i) })}>Remove</button></td>
+          <td><button type="button" onClick={() => removeDetail(i)}>Remove row</button></td>
         </tr>)}</tbody></table></div>
         <button type="button" disabled={draft.details.length >= 1000} className="rounded border px-3 py-2" onClick={() => setDraft({ ...draft, details: [...draft.details, blankDetail()] })}>Add detail row</button>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>

@@ -9,6 +9,7 @@ export type WipDraft = {
 };
 export type WipSnapshot = WipDraft & {
   id: number; month: string; totalQuantity: string; totalValue: string;
+  deletedAt?: string | null;
   summary: { category: string; quantity: string; cop: string | null; total: string | null }[];
   costSummary?: { category: string; afterVat: string; afterLed: string; marginPrice: string; copWip: string; total: string }[];
 };
