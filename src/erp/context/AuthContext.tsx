@@ -12,15 +12,10 @@ interface AuthContextValue {
   logout: () => void;
 }
 
-const ERP_ROLES = new Set<string>([
-  'qc_inspector', 'qc_supervisor', 'receptionist', 'project_manager', 'production_manager',
-  'store_keeper', 'production_operator', 'recycling_operator', 'accounts', 'admin',
-]);
-
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 function toUser(data: NonNullable<LoginResponse['user']>): User {
-  if (!data.id || !data.role || !ERP_ROLES.has(data.role)) throw new Error('Invalid account profile.');
+  if (!data.id || !data.role || !/^[a-z][a-z0-9_]{0,31}$/.test(data.role)) throw new Error('Invalid account profile.');
   return { id: String(data.id), name: data.name ?? data.username ?? '', role: data.role as Role, department: data.department };
 }
 

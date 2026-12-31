@@ -8,7 +8,8 @@ export type Role =
   | "production_operator"
   | "recycling_operator"
   | "accounts"
-  | "admin";
+  | "admin"
+  | (string & {});
 
 export type Stage = "Extrusion" | "Printing" | "Packaging" | "Stock" | "Ready to Sale";
 

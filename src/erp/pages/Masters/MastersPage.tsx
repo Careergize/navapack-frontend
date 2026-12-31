@@ -8,6 +8,7 @@ import { fetchMachines } from '@erp/lib/machinesApi';
 import { UnitsManager } from './UnitsManager';
 import { DatabaseBackup } from './DatabaseBackup';
 import { UsersManager } from './UsersManager';
+import { RolesManager } from './RolesManager';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { GenerateQuotation } from '@erp/components/GenerateQuotation';
 import { useCommercial } from '@erp/context/CommercialContext';
@@ -17,7 +18,7 @@ import { useState } from "react";
 import { MasterTable, type MasterColumn } from "@erp/pages/Masters/MasterTable";
 import type { Customer, Department, Item, MasterUser, Model, Supplier } from "@erp/types";
 
-type MasterKey = "exchange-rates" | "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "users";
+type MasterKey = "exchange-rates" | "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "roles" | "users";
 type MasterData = Item | Model | Customer | Supplier | Department | MasterUser;
 
 interface MasterConfig {
@@ -27,6 +28,7 @@ interface MasterConfig {
 }
 
 const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
+  roles: [],
   "exchange-rates": [],
   units: [],
   items: [
@@ -72,7 +74,7 @@ export function MastersPage() {
   const entry = useLocation().state as QuotationProductEntry | null;
   const quotationEntry = params.get('create') === 'finished-product' && entry?.draft && entry.ownerId === user?.id ? entry : null;
   const initialSection = params.get('section') as MasterKey;
-  const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates'].includes(initialSection) ? initialSection : 'items');
+  const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates', 'roles', 'users'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
   const { models } = useModels();
   const { customers, saveCustomer, customersLoading, customersError } = useCommercial();
@@ -102,6 +104,7 @@ export function MastersPage() {
     customers: { label: "Customers", columns: CONFIG_COLUMNS.customers, rows: customers },
     suppliers: { label: "Suppliers", columns: CONFIG_COLUMNS.suppliers, rows: suppliers },
     departments: { label: "Departments", columns: CONFIG_COLUMNS.departments, rows: departments },
+    roles: { label: "Roles", columns: CONFIG_COLUMNS.roles, rows: [] },
     users: { label: "Users", columns: CONFIG_COLUMNS.users, rows: [] },
   };
 
@@ -145,7 +148,7 @@ export function MastersPage() {
           })}
         </nav>
 
-        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <div className="min-w-0 space-y-4">{selected === "items" && <FinishedProductsMaster fromQuotation={false} onReturn={() => {}} />}<MasterTable
+        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "roles" ? <RolesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <div className="min-w-0 space-y-4">{selected === "items" && <FinishedProductsMaster fromQuotation={false} onReturn={() => {}} />}<MasterTable
           title={selected === "items" ? "General items" : config.label}
           columns={config.columns}
           rows={config.rows}

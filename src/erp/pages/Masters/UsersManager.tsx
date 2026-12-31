@@ -4,7 +4,7 @@ import { api } from '@erp/lib/api';
 import { useAuth } from '@erp/context/AuthContext';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 
-interface RoleRecord { id: number; name: string; code: string }
+interface RoleRecord { id: number; name: string; code: string; is_active: boolean }
 interface UserRecord { id: number; username: string; email: string; assigned_role: number | null; role_name: string; is_active: boolean }
 
 export function UsersManager() {
@@ -22,7 +22,7 @@ export function UsersManager() {
         for (let page = 1; ; page++) { const { data } = await api.get(url, { params: { page } }); records.push(...data.results); if (!data.next) return records; }
       };
       const [savedRoles, savedUsers] = await Promise.all([collect<RoleRecord>('/roles/'), collect<UserRecord>('/users/')]);
-      setRoles(savedRoles); setUsers(savedUsers);
+      setRoles(savedRoles.filter(r => r.is_active)); setUsers(savedUsers);
     } catch(e) { fail(e); } finally { setBusy(false); }
   };
   useEffect(() => { if (!demo) void load(); }, [user?.id]);
@@ -31,7 +31,7 @@ export function UsersManager() {
     try { await api.patch(`/users/${id}/`, fields); await load(); setNotice('User updated. Role changes appear after the user refreshes or signs in again.'); }
     catch(e) { fail(e); } finally { setBusy(false); }
   };
-  return <section className="space-y-4"><h2 className="text-xl font-semibold">Users &amp; Roles</h2><p className="text-sm">Create a user and assign Project Manager to enable quotation review, approval and rejection. Role permissions can be managed in Django Admin → Roles.</p>
+  return <section className="space-y-4"><h2 className="text-xl font-semibold">Users</h2><p className="text-sm">Create a user and select an active role. Manage available roles and their permissions in Masters → Roles.</p>
     {demo ? <p>Sign in with a real superuser account to manage users.</p> : <>
       <form className="grid gap-3 rounded border p-4 sm:grid-cols-2" onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); setNotice(''); try { await api.post('/users/', { username, email, password, assigned_role: Number(role) }); setUsername(''); setEmail(''); setPassword(''); await load(); setNotice('User created with the selected role. They can now sign in with their username.'); } catch(e) { fail(e); } finally { setBusy(false); } }}>
         <label>Username<input required disabled={busy} autoComplete="off" value={username} onChange={e => setUsername(e.target.value)} className={ENTRY_INPUT} /></label>
