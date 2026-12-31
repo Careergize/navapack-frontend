@@ -168,7 +168,7 @@ export function transferJobToStock(card: JobCard, acceptedQuantity: number, batc
     productionStages: orderedStages(card).map(s => s.required && s.kind === 'stock' ? { ...s, status: 'Completed', inputQuantity: acceptedQuantity, outputQuantity: acceptedQuantity, wasteQuantity: 0, inputUnit: totals.unit, outputUnit: totals.unit, wasteUnit: totals.unit, operator: user.name, startedAt: now, completedAt: now } : s),
     activityHistory: event(card, user, 'Finished quantity confirmed', `${fmtQuantity(acceptedQuantity, totals.unit)} confirmed for Stock Keeping. Verified transfer reference prepared; shared inventory posting is performed by JobCardsContext.`, now) };
 }
-export function editJobCard(card: JobCard, change: Pick<JobCard, 'modelName' | 'product' | 'specifications' | 'qty' | 'unit' | 'requiredDate' | 'productionRequirements'>, user: User, now = new Date().toISOString()): JobCard {
+export function editJobCard(card: JobCard, change: Pick<JobCard, 'modelName' | 'product' | 'specifications' | 'qty' | 'unit' | 'requiredDate' | 'productionRequirements' | 'clientDetails'>, user: User, now = new Date().toISOString()): JobCard {
   requireRole(user, ['production_manager', 'admin']);
   assert(['Draft', 'PendingApproval'].includes(card.status), 'Job fields are locked after approval.');
   assert(change.modelName.trim() && change.product?.trim() && Number.isFinite(change.qty) && change.qty > 0 && change.unit?.trim(), 'Model, product, positive order quantity and unit are required.');

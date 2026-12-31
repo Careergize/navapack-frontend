@@ -94,6 +94,7 @@ export interface JobCardStageEntry {
 }
 
 export interface JobCard {
+  clientDetails?: ClientJobDetails;
   costingMixing?: import('@erp/pages/JobCards/JobMixing').JobMixingSnapshot;
   persistedWorkflow?: boolean;
   storeIssueComplete?: boolean;
@@ -141,6 +142,43 @@ export interface JobCard {
   stockReceiptPending?: boolean;
   stockTransfers?: { id: string; batch: string; quantity: number; rejectedQuantity: number; date: string }[];
   stockTransfer?: { quantity: number; unit: string; batchDate: string; confirmedBy: string; confirmedAt: string; jobCardId: string; salesOrderId?: string; customerName: string; modelName: string; product: string };
+}
+export interface ClientJobDetails {
+  stageSettings?: Record<string, ClientStageSettings>;
+  costCurrency?: string;
+  costBreakdown?: Partial<Record<'raw' | 'processing' | 'packing', ClientCostRow>>;
+  manualReference?: string;
+  itemCode?: string;
+  batchLot?: string;
+  routingRemarks?: string;
+  resinGrade?: string;
+  additives?: string;
+  mixingRatio?: string;
+  mixingInstructions?: string;
+  sizeThickness?: string;
+  colour?: string;
+  otherSettings?: string;
+  productionInstructions?: string;
+  preparedBy?: string;
+  preparedDate?: string;
+  checkedBy?: string;
+  checkedDate?: string;
+  additionalNotes?: string;
+  qualityCheck?: string;
+  dispatchInstructions?: string;
+}
+export interface ClientStageSettings {
+  sizeThickness?: string;
+  colour?: string;
+  otherSettings?: string;
+  instructions?: string;
+}
+export interface ClientCostRow {
+  material?: string;
+  labour?: string;
+  power?: string;
+  other?: string;
+  remarks?: string;
 }
 
 export interface JobCardMaterial {
