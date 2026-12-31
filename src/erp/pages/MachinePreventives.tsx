@@ -1,3 +1,5 @@
+import { useAuth } from '@erp/context/AuthContext';
+import { PrintImageInputs, type PrintImages } from '@erp/components/PrintSignOff';
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -132,6 +134,8 @@ function SheetForm({ register, machine, job, saved }: {
 }
 
 function SheetDetail({ job }: { job: Job }) {
+  const { user } = useAuth();
+  const [printImages, setPrintImages] = useState<PrintImages>({});
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState('');
   async function showPdf() {
@@ -144,7 +148,14 @@ function SheetDetail({ job }: { job: Job }) {
     setOpening(true);
     setError('');
     try {
-      const { data } = await api.get<Blob>(endpoint + job.id + '/pdf/', { responseType: 'blob' });
+      const pdfUrl = endpoint + job.id + '/pdf/';
+      const options = { responseType: 'blob' as const };
+      const attachments = new FormData();
+      if (printImages.signature) attachments.append('signature', printImages.signature);
+      if (printImages.seal) attachments.append('seal', printImages.seal);
+      const { data } = printImages.signature || printImages.seal
+        ? await api.post<Blob>(pdfUrl, attachments, options)
+        : await api.get<Blob>(pdfUrl, options);
       if (tab.closed) return;
       const url = URL.createObjectURL(data);
       tab.location.replace(url);
@@ -171,6 +182,7 @@ function SheetDetail({ job }: { job: Job }) {
         <td>{Number(m.planned)}</td><td>{m.actual === undefined ? '—' : Number(m.actual)}</td><td>{m.movement || '—'}</td></tr>)}</tbody></table></div>}
     {job.completed_at && <p>Signed by {job.signed_by} on {formatDisplayDate(job.service_date)}. Recorded by {job.completed_by} on {formatDisplayDateTime(job.completed_at)}.</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
+    {['admin', 'receptionist'].includes(user?.role ?? '') && <PrintImageInputs onChange={setPrintImages} />}
     <button type="button" className={button} disabled={opening} onClick={showPdf}>
       {opening ? 'Opening job sheet…' : 'Print'}
     </button>

@@ -2,7 +2,7 @@ import { FormEvent, useRef, useState } from "react";
 import axios from 'axios';
 import { api } from '@erp/lib/api';
 import { Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@erp/context/AuthContext";
 import { BrandPanel } from "@erp/components/login/BrandPanel";
 import { Button } from "@erp/components/login/Button";
@@ -11,6 +11,9 @@ import { TextField } from "@erp/components/login/TextField";
 export function Login({ finance = false }: { finance?: boolean }) {
   const { user, login, loading, sessionError, retrySession } = useAuth();
   const navigate = useNavigate();
+  const candidate = useLocation().state?.jobReturn;
+  const destination = !finance && typeof candidate === 'string' &&
+    /^\/job-cards\/[A-Za-z0-9_-]+(?:\?sheet=1(?:&item=[A-Za-z0-9_-]+)?)?$/.test(candidate) ? candidate : '/';
   const usernameRef = useRef<HTMLInputElement>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +36,7 @@ export function Login({ finance = false }: { finance?: boolean }) {
     try {
       await login(username.trim(), password, remember, finance);
       if (remember) localStorage.setItem("navapack_remember", "true");
-      navigate("/", { replace: true });
+      navigate(destination, { replace: true });
     } catch (cause) {
       if (axios.isAxiosError(cause)) {
         setError(!cause.response ? `Cannot reach Django at ${api.defaults.baseURL}. Check that the backend is running and try again.`
@@ -50,7 +53,7 @@ export function Login({ finance = false }: { finance?: boolean }) {
   }
 
   if (loading && !submitting) return <p role="status" className="p-8">Checking your session…</p>;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={destination} replace />;
   return (
     <main className="erp-login min-h-screen bg-surface lg:flex">
       <BrandPanel />

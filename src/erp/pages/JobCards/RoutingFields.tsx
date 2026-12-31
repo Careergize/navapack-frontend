@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,7 +12,7 @@ import { workflowRequest } from '@erp/lib/productionWorkflowApi';
 
 export const newRoutingStage = (): JobProductionStage => ({ id: crypto.randomUUID(), name: '', department: '', sequence: 1, required: true, kind: 'production', status: 'Pending', inputQuantity: null, outputQuantity: null, wasteQuantity: null, inputUnit: '', outputUnit: '', wasteUnit: '', operator: '', remarks: '' });
 
-export function RoutingFields({ stages, onChange, readOnly = false, requireOperators = false }: { stages: JobProductionStage[]; onChange: (stages: JobProductionStage[]) => void; readOnly?: boolean; requireOperators?: boolean }) {
+export function RoutingFields({ stages, onChange, readOnly = false, requireOperators = false, renderStepDetails, carryProduction = false }: { stages: JobProductionStage[]; onChange: (stages: JobProductionStage[]) => void; readOnly?: boolean; requireOperators?: boolean; renderStepDetails?: (step: JobProductionStage) => ReactNode; carryProduction?: boolean }) {
   const { machines, processes, reloadRoutingMasters, error: masterError } = useModels();
   const [departments] = useSharedEntry<Department[]>('master-departments', []);
   const { units, loading: unitsLoading, error: unitsError, reload: reloadUnits } = useUnits();
@@ -121,10 +122,11 @@ export function RoutingFields({ stages, onChange, readOnly = false, requireOpera
         <div className="grid gap-4 sm:grid-cols-2">
           {(["expectedOutput", "expectedWasteQuantity"] as const).map(key => <label key={key} className="text-sm text-gray-600">
             {key === "expectedOutput" ? "Production quantity" : "Waste quantity"}
-            <NumberInput min="0" step="any" value={step[key] ?? ""} onChange={event => edit(step.id, { [key]: event.target.value === "" ? undefined : parseNumericText(event.target.value) })} className={ENTRY_INPUT} />
+            <NumberInput readOnly={carryProduction && index > 0 && key === "expectedOutput"} min="0" step="any" value={step[key] ?? ""} onChange={event => edit(step.id, { [key]: event.target.value === "" ? undefined : parseNumericText(event.target.value) })} className={ENTRY_INPUT} />
           </label>)}
         </div>
         <p className="text-xs text-gray-500">Planned quantities in the output and waste units above. Operators record actual quantities when completing the step.</p>
+        {renderStepDetails?.(step)}
         <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-3 text-sm">
           <label className="mr-auto"><input type="checkbox" checked={step.required} onChange={event => edit(step.id, { required: event.target.checked })} /> Required step</label>
           <button type="button" aria-label={`Move step ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)} className="rounded border px-3 py-1.5 text-navy disabled:opacity-40">Move up</button>

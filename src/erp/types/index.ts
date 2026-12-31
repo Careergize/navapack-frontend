@@ -94,7 +94,18 @@ export interface JobCardStageEntry {
   status: "Pending" | "InProgress" | "Complete";
 }
 
+export interface JobStepRecord {
+  handledBy?: string;
+  notes?: string;
+  qualityResult?: string;
+  inspectionResult?: string;
+  saved?: { by: string; at: string };
+  checked?: { by: string; at: string };
+  approved?: { by: string; at: string };
+}
+
 export interface JobCard {
+  stepRecords?: Record<string, JobStepRecord>;
   clientDetails?: ClientJobDetails;
   costingMixing?: import('@erp/pages/JobCards/JobMixing').JobMixingSnapshot;
   persistedWorkflow?: boolean;
@@ -170,6 +181,13 @@ export interface ClientJobDetails {
   dispatchInstructions?: string;
 }
 export interface ClientStageSettings {
+  resinGrade?: string;
+  additives?: string;
+  mixingRatio?: string;
+  mixingInstructions?: string;
+  additionalNotes?: string;
+  qualityCheck?: string;
+  inspectionInstructions?: string;
   sizeThickness?: string;
   colour?: string;
   otherSettings?: string;

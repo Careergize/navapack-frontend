@@ -3,7 +3,7 @@ import { NewManualJobCard } from './NewManualJobCard';
 import { useAuth } from '@erp/context/AuthContext';
 import { workItems } from '@erp/lib/parentJobCards';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
@@ -18,6 +18,9 @@ import { JOB_BUTTON, JobFields, JobProgress, JobStatus, jobDate } from './JobCar
 
 const emptyFilters: JobFilters = { query: '', status: 'all', department: 'all', stage: 'all', from: '', to: '' };
 export function JobCardList() {
+  const navigate = useNavigate();
+  const [lookup, setLookup] = useState('');
+  const [lookupError, setLookupError] = useState('');
   const { cards, loading, workflowError, load } = useJobCards();
   const { orders, loading: ordersLoading, loadError: ordersError, reloadOrders } = useSalesOrders();
   const { finishedProducts, finishedMovements, finishedLoading, finishedError } = useInventory();
@@ -57,6 +60,18 @@ export function JobCardList() {
   const update = (key: keyof JobFilters, value: string) => setFilters(current => ({ ...current, [key]: value }));
   return <div className="space-y-6">{workflowError && <p role="alert" className="rounded bg-red-50 p-3 text-red-700">{workflowError}</p>}<button className={JOB_BUTTON} onClick={() => { void load(); void reloadOrders(); }}>Reload shared Job Cards</button>
     <header>{['admin', 'receptionist'].includes(user?.role ?? '') && <button className={JOB_BUTTON} onClick={() => setCreating(true)}>Create Job Card</button>}{creating && <NewManualJobCard onClose={() => setCreating(false)} />}<h1 className="text-2xl font-semibold text-navy">Job Cards</h1><p className="mt-1 text-sm text-gray-500">Produce existing or new products, and track materials and production.</p></header>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
+      event.preventDefault();
+      const reference = lookup.trim().toLowerCase();
+      const card = cards.find(job => job.jobCardNumber.toLowerCase() === reference);
+      if (card) navigate(`/job-cards/${card.id}?sheet=1`);
+      else setLookupError('No Job Card matches that number.');
+    }}>
+      <label className="text-sm">Job sheet number<input required value={lookup} className={ENTRY_INPUT}
+        onChange={event => { setLookup(event.target.value); setLookupError(''); }} /></label>
+      <button type="submit" disabled={loading} className={JOB_BUTTON}>Open job sheet</button>
+      {lookupError && <p role="alert" className="text-sm text-red-700">{lookupError}</p>}
+    </form>
     <section aria-label="Job card summary" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{jobSummary(cards).map(([label, count]) => <Card key={label}><p className="text-sm text-gray-500">{label}</p><p className={`mt-1 text-2xl font-semibold ${label === 'Delayed' && count ? 'text-amber-700' : 'text-navy'}`}>{count}</p></Card>)}</section>
     <Card><section aria-label="Approved Sales Orders" className="space-y-3">
       <h2 className="font-semibold text-navy">Approved Sales Orders</h2>

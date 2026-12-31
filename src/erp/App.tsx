@@ -67,7 +67,7 @@ function RequireAuth({ children }: { children: React.JSX.Element }) {
   const location = useLocation();
   if (loading) return <p role="status" className="p-8">Restoring your session…</p>;
   if (sessionError) return <div className="space-y-3 p-8"><p role="alert">{sessionError}</p><button className="rounded border px-4 py-2" onClick={retrySession}>Retry</button></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ jobReturn: location.pathname.startsWith("/job-cards/") ? location.pathname + location.search : undefined }} />;
   if (isQCRole(user.role) && location.pathname !== "/" && location.pathname !== "/sales" && location.pathname !== "/sales/returns" && location.pathname !== "/finance/erpnext" && !location.pathname.startsWith("/qc") && !location.pathname.startsWith("/job-cards")) return <Navigate to="/qc" replace />;
   return children;
 }

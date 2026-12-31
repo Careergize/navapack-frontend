@@ -18,6 +18,7 @@ import type { JobCard } from '@erp/types';
 
 interface JobCardsState {
   savePlannedCosting: (id: string, input?: import('@erp/lib/jobPlannedCosting').PlannedCostInput, approve?: boolean, expectedCostingRevision?: number) => Promise<void>;
+  saveStepRecord: (id: string, data: { stageId: string; command: 'save' | 'check' | 'approve'; record?: import('@erp/types').JobStepRecord }) => Promise<void>;
   recordRun: (id: string, run: ProductionRun, finish: boolean) => void;
   registerBatch: (id: string, stageId: string, number: string, quantity: number) => NonNullable<JobCard['productionBatches']>[number];
   createLinked: (orderId: string, itemId: string, modelId: string, requiredDate: string, specifications: string, materials: NonNullable<JobCard["requiredMaterials"]>, estimateId?: string) => Promise<JobCard>;
@@ -110,7 +111,7 @@ export function JobCardsProvider({ children }: { children: ReactNode }) {
     const parent = await workflowRequest<JobCard>(`orders/${orderId.replace('wf-order-', '')}/allocate/`, {});
     publish([...current.current.filter(card => card.id !== parent.id), parent]); linkJob(orderId, parent.id); return parent;
   };
-  return <Context.Provider value={{ savePlannedCosting: (id, input, approve = false, expectedCostingRevision) => remoteAction(id, approve ? 'approve-costing' : 'costing', { ...(input ? { input } : {}), expectedCostingRevision }), createLinked, workflowError, cards, loading, load, loadDetail,
+  return <Context.Provider value={{ saveStepRecord: (id, data) => remoteAction(id, 'step-record', data), savePlannedCosting: (id, input, approve = false, expectedCostingRevision) => remoteAction(id, approve ? 'approve-costing' : 'costing', { ...(input ? { input } : {}), expectedCostingRevision }), createLinked, workflowError, cards, loading, load, loadDetail,
     registerBatch: (id, stageId, number, quantity) => {
       if (!user || !['admin', 'qc_inspector', 'qc_supervisor'].includes(user.role)) throw new Error('QC staff/Admin registers inspection lots.');
       const card = findWorkItem(current.current, id); const stage = card?.productionStages?.find(s => s.id === stageId);

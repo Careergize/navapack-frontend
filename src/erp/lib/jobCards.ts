@@ -96,7 +96,11 @@ export function issueJobMaterials(card: JobCard, quantities: Record<string, numb
 }
 export type StageUpdate = Pick<JobProductionStage, 'inputQuantity' | 'outputQuantity' | 'wasteQuantity' | 'inputUnit' | 'outputUnit' | 'wasteUnit' | 'status' | 'startedAt' | 'completedAt' | 'operator' | 'remarks' | 'wasteType' | 'wasteReason' | 'sentToRecycling'>;
 export function updateJobStage(card: JobCard, id: string, update: StageUpdate, user: User, now = new Date().toISOString()): JobCard {
-  requireRole(user, ['production_operator', 'production_manager', 'admin']);
+  requireRole(user, ['production_operator', 'production_manager', 'admin', 'receptionist']);
+  if (user.role === 'receptionist') {
+    assert(card.persistedWorkflow && card.stepRecords?.[id]?.saved && card.stepRecords[id].handledBy,
+      'Save the returned department record with the handler name before transcribing production.');
+  }
   assert(['Issued', 'MaterialIssued', 'InProduction', 'OnHold'].includes(card.status), 'Approve and issue materials before updating production.');
   const all = orderedStages(card);
   assert(new Set(all.map(s => s.id)).size === all.length && new Set(all.map(s => s.sequence)).size === all.length && all.every(s => Number.isFinite(s.sequence) && s.sequence > 0), 'Stage IDs and sequence numbers must be unique and valid.');

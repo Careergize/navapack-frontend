@@ -1,3 +1,6 @@
+import { QRCodeSVG } from 'qrcode.react';
+import { PrintSignOff } from '@erp/components/PrintSignOff';
+import { stageDetailFields } from './ManualJobDetails';
 import { useState, type FormEvent } from 'react';
 import { Printer, Save } from 'lucide-react';
 import { useAuth } from '@erp/context/AuthContext';
@@ -15,7 +18,7 @@ import { CLIENT_ROUTING_DEPARTMENTS, departmentKey } from '@erp/lib/routingSteps
 import './ClientJobCard.css';
 
 type TextField = Exclude<keyof ClientJobDetails, 'costBreakdown' | 'costCurrency' | 'stageSettings' | 'costingMixId'>;
-const settingFields = [['sizeThickness', 'Size / thickness'], ['colour', 'Colour'], ['otherSettings', 'Temperature settings'], ['instructions', 'Instructions']] as const;
+const settingFields = [['sizeThickness', 'Size / thickness'], ['colour', 'Colour'], ['otherSettings', 'Temperature settings'], ['instructions', 'Instructions'], ...stageDetailFields] as const;
 const fields: [TextField, string, string][] = [
   ['manualReference', 'Manual reference', 'Reference'],
   ['itemCode', 'Item code', 'Reference'],
@@ -53,6 +56,8 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
   const canEdit = ['admin', 'production_manager'].includes(user?.role ?? '') &&
     !card.approval && ['Draft', 'PendingApproval'].includes(card.status);
   const d = card.clientDetails ?? {};
+  const sheetUrl = new URL(window.location.href);
+  sheetUrl.search = new URLSearchParams({ sheet: '1', item: card.id }).toString();
 
   const stages = orderedStages(card).filter(s => s.required && s.kind === 'production');
   const routingNames = [...CLIENT_ROUTING_DEPARTMENTS, ...stages.map(s => s.department)]
@@ -108,7 +113,11 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
         <button type="button" disabled={busy} className={JOB_BUTTON} onClick={() => setEditing(false)}>Cancel</button></div>
     </form>}
     <article className="client-job-sheet">
-      <header className="client-job-title"><p>Manufacturing</p><h2>Job Card</h2><span>{card.jobCardNumber} · {card.status}</span></header>
+      <header className="client-job-title flex flex-wrap items-center justify-between gap-4">
+        <img src="/erp-assets/Nava-logo.png" alt="Nava Pack" className="h-14 w-auto max-w-[200px] object-contain" />
+        <div><h2>Production Job Sheet</h2><span>{card.jobCardNumber} ? {card.status}</span></div>
+        <a href={sheetUrl.href} aria-label="Open saved job sheet"><QRCodeSVG value={sheetUrl.href} size={104} marginSize={4} /></a>
+      </header>
       <section>{section(1, 'Job / Sales Order reference')}<dl className="client-job-fields">
         {value('Job Card No.', card.jobCardNumber)}{value('Date', card.createdDate ? jobDate(card.createdDate) : undefined)}
         {value('Reference type', card.salesOrderId ? 'Sales Order' : 'Manual')}{value('Sales Order / Manual Ref. No.', card.salesOrderNumber ?? d.manualReference)}
@@ -120,6 +129,7 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
         {value('Batch / Lot No.', d.batchLot)}
       </dl></section>
       <section>{section(3, 'Department routing')}
+        {card.costingMixing && <JobMixing mix={card.costingMixing.mix} quantity={card.qty} outputKG={card.costingMixing.outputKG} basis={card.costingMixing.basis} />}
         <p className="client-job-hint">Select departments in the required order before mixing. Each completed step passes its output to the next step when units match. Waste is recorded separately at every level.</p>
         <div className="client-job-departments" aria-label="Selected departments">
           {routingNames.map(name => { const step = stages.find(s => departmentKey(s.department) === departmentKey(name));
@@ -139,13 +149,12 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
         <dl className="client-job-fields">{value('Routing sequence / remarks', d.routingRemarks)}</dl>
         <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Production Routing')}>Set department routing</button>
       </section>
-      <section>{section(4, 'Mixing details')}<dl className="client-job-fields">
+      <section><h3 className="client-job-heading">Materials</h3><dl className="client-job-fields">
         {value('Material / Resin', materials.map(m => m.name).join(', '))}{value('Grade', d.resinGrade)}
         {value('Quantity / Unit', materials.map(m => fmtQuantity(m.requiredQuantity, m.unit)).join(' · '))}
         {value('Additives / Colour / Masterbatch', d.additives)}{value('Mixing Ratio / Formula', d.mixingRatio)}
         {value('Mixing Instructions / Remarks', d.mixingInstructions)}
       </dl>
-        {card.costingMixing && <JobMixing mix={card.costingMixing.mix} />}
         {materials.length > 0 && <div className="client-job-table-wrap"><table><thead><tr><th>Material</th><th>Required quantity</th><th>Share of mix</th></tr></thead>
           <tbody>{materials.map(m => { const comparable = materials.every(row => row.unit === m.unit);
             const total = comparable ? materials.reduce((sum, row) => sum + row.requiredQuantity, 0) : 0;
@@ -153,15 +162,27 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
               <td>{total > 0 ? numeric(m.requiredQuantity / total * 100) + '%' : '—'}</td></tr>;
           })}</tbody></table></div>}
       </section>
-      <section>{section(5, 'Production setting / process instructions')}<dl className="client-job-fields">
+      <section>{section(4, 'Production settings and step instructions')}<dl className="client-job-fields">
         {value('Machine / Line', stages.map(s => s.machine).filter(Boolean).join(' · '))}
         {value('Size / Thickness', d.sizeThickness)}{value('Colour', d.colour)}{value('Temperature settings', d.otherSettings)}
         {value('Production instructions / technical specifications', d.productionInstructions ?? card.productionRequirements)}
       </dl>{stages.map(s => <div key={s.id} className="mt-3"><strong>{s.sequence}. {s.department} · {s.name} · {s.machine || 'Machine not assigned'}</strong>
         <dl className="client-job-fields">{settingFields.map(([key, label]) => <div key={key} className="client-job-field"><dt>{label}</dt>
           <dd>{display(d.stageSettings?.[s.id]?.[key] ?? (key === 'instructions' ? s.instructions : undefined))}</dd></div>)}</dl>
+        <dl className="client-job-fields">
+          {value('Opening balance', s.inputQuantity == null ? `________________ ${s.inputUnit}` : fmtQuantity(s.inputQuantity, s.inputUnit))}
+          {value('Closing balance', s.outputQuantity == null ? `________________ ${s.outputUnit}` : fmtQuantity(s.outputQuantity, s.outputUnit))}
+          {value('Waste quantity', s.wasteQuantity == null ? `________________ ${s.wasteUnit}` : fmtQuantity(s.wasteQuantity, s.wasteUnit))}
+          {value('Operator signature and date', '________________')}
+          {value('Job handled by', card.stepRecords?.[s.id]?.handledBy || '________________')}
+          {value('Quality result', card.stepRecords?.[s.id]?.qualityResult || '________________')}
+          {value('Inspection result', card.stepRecords?.[s.id]?.inspectionResult || '________________')}
+          {value('Notes', card.stepRecords?.[s.id]?.notes || '________________')}
+          {value('Checked by', card.stepRecords?.[s.id]?.checked?.by || '________________')}
+          {value('Approved by', card.stepRecords?.[s.id]?.approved?.by || '________________')}
+        </dl>
       </div>)}</section>
-      <section>{section(7, 'Job handling & approval')}<dl className="client-job-fields">
+      <section>{section(5, 'Job handling and approval')}<dl className="client-job-fields">
         {value('Prepared / Handled By', d.preparedBy)}{value('Prepared Date', d.preparedDate)}
         {value('Checked By', d.checkedBy)}{value('Checked Date', d.checkedDate)}
         {value('Approved By', card.approval?.approvedBy)}{value('Approval Date', card.approval?.approvedAt ? jobDate(card.approval.approvedAt) : undefined)}
@@ -170,6 +191,7 @@ export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: '
         <dl className="client-job-fields">{value('Additional notes', d.additionalNotes)}{value('Quality check', d.qualityCheck)}
           {value('Dispatch instructions', d.dispatchInstructions)}</dl>
       </section>
+      <PrintSignOff allowImages={['admin', 'production_manager', 'receptionist'].includes(user?.role ?? '')} />
     </article>
   </div>;
 }
