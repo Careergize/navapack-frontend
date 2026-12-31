@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { Plus, Trash2 } from 'lucide-react';
+import './WipMonthlyPanel.css';
 import { api } from '@erp/lib/api';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { today } from '@erp/lib/salesOrders';
@@ -282,17 +284,38 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
               onClick={removeCategory}>Remove category</button>
           </>}
         </div>
-        <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr>
-          {['Size', 'Customer', ...categories, ''].map((c, i) => <th key={i} className="whitespace-nowrap p-2">{c}</th>)}
-        </tr></thead><tbody>{draft.details.map((r, i) => <tr key={i} className="border-t">
-          {(['size', 'customer'] as const).map(field => <td key={field}><input aria-label={`${field} row ${i + 1}`} maxLength={200}
-            className="w-28 rounded border p-1" value={r[field]} onChange={e => updateDetail(i, field, e.target.value)} /></td>)}
-          {categories.map(c => <td key={c}><input aria-label={`${c} row ${i + 1}`} type="number" min="0" step="0.000001"
-            className="w-24 rounded border p-1" value={r.quantities[c] ?? ''} onChange={e => setDraft({ ...draft,
-              details: draft.details.map((row, n) => n === i ? { ...row, quantities: { ...row.quantities, [c]: e.target.value } } : row) })} /></td>)}
-          <td><button type="button" onClick={() => removeDetail(i)}>Remove row</button></td>
-        </tr>)}</tbody></table></div>
-        <button type="button" disabled={draft.details.length >= 1000} className="rounded border px-3 py-2" onClick={() => setDraft({ ...draft, details: [...draft.details, blankDetail()] })}>Add detail row</button>
+        <section className="wip-entry-grid" aria-label="WIP quantity details">
+          <div className="wip-grid-heading">
+            <div><h4>Quantity details</h4><p>Enter quantities by size and customer. Scroll to see all categories.</p></div>
+            <button type="button" disabled={draft.details.length >= 1000} className="wip-add-detail"
+              onClick={() => setDraft({ ...draft, details: [...draft.details, blankDetail()] })}>
+              <Plus size={16} aria-hidden="true" /> Add row
+            </button>
+          </div>
+          <div className="wip-grid-scroll" tabIndex={0} role="region" aria-label="Scrollable WIP quantity table">
+            <table><thead><tr>
+              <th className="wip-index">#</th><th className="wip-size">Size</th><th className="wip-customer">Customer</th>
+              {categories.map(c => {
+                const parts = c.includes(' / ') ? c.split(' / ') : c.includes('-') ? c.split('-') : [c];
+                return <th key={c} className="wip-category"><span>{parts[0]}</span>{parts.length > 1 && <small>{parts.slice(1).join('-')}</small>}</th>;
+              })}
+              <th className="wip-action">Action</th>
+            </tr></thead><tbody>{draft.details.map((r, i) => <tr key={i}>
+              <td className="wip-index">{i + 1}</td>
+              {(['size', 'customer'] as const).map(field => <td key={field} className={field === 'size' ? 'wip-size' : 'wip-customer'}>
+                <input aria-label={`${field} row ${i + 1}`} maxLength={200} placeholder={field === 'size' ? 'Size' : 'Customer'}
+                  value={r[field]} onChange={e => updateDetail(i, field, e.target.value)} /></td>)}
+              {categories.map(c => <td key={c} className="wip-category"><input aria-label={`${c} row ${i + 1}`}
+                type="number" min="0" step="0.000001" placeholder="0"
+                value={r.quantities[c] ?? ''} onChange={e => setDraft({ ...draft,
+                  details: draft.details.map((row, n) => n === i ? { ...row, quantities: { ...row.quantities, [c]: e.target.value } } : row) })} /></td>)}
+              <td className="wip-action"><button type="button" className="wip-remove-row"
+                aria-label={`Remove row ${i + 1}`} title="Remove row" onClick={() => removeDetail(i)}>
+                <Trash2 size={16} aria-hidden="true" />
+              </button></td>
+            </tr>)}</tbody></table>
+          </div>
+        </section>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {['Category', 'Quantity', 'COP / unit', 'Total COP'].map(c => <th key={c} className="p-2">{c}</th>)}
         </tr></thead><tbody>{preview.map(r => <tr key={r.category} className="border-t">
