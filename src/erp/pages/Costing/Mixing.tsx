@@ -1,3 +1,4 @@
+import { WorkbookMixingImport } from './WorkbookMixingImport';
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { ProductionLevelSettings } from './ProductionLevelSettings';
 import { productionLevels, levelCost, type LevelId, type LevelRates } from '@erp/lib/productionLevels';
@@ -49,6 +50,7 @@ export function Mixing() {
     <h2 className="text-xl font-semibold text-navy">Mixing</h2>
     <p className="text-sm text-gray-500">Each product has its own material list and quantities. Enter Kgs and Actual Mixing separately; totals are calculated automatically.</p>
     <ProductionLevelSettings />
+    <WorkbookMixingImport />
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <Card><h3 className="text-lg font-semibold text-navy">{editing ? 'Edit product mixing' : 'Add product mixing'}</h3>
       {access.loaded && !access.writable && <p className="mt-2 text-sm text-gray-500">Admin and Accounts can maintain product mixing.</p>}
