@@ -2,6 +2,7 @@ import { useUnits } from '@erp/lib/unitsApi';
 import { newWipDetails, WipProductFields, type WipDetails } from './WipProductFields';
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { WipWorkbookPreview } from './WipWorkbookPreview';
+import { WipMonthlyPanel } from './WipMonthlyPanel';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
@@ -20,6 +21,20 @@ type Wip = WipDetails & {
 const remaining = (row: Wip) => Math.round((Number(row.quantity) - (row.transfers ?? []).reduce((sum, move) => sum + Number(move.quantity), 0)) * 1e6) / 1e6;
 
 export function WorkInProgress() {
+  const access = useSharedEntryAccess('work-in-progress');
+  const [view, setView] = useState<'monthly' | 'live'>('monthly');
+  return <section className="min-w-0 space-y-4">
+    <h1 className="text-2xl font-semibold text-navy">Work in Progress</h1>
+    <nav aria-label="WIP views" className="flex gap-2">
+      {([['monthly', 'Monthly valuation'], ['live', 'Live WIP batches']] as const).map(([key, label]) =>
+        <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}
+          className={`rounded border px-4 py-2 ${view === key ? 'bg-navy text-white' : ''}`}>{label}</button>)}
+    </nav>
+    {view === 'monthly' ? <WipMonthlyPanel writable={access.writable} /> : <LiveWip />}
+  </section>;
+}
+
+function LiveWip() {
   const [rows, setRows] = useSharedEntry<Wip[]>('work-in-progress', []);
   const access = useSharedEntryAccess('work-in-progress');
   const confirm = useConfirmSharedSave();
