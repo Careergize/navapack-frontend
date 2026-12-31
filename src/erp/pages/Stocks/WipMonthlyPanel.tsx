@@ -3,10 +3,14 @@ import axios from 'axios';
 import { api } from '@erp/lib/api';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { today } from '@erp/lib/salesOrders';
-import { blankDetail, blankRates, type WipDraft, type WipGroup, type WipSnapshot } from './wipMonthly';
+import { blankDetail, blankRates, calculateCost, defaultCosting, type CostField, type WipDraft, type WipGroup, type WipSnapshot } from './wipMonthly';
 
 const groups: WipGroup[] = ['Virgin', 'Reprocessed'];
-const format = (value: string | number) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const costFields: [CostField, string][] = [
+  ['sellingPrice', 'Selling price'], ['vatPercent', 'VAT %'], ['ledPercent', 'LED %'],
+  ['marginPercent', 'Margin %'], ['lessBMOH', 'Less B/M OH'], ['printing', 'Printing'], ['extruder', 'Extruder'],
+];
+const format = (value: string | number) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 6 });
 const empty = (group: WipGroup, date: string): WipDraft => ({
   group, asOf: date, unit: 'kg', version: 0, details: [blankDetail()], rates: blankRates(group),
 });
@@ -17,7 +21,10 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   const [group, setGroup] = useState<WipGroup>('Virgin');
   const [draft, setDraft] = useState<WipDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
   const [categoryName, setCategoryName] = useState('');
+  const [showCosting, setShowCosting] = useState(false);
+  const [costingAvailable, setCostingAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -34,11 +41,23 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   useEffect(() => {
     setBusy(true);
     void load().then(data => { if (data.length) setMonth(data[0].month); }).catch(fail).finally(() => setBusy(false));
+    void api.get<{ costing: boolean }>('/work-in-progress/monthly/capabilities/')
+      .then(({ data }) => setCostingAvailable(data.costing === true)).catch(() => setCostingAvailable(false));
   }, []);
-  function edit() {
+  function edit(target: WipGroup, append = false) {
+    const saved = snapshots.find(s => s.month === month && s.group === target);
+    if (append && saved && saved.details.length >= 1000) {
+      setError('This month already has the maximum of 1,000 detail rows.');
+      return;
+    }
     setError(''); setNotice(''); setCategoryName('');
-    setEditingId(current?.id ?? null);
-    setDraft(current ? structuredClone(current) : empty(group, `${month}-01`));
+    setShowCosting(!!saved && Object.keys(saved.costing ?? {}).length > 0);
+    setGroup(target);
+    setEditingId(saved?.id ?? null);
+    setAdding(append);
+    const next = saved ? structuredClone(saved) : empty(target, `${month}-01`);
+    if (append && saved) next.details.push(blankDetail());
+    setDraft(next);
   }
   async function download() {
     setBusy(true); setError('');
@@ -55,11 +74,30 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
       return;
     }
     if (Object.keys(draft.rates).length >= 100) { setError('A snapshot can have up to 100 categories.'); return; }
-    setDraft({ ...draft, rates: { ...draft.rates, [name]: null } });
+    setDraft({ ...draft, rates: { ...draft.rates, [name]: null },
+      costing: showCosting ? { ...draft.costing, [name]: defaultCosting(draft.group) } : draft.costing });
     setCategoryName(''); setError('');
+  }
+  function toggleCosting() {
+    if (!draft) return;
+    if (!showCosting) {
+      const costing = { ...draft.costing };
+      for (const key of Object.keys(draft.rates)) costing[key] ??= defaultCosting(draft.group);
+      setDraft({ ...draft, costing });
+    }
+    setShowCosting(!showCosting);
+  }
+  function updateCost(category: string, field: CostField, value: string) {
+    if (!draft) return;
+    setDraft({ ...draft, costing: { ...draft.costing,
+      [category]: { ...draft.costing?.[category], [field]: value || null } } });
   }
   async function save() {
     if (!draft) return;
+    if (Object.keys(draft.costing ?? {}).length && !costingAvailable) {
+      setError('The updated costing service is required to save these fields.');
+      return;
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       if (editingId === null) await api.post('/work-in-progress/monthly/', draft);
@@ -88,7 +126,10 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
         <datalist id="wip-months">{months.map(m => <option key={m} value={m} />)}</datalist>
         {groups.map(g => <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}
           className={`rounded border px-4 py-2 ${group === g ? 'bg-navy text-white' : ''}`}>{g === 'Reprocessed' ? 'RP' : g}</button>)}
-        {writable && <button type="button" disabled={busy || !month} onClick={edit} className="rounded border px-4 py-2">{current ? 'Edit snapshot' : 'Create snapshot'}</button>}
+        {writable && groups.map(g => <button key={g} type="button" disabled={busy || !month} onClick={() => edit(g, true)}
+          className="rounded border px-4 py-2">Add {g === 'Reprocessed' ? 'RP' : g}</button>)}
+        {writable && current && <button type="button" disabled={busy} onClick={() => edit(group)}
+          className="rounded border px-4 py-2">Edit {group === 'Reprocessed' ? 'RP' : group}</button>}
         <button type="button" disabled={busy} onClick={() => { setBusy(true); void load().catch(fail).finally(() => setBusy(false)); }} className="rounded border px-4 py-2">Refresh</button>
         <button type="button" disabled={busy || !snapshots.some(s => s.month === month)} onClick={() => void download()}
           className="rounded border px-4 py-2">Download month as Excel</button>
@@ -98,7 +139,7 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           const saved = snapshots.find(s => s.month === month && s.group === g);
           return <button key={g} type="button" onClick={() => setGroup(g)} className="rounded border bg-white p-3 text-left">
             <strong>{g === 'Reprocessed' ? 'RP' : g} total</strong>
-            <span className="block text-sm">{saved ? `${format(saved.totalQuantity)} ${saved.unit} · COP value ${format(saved.totalValue)}` : 'No snapshot'}</span>
+            <span className="block text-sm">{saved ? `${format(saved.totalQuantity)} ${saved.unit} · COP value ${format(saved.totalValue)}` : 'No entry'}</span>
           </button>;
         })}
       </div>
@@ -126,10 +167,18 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
             {Object.keys(current.rates).map(c => <td key={c} className="p-2">{r.quantities[c] ? format(r.quantities[c]) : '—'}</td>)}
           </tr>)}</tbody></table></div>
         </details>
-      </> : <p>No {group === 'Reprocessed' ? 'RP' : group} snapshot saved for this month.</p>}
+        {!!current.costSummary?.length && <details><summary className="cursor-pointer font-medium">Costing breakdown</summary>
+          <div className="overflow-x-auto"><table className="mt-2 text-left text-sm"><thead><tr>
+            {['Category', 'After VAT', 'After LED', 'Margin price', 'COP-WIP', 'Total WIP'].map(h => <th key={h} className="p-2">{h}</th>)}
+          </tr></thead><tbody>{current.costSummary.map(r => <tr key={r.category} className="border-t">
+            {[r.category, r.afterVat, r.afterLed, r.marginPrice, r.copWip, r.total].map((v, i) =>
+              <td key={i} className="p-2">{i ? format(v) : v}</td>)}
+          </tr>)}</tbody></table></div>
+        </details>}
+      </> : <p>No {group === 'Reprocessed' ? 'RP' : group} WIP saved for this month.</p>}
     </>}
     {draft && <form className="space-y-4 rounded border bg-white p-4" onSubmit={e => { e.preventDefault(); void save(); }}>
-      <h3 className="font-semibold">{editingId ? 'Edit' : 'Create'} {draft.group} snapshot</h3>
+      <h3 className="font-semibold">{adding ? 'Add' : 'Edit'} {draft.group === 'Reprocessed' ? 'RP' : draft.group} WIP</h3>
       <fieldset disabled={busy} className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <label>As of<input required type="date" disabled={editingId !== null} className={ENTRY_INPUT} value={draft.asOf}
@@ -165,7 +214,29 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           <td className="p-2">{format(preview.reduce((n, r) => n + r.quantity, 0))}</td><td />
           <td className="p-2">{preview.some(r => r.total === null) ? 'Rate required' : format(preview.reduce((n, r) => n + (r.total ?? 0), 0))}</td>
         </tr></tfoot></table></div>
-        <div className="flex gap-3"><button className="rounded bg-navy px-4 py-2 text-white">{editingId ? 'Save changes' : 'Save snapshot'}</button>
+        <button type="button" disabled={!costingAvailable} className="rounded border px-3 py-2" onClick={toggleCosting}>
+          {showCosting ? 'Hide costing breakdown' : 'Show costing breakdown'}
+        </button>
+        {!costingAvailable && <p className="text-sm text-gray-600">Costing breakdown requires the updated backend.</p>}
+        {showCosting && <div className="space-y-2">
+          <p className="text-sm">Enter selling prices and costs per unit. VAT, LED and margin percentages are editable for each category.</p>
+          <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr>
+            {['Category', ...costFields.map(f => f[1]), 'After VAT', 'After LED', 'Margin price', 'COP-WIP', 'Total WIP'].map(h =>
+              <th key={h} className="whitespace-nowrap p-2">{h}</th>)}
+          </tr></thead><tbody>{preview.map(r => {
+            const values = draft.costing?.[r.category] ?? defaultCosting(draft.group);
+            const calculated = calculateCost(values, r.quantity);
+            return <tr key={r.category} className="border-t"><td className="whitespace-nowrap p-2">{r.category}</td>
+              {costFields.map(([field, label]) => <td key={field} className="p-1"><input
+                aria-label={`${label} for ${r.category}`} type="number" min="0" step="0.000001"
+                className="w-24 rounded border p-1" value={values[field] ?? ''}
+                onChange={e => updateCost(r.category, field, e.target.value)} /></td>)}
+              {[calculated?.afterVat, calculated?.afterLed, calculated?.marginPrice, calculated?.copWip, calculated?.total].map((v, i) =>
+                <td key={i} className="p-2">{v == null ? '—' : format(v)}</td>)}
+            </tr>;
+          })}</tbody></table></div>
+        </div>}
+        <div className="flex gap-3"><button className="rounded bg-navy px-4 py-2 text-white">Save WIP</button>
           <button type="button" onClick={() => { setDraft(null); setError(''); setNotice(''); setCategoryName(''); }}>Cancel</button></div>
       </fieldset>
     </form>}

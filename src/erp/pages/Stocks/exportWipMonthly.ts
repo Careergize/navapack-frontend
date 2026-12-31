@@ -22,18 +22,37 @@ export async function downloadWipMonth(month: string, snapshots: WipSnapshot[]) 
       totals.getCell(i + 3).value = { formula: `SUM(${column}5:${column}${totalRow - 1})`, result: Number(qty) };
     });
     sheet.addRow([]);
-    const header = sheet.addRow(['Category', 'Quantity', `COP / ${snapshot.unit}`, 'Total COP']);
+    const hasCosting = !!snapshot.costSummary?.length;
+    const header = sheet.addRow(['Category', 'Quantity', `COP / ${snapshot.unit}`, 'Total COP',
+      ...(hasCosting ? ['Selling price', 'VAT %', 'After VAT', 'LED %', 'After LED', 'Margin %',
+        'Margin price', 'Less B/M OH', 'Printing', 'Extruder', 'COP-WIP', 'Total WIP'] : [])]);
     categories.forEach((category, i) => {
       const row = sheet.rowCount + 1;
       const column = sheet.getColumn(i + 3).letter;
       const summary = snapshot.summary.find(s => s.category === category);
-      sheet.addRow([category, { formula: `${column}${totalRow}`, result: Number(summary?.quantity ?? 0) },
+      const entry = sheet.addRow([category, { formula: `${column}${totalRow}`, result: Number(summary?.quantity ?? 0) },
         snapshot.rates[category] === null ? null : Number(snapshot.rates[category]),
         { formula: `B${row}*C${row}`, result: Number(summary?.total ?? 0) }]);
+      if (hasCosting) {
+        const inputs = snapshot.costing?.[category];
+        const calculated = snapshot.costSummary?.find(c => c.category === category);
+        if (inputs && calculated) {
+          const input = (key: keyof typeof inputs) => inputs[key] == null ? 0 : Number(inputs[key]);
+          const formula = (expression: string, result: string) => ({ formula: expression, result: Number(result) });
+          [input('sellingPrice'), input('vatPercent'), formula(`E${row}/(1+F${row}/100)`, calculated.afterVat),
+            input('ledPercent'), formula(`G${row}/(1+H${row}/100)`, calculated.afterLed),
+            input('marginPercent'), formula(`I${row}/(1+J${row}/100)`, calculated.marginPrice),
+            input('lessBMOH'), input('printing'), input('extruder'),
+            formula(`K${row}+N${row}-L${row}-M${row}`, calculated.copWip),
+            formula(`O${row}*B${row}`, calculated.total)].forEach((v, index) => { entry.getCell(index + 5).value = v; });
+        }
+      }
     });
     const last = sheet.rowCount;
-    sheet.addRow(['Total', { formula: `SUM(B${header.number + 1}:B${last})`, result: Number(snapshot.totalQuantity) },
+    const grand = sheet.addRow(['Total', { formula: `SUM(B${header.number + 1}:B${last})`, result: Number(snapshot.totalQuantity) },
       null, { formula: `SUM(D${header.number + 1}:D${last})`, result: Number(snapshot.totalValue) }]);
+    if (hasCosting) grand.getCell(16).value = { formula: `SUM(P${header.number + 1}:P${last})`,
+      result: (snapshot.costSummary ?? []).reduce((n, c) => n + Number(c.total), 0) };
     for (const row of [sheet.getRow(1), sheet.getRow(4), totals, header, sheet.getRow(sheet.rowCount)]) {
       row.font = { bold: true };
     }
