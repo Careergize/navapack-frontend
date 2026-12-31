@@ -17,8 +17,8 @@ import type { ClientJobDetails, JobCard, JobProductionStage, Model } from '@erp/
 import { RoutingFields, newRoutingStage } from './RoutingFields';
 import { JOB_BUTTON, JOB_PRIMARY } from './JobCardUI';
 import { JobMixing, costingProductName, type CostingProductOption } from './JobMixing';
-import { CostingModuleDetails } from './CostingModuleDetails';
-import { ManualJobCosting, ManualJobSection } from './ManualJobDetails';
+
+import { ManualJobSection } from './ManualJobDetails';
 
 export function NewManualJobCard({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -56,7 +56,7 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
     locked.current = true; setSaving(true); setError('');
     try {
       const card = await workflowRequest<JobCard>(`orders/${orderId.replace('wf-order-', '')}/allocate/`, {});
-      await Promise.all([load(), reloadOrders()]); onClose(); navigate(`/job-cards/${card.id}?tab=costing`);
+      await Promise.all([load(), reloadOrders()]); onClose(); navigate(`/job-cards/${card.id}`);
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to create Job Card.'); locked.current = false; setSaving(false); }
   };
   useEffect(() => {
@@ -87,12 +87,12 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
     if (!name.trim() || (!selectedCosting && !model) || !unit || !Number.isFinite(jobQuantity) || jobQuantity <= 0 || !due || due < today()) { setError('Select a product with a complete recipe and enter a delivery date on or after today.'); return; }
     if (unitMismatch) { setError(`The product unit (${unit}) differs from the model output unit (${modelUnit}). Select a model with the same output unit.`); return; }
     if (mode === 'existing' && !selectedCosting && !finishedProducts.some(product => product.id === itemId)) { setError('Select an existing product from the list.'); return; }
-    if (selectedCosting?.mix.lines.some(row => row.actualKg == null || row.actualKg < 0)) { setError('Complete Actual Mixing in Costing for every material first.'); return; }
+    if (selectedCosting?.mix.lines.some(row => row.actualKg == null || row.actualKg < 0)) { setError('Complete the saved mixing recipe for every material first.'); return; }
     try { validateRouting(stages); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Complete the production steps.'); return; }
     locked.current = true; setSaving(true);
     try {
       const card = await workflowRequest<JobCard>('jobs/', { creationKey: creationKey.current, itemName: name.trim(), itemId: mode === 'existing' ? itemId : undefined, ...(!selectedCosting ? { quantity: jobQuantity, unit, modelId: model!.id, modelRevision: model!.revision } : { costingMixId, costingMixVersion: selectedCosting.version }), requiredDate: due, specifications, jobRouting: stages, clientDetails: details, customerName: customerName.trim() });
-      await load(); onClose(); navigate(`/job-cards/${card.id}?tab=costing`);
+      await load(); onClose(); navigate(`/job-cards/${card.id}`);
     } catch (e) { setError(e instanceof Error ? e.message : 'Unable to create Job Card.'); locked.current = false; setSaving(false); }
   };
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy/30 p-4" role="dialog" aria-modal="true" aria-labelledby="manual-job-title" onKeyDown={event => {
@@ -135,7 +135,7 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
       <h3 className="font-semibold text-navy">2. Item / product details</h3>
       <label className="block text-sm">Product entry<select className={ENTRY_INPUT} value={mode} onChange={e => { setMode(e.target.value); setItemId(undefined); setCostingMixId(''); setName(''); setModelId(''); setStages([newRoutingStage()]); }}><option value="manual">New product</option><option value="existing">Existing product</option></select></label>
       <p className="text-xs text-gray-500">Production quantity is the additional quantity to manufacture. Current stock is shown for reference.</p>
-      {mode === 'manual' ? <label className="block text-sm">Product name<input required value={name} onChange={e => setName(e.target.value)} className={ENTRY_INPUT} /></label> : <SearchSelect label="Existing product" value={name} options={[...costingProducts.map(p => ({ id: `mix:${p.mix.id}`, name: costingProductName(p.mix), detail: 'Costing product · saved mixing' })), ...finishedProducts.map(p => ({ id: `stock:${p.id}`, name: finishedGoodLabel(p), detail: available(p.id) === undefined ? 'Finished Goods · stock not recorded' : `Finished Goods · available: ${available(p.id)} ${p.unit}` }))]} onChange={value => { setName(value); setItemId(undefined); setCostingMixId(''); }} onSelect={option => { setItemId(option.id.startsWith('stock:') ? option.id.slice(6) : undefined); setCostingMixId(option.id.startsWith('mix:') ? option.id.slice(4) : ''); setName(option.name); setModelId(''); setStages([newRoutingStage()]); }} />}
+      {mode === 'manual' ? <label className="block text-sm">Product name<input required value={name} onChange={e => setName(e.target.value)} className={ENTRY_INPUT} /></label> : <SearchSelect label="Existing product" value={name} options={[...costingProducts.map(p => ({ id: `mix:${p.mix.id}`, name: costingProductName(p.mix), detail: 'Saved mixing recipe' })), ...finishedProducts.map(p => ({ id: `stock:${p.id}`, name: finishedGoodLabel(p), detail: available(p.id) === undefined ? 'Finished Goods · stock not recorded' : `Finished Goods · available: ${available(p.id)} ${p.unit}` }))]} onChange={value => { setName(value); setItemId(undefined); setCostingMixId(''); }} onSelect={option => { setItemId(option.id.startsWith('stock:') ? option.id.slice(6) : undefined); setCostingMixId(option.id.startsWith('mix:') ? option.id.slice(4) : ''); setName(option.name); setModelId(''); setStages([newRoutingStage()]); }} />}
       {!selectedCosting && <label className="block text-sm">Production model / material recipe<select required className={ENTRY_INPUT} value={modelId} onChange={e => { setModelId(e.target.value); }}><option value="">Select saved model</option>{models.map(m => <option key={m.id} value={m.id}>{m.name} · Revision {m.revision}</option>)}</select></label>}
       <div className="grid gap-4 sm:grid-cols-3">{!selectedCosting && <label>Production quantity<NumberInput required min="0" step="any" value={quantity} onChange={e => setQuantity(e.target.value)} className={ENTRY_INPUT} /></label>}<label>Output unit<input aria-label="Output unit" placeholder={mode === 'existing' ? 'Select an existing product' : 'Select a production model'} required value={unit} readOnly className={`${ENTRY_INPUT} bg-gray-50`} /></label><label>Required date<DateInput required min={today()} value={due} onValueChange={dateValue => setDue(dateValue)} className={ENTRY_INPUT} /></label></div>
       <p className="text-xs text-gray-500">Output unit comes from the selected product or the model production output.</p>{unitMismatch && <p role="alert" className="text-sm text-red-700">Product unit {unit} does not match model output unit {modelUnit}. Select a matching model.</p>}
@@ -150,8 +150,6 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
       </div> : null}
       <ManualJobSection section="mixing" details={details} onChange={setDetails} />
       <ManualJobSection section="settings" details={details} onChange={setDetails} />
-      {selectedCosting && <CostingModuleDetails mixId={selectedCosting.mix.id} quantity={actualTotal} unit="kg" section="costing" />}
-      <ManualJobCosting details={details} onChange={setDetails} quantity={selectedCosting ? actualTotal : Number(quantity)} />
       <ManualJobSection section="handling" details={details} onChange={setDetails} />
       <ManualJobSection section="notes" details={details} onChange={setDetails} />
     </fieldset>{error && <p role="alert" className="text-sm text-red-700">{error}</p>}

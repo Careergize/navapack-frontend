@@ -26,7 +26,7 @@ export function removeRoutingDepartment(steps: JobProductionStage[], department:
 
 export function selectStepDepartment(step: JobProductionStage, department: string): JobProductionStage {
   if (step.department === department) return step;
-  return { ...step, department, processId: undefined, name: '', machineId: undefined, machine: '', qcTemplateIds: [], instructions: '', expectedInput: undefined, expectedOutput: undefined };
+  return { ...step, department, processId: undefined, name: '', machineId: undefined, machine: '', qcTemplateIds: [], instructions: '', expectedInput: undefined, expectedOutput: undefined, expectedWasteQuantity: undefined };
 }
 
 export function selectStepProcess(step: JobProductionStage, process?: JobProductionStage): JobProductionStage {
@@ -37,7 +37,7 @@ export function selectStepProcess(step: JobProductionStage, process?: JobProduct
     outputUnit: process?.outputUnit || step.outputUnit,
     wasteUnit: process?.wasteUnit || step.wasteUnit,
     instructions: process?.instructions ?? '', qcTemplateIds: [...(process?.qcTemplateIds ?? [])],
-    machineId: undefined, machine: '', expectedInput: undefined, expectedOutput: undefined,
+    machineId: undefined, machine: '', expectedInput: undefined, expectedOutput: undefined, expectedWasteQuantity: undefined,
   };
 }
 

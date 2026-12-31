@@ -6,16 +6,16 @@ import { useConfirmSharedSave } from '@erp/context/SharedEntriesContext';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { orderedStages, fmtQuantity } from '@erp/lib/jobCards';
 import { stageWaste, wastePercent } from '@erp/lib/jobWaste';
-import type { ClientJobDetails, ClientCostRow, JobCard } from '@erp/types';
+import type { ClientJobDetails, JobCard } from '@erp/types';
 import { JOB_BUTTON, JOB_PRIMARY, jobDate } from './JobCardUI';
-import { useSharedEntry } from '@erp/context/SharedEntriesContext';
-import type { ProductMix } from '@erp/lib/productPricing';
-import { CostingModuleDetails } from './CostingModuleDetails';
+
+
+import { JobMixing } from './JobMixing';
 import { CLIENT_ROUTING_DEPARTMENTS, departmentKey } from '@erp/lib/routingSteps';
 import './ClientJobCard.css';
 
 type TextField = Exclude<keyof ClientJobDetails, 'costBreakdown' | 'costCurrency' | 'stageSettings' | 'costingMixId'>;
-const settingFields = [['sizeThickness', 'Size / thickness'], ['colour', 'Colour'], ['otherSettings', 'Other setting'], ['instructions', 'Instructions']] as const;
+const settingFields = [['sizeThickness', 'Size / thickness'], ['colour', 'Colour'], ['otherSettings', 'Temperature settings'], ['instructions', 'Instructions']] as const;
 const fields: [TextField, string, string][] = [
   ['manualReference', 'Manual reference', 'Reference'],
   ['itemCode', 'Item code', 'Reference'],
@@ -27,7 +27,7 @@ const fields: [TextField, string, string][] = [
   ['mixingInstructions', 'Mixing instructions / remarks', 'Mixing'],
   ['sizeThickness', 'Size / thickness', 'Production settings'],
   ['colour', 'Colour', 'Production settings'],
-  ['otherSettings', 'Other machine settings', 'Production settings'],
+  ['otherSettings', 'Temperature settings', 'Production settings'],
   ['productionInstructions', 'Production instructions / technical specifications', 'Production settings'],
   ['preparedBy', 'Prepared by (document name)', 'Document sign-off'],
   ['preparedDate', 'Prepared date', 'Document sign-off'],
@@ -40,17 +40,10 @@ const fields: [TextField, string, string][] = [
 const groups = [...new Set(fields.map(([, , group]) => group))];
 const display = (value?: string | null) => value?.trim() || 'Not recorded';
 const numeric = (n?: number | null) => n == null ? '—' : n.toLocaleString('en-UG', { maximumFractionDigits: 6 });
-const costHeads = [['raw', 'Raw Material'], ['processing', 'Processing / Production'], ['packing', 'Packing / Other']] as const;
-const costColumns = [['material', 'Material'], ['labour', 'Labour'], ['power', 'Power'], ['other', 'Other']] as const;
-const costTotal = (row?: ClientCostRow): number | null => {
-  const values = costColumns.map(([key]) => row?.[key]).filter((v): v is string => v != null && v !== '');
-  return values.length ? values.reduce((sum, v) => sum + Number(v), 0) : null;
-};
-
-export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; showCosting: boolean; onOpen: (tab: 'Production Routing' | 'Costing') => void }) {
+export function ClientJobCard({ card, onOpen }: { card: JobCard; onOpen: (tab: 'Production Routing') => void }) {
   const { user } = useAuth();
   const { edit } = useJobCards();
-  const [mixes] = useSharedEntry<ProductMix[]>('costing-mixing', []);
+
   const confirmSave = useConfirmSharedSave();
   const [draft, setDraft] = useState<ClientJobDetails>(() => ({ ...card.clientDetails }));
   const [editing, setEditing] = useState(false);
@@ -60,12 +53,12 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
   const canEdit = ['admin', 'production_manager'].includes(user?.role ?? '') &&
     !card.approval && ['Draft', 'PendingApproval'].includes(card.status);
   const d = card.clientDetails ?? {};
-  const mixId = card.costingMixing?.mix.id ?? d.costingMixId;
+
   const stages = orderedStages(card).filter(s => s.required && s.kind === 'production');
   const routingNames = [...CLIENT_ROUTING_DEPARTMENTS, ...stages.map(s => s.department)]
     .filter((name, index, all) => all.findIndex(n => departmentKey(n) === departmentKey(name)) === index);
   const materials = card.requiredMaterials ?? [];
-  const cost = card.plannedCosting;
+
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setError(''); setMessage('');
@@ -92,19 +85,6 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
     {editing && <form onSubmit={save} className="client-job-actions space-y-5 rounded-lg border bg-white p-5">
       <h2 className="font-semibold text-navy">Set client template details</h2>
       <p className="text-sm text-gray-600">Order quantities and approval records remain linked to the Job Card. Document names do not grant approval.</p>
-      {showCosting && <label className="block text-sm">Costing product reference
-        <select className={ENTRY_INPUT} value={card.costingMixing?.mix.id ?? draft.costingMixId ?? ''} disabled={!!card.costingMixing}
-          onChange={e => setDraft({ ...draft, costingMixId: e.target.value })}>
-          <option value="">Select saved Costing product</option>
-          {mixes.map(m => <option key={m.id} value={m.id}>{m.product}{m.colour ? ' · ' + m.colour : ''}</option>)}
-          {card.costingMixing && !mixes.some(m => m.id === card.costingMixing?.mix.id) && <option value={card.costingMixing.mix.id}>{card.costingMixing.mix.product}</option>}
-        </select>
-        <span className="text-xs text-gray-600">Links the source for display. Existing production requirements remain unchanged.</span>
-      </label>}
-      {showCosting && !card.costingMixing && draft.costingMixId && <div className="space-y-3">
-        <CostingModuleDetails mixId={draft.costingMixId} section="mixing" />
-        <CostingModuleDetails mixId={draft.costingMixId} quantity={card.qty} unit={card.unit} section="costing" />
-      </div>}
       {groups.map(group => <fieldset key={group} disabled={busy} className="space-y-3">
         <legend className="font-semibold">{group}</legend>
         <div className="grid gap-3 sm:grid-cols-2">{fields.filter(([, , g]) => g === group).map(([key, label]) => <label key={key} className="text-sm">{label}
@@ -121,21 +101,6 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
               onChange={e => setDraft({ ...draft, stageSettings: { ...draft.stageSettings,
                 [s.id]: { ...draft.stageSettings?.[s.id], [key]: e.target.value } } })}/>
           </label>)}</div>
-        </div>)}
-      </fieldset>}
-      {showCosting && <fieldset disabled={busy} className="space-y-3">
-        <legend className="font-semibold">Document cost breakdown</legend>
-        <p className="text-xs text-gray-600">Enter the client’s allocation by cost head. These document values do not change the planned costing sheet or post costs.</p>
-        <label className="text-sm">Currency<select className={ENTRY_INPUT} value={draft.costCurrency ?? ''} onChange={e => setDraft({ ...draft, costCurrency: e.target.value })}>
-          <option value="">Select currency</option><option>UGX</option><option>USD</option>
-        </select></label>
-        {costHeads.map(([head, label]) => <div key={head} className="space-y-2 rounded-lg border p-3">
-          <h3 className="font-medium">{label}</h3><div className="grid gap-2 sm:grid-cols-4">
-            {costColumns.map(([key, title]) => <label key={key} className="text-sm">{title}<input type="number" min="0" step="any" className={ENTRY_INPUT}
-              value={draft.costBreakdown?.[head]?.[key] ?? ''} onChange={e => setDraft({ ...draft, costBreakdown: { ...draft.costBreakdown,
-                [head]: { ...draft.costBreakdown?.[head], [key]: e.target.value } } })}/></label>)}
-          </div><label className="text-sm">Remarks<input className={ENTRY_INPUT} maxLength={2000} value={draft.costBreakdown?.[head]?.remarks ?? ''}
-            onChange={e => setDraft({ ...draft, costBreakdown: { ...draft.costBreakdown, [head]: { ...draft.costBreakdown?.[head], remarks: e.target.value } } })}/></label>
         </div>)}
       </fieldset>}
       {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -164,12 +129,12 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
         </div>
         <div className="client-job-table-wrap"><table><thead><tr>{['Step / Department', 'Process / Machine', 'Opening balance', 'Closing balance', 'Waste', 'Waste %', 'Operator', 'Date completed', 'Status'].map(h => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{stages.map(s => { const waste = s.wasteQuantity; const pct = s.inputUnit === s.wasteUnit ? wastePercent(s.inputQuantity, waste) : null;
-            const plannedWaste = stageWaste(s.expectedInput ?? null, s.expectedOutput ?? null, s.inputUnit, s.outputUnit, s.wasteUnit);
+            const plannedWaste = s.expectedWasteQuantity ?? stageWaste(s.expectedInput ?? null, s.expectedOutput ?? null, s.inputUnit, s.outputUnit, s.wasteUnit);
             return <tr key={s.id}><td>{s.sequence}. {s.department}</td><td>{s.name}<small>{display(s.machine)}</small></td>
               <td>{fmtQuantity(s.inputQuantity, s.inputUnit)}{s.expectedInput != null && <small>Plan: {fmtQuantity(s.expectedInput, s.inputUnit)}</small>}</td>
               <td>{fmtQuantity(s.outputQuantity, s.outputUnit)}{s.expectedOutput != null && <small>Plan: {fmtQuantity(s.expectedOutput, s.outputUnit)}</small>}</td>
               <td>{fmtQuantity(waste, s.wasteUnit)}{plannedWaste != null && <small>Plan: {fmtQuantity(plannedWaste, s.wasteUnit)}</small>}</td>
-              <td>{pct == null ? '—' : pct + '%'}</td><td>{s.operator || '—'}</td><td>{jobDate(s.completedAt)}</td><td>{s.status}</td></tr>; })}
+              <td>{pct == null ? '—' : pct + '%'}</td><td>{s.operator || s.assignedOperatorName || '—'}</td><td>{jobDate(s.completedAt)}</td><td>{s.status}</td></tr>; })}
             {!stages.length && <tr><td colSpan={9}>No routing steps recorded.</td></tr>}</tbody></table></div>
         <dl className="client-job-fields">{value('Routing sequence / remarks', d.routingRemarks)}</dl>
         <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Production Routing')}>Set department routing</button>
@@ -180,7 +145,7 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
         {value('Additives / Colour / Masterbatch', d.additives)}{value('Mixing Ratio / Formula', d.mixingRatio)}
         {value('Mixing Instructions / Remarks', d.mixingInstructions)}
       </dl>
-        {mixId && <CostingModuleDetails mixId={mixId} snapshot={card.costingMixing} section="mixing" />}
+        {card.costingMixing && <JobMixing mix={card.costingMixing.mix} />}
         {materials.length > 0 && <div className="client-job-table-wrap"><table><thead><tr><th>Material</th><th>Required quantity</th><th>Share of mix</th></tr></thead>
           <tbody>{materials.map(m => { const comparable = materials.every(row => row.unit === m.unit);
             const total = comparable ? materials.reduce((sum, row) => sum + row.requiredQuantity, 0) : 0;
@@ -190,36 +155,12 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
       </section>
       <section>{section(5, 'Production setting / process instructions')}<dl className="client-job-fields">
         {value('Machine / Line', stages.map(s => s.machine).filter(Boolean).join(' · '))}
-        {value('Size / Thickness', d.sizeThickness)}{value('Colour', d.colour)}{value('Other Setting', d.otherSettings)}
+        {value('Size / Thickness', d.sizeThickness)}{value('Colour', d.colour)}{value('Temperature settings', d.otherSettings)}
         {value('Production instructions / technical specifications', d.productionInstructions ?? card.productionRequirements)}
       </dl>{stages.map(s => <div key={s.id} className="mt-3"><strong>{s.sequence}. {s.department} · {s.name} · {s.machine || 'Machine not assigned'}</strong>
         <dl className="client-job-fields">{settingFields.map(([key, label]) => <div key={key} className="client-job-field"><dt>{label}</dt>
           <dd>{display(d.stageSettings?.[s.id]?.[key] ?? (key === 'instructions' ? s.instructions : undefined))}</dd></div>)}</dl>
       </div>)}</section>
-      {showCosting && <section>{section(6, 'Job costing')}<p className="client-job-hint">Document breakdown {d.costCurrency ? '· ' + d.costCurrency : '· Not allocated'}. Planned costing {cost ? '· ' + cost.input.currency : '· Not recorded'}.</p>
-        {mixId && <CostingModuleDetails mixId={mixId} snapshot={card.costingMixing} quantity={card.qty} unit={card.unit} section="costing" />}
-        <div className="client-job-table-wrap"><table><thead><tr>{['Cost head', 'Material', 'Labour', 'Power', 'Other', 'Total', 'Rate / unit', 'Remarks'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
-          {d.costBreakdown ? <>
-            {costHeads.map(([head, label]) => { const row = d.costBreakdown?.[head], total = costTotal(row);
-              return <tr key={head}><td>{label}</td>{costColumns.map(([key]) => <td key={key}>{row?.[key] ? numeric(Number(row[key])) : '—'}</td>)}
-                <td>{numeric(total)}</td><td>{numeric(total != null && card.qty > 0 ? total / card.qty : null)}</td><td>{display(row?.remarks)}</td></tr>;
-            })}
-            <tr><th>TOTAL</th>{costColumns.map(([key]) => { const values = costHeads.map(([head]) => d.costBreakdown?.[head]?.[key]).filter((v): v is string => !!v);
-              return <td key={key}>{numeric(values.length ? values.reduce((sum, v) => sum + Number(v), 0) : null)}</td>; })}
-              <th>{numeric(costHeads.some(([head]) => costTotal(d.costBreakdown?.[head]) != null) ? costHeads.reduce((sum, [head]) => sum + (costTotal(d.costBreakdown?.[head]) ?? 0), 0) : null)}</th>
-              <td>{numeric(card.qty > 0 && costHeads.some(([head]) => costTotal(d.costBreakdown?.[head]) != null) ? costHeads.reduce((sum, [head]) => sum + (costTotal(d.costBreakdown?.[head]) ?? 0), 0) / card.qty : null)}</td><td>Per {card.unit || 'output unit'}</td></tr>
-          </> : <>
-          <tr><td>Raw Material</td><td>{numeric(cost?.totals?.materialCost)}</td><td>—</td><td>—</td><td>—</td><td>{numeric(cost?.totals?.materialCost)}</td><td>—</td><td>Planned</td></tr>
-          <tr><td>Processing / Production</td><td>—</td><td>—</td><td>—</td><td>—</td><td>{numeric(cost?.totals?.processCost)}</td><td>—</td><td>Process total</td></tr>
-          <tr><td>Packing / Other</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>Not separately classified</td></tr>
-          <tr><th>TOTAL</th><td>{numeric(cost?.totals?.materialCost)}</td><td>—</td><td>—</td><td>{numeric(cost?.totals ? (cost.input.overheads ?? 0) + (cost.input.additionalCosts ?? 0) : null)}</td>
-            <th>{numeric(cost?.totals?.productionCost)}</th><td>{numeric(cost?.totals?.costPerUnit)}</td><td>Per {card.unit || 'output unit'}</td></tr>
-          </>}
-        </tbody></table></div>
-        {d.costBreakdown && <p className="client-job-hint">Document allocations are separate from the planned costing sheet. Blank cells are unallocated.
-          {cost?.totals && d.costCurrency === cost.input.currency && <> Planned production total: {numeric(cost.totals.productionCost)} {cost.input.currency}.</>}</p>}
-        <button type="button" className="client-job-actions underline text-navy" onClick={() => onOpen('Costing')}>Open costing</button>
-      </section>}
       <section>{section(7, 'Job handling & approval')}<dl className="client-job-fields">
         {value('Prepared / Handled By', d.preparedBy)}{value('Prepared Date', d.preparedDate)}
         {value('Checked By', d.checkedBy)}{value('Checked Date', d.checkedDate)}

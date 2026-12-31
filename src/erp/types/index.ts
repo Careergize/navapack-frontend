@@ -216,6 +216,7 @@ export interface JobProductionStage {
   machine?: string;
   expectedInput?: number;
   expectedOutput?: number;
+  expectedWasteQuantity?: number;
   plannedWastePercent?: number;
   instructions?: string;
   operator: string;

@@ -2,7 +2,7 @@ import type { JobCard, JobProductionStage, JobCardMaterial, User } from '../type
 import { orderedStages } from './jobCards';
 export function validateRouting(stages: JobProductionStage[]) {
   if (!stages.some(s => s.required && s.kind === 'production') || new Set(stages.map(s => s.id)).size !== stages.length || new Set(stages.map(s => s.sequence)).size !== stages.length) throw new Error('Keep mandatory production stages with unique IDs and sequences.');
-  if (stages.some(s => !s.name.trim() || !s.department.trim() || !s.inputUnit.trim() || !s.outputUnit.trim() || !s.wasteUnit.trim() || !Number.isInteger(s.sequence) || s.sequence < 1 || [s.expectedInput, s.expectedOutput, s.plannedWastePercent].some(n => n !== undefined && (!Number.isFinite(n) || n < 0)) || (s.plannedWastePercent ?? 0) > 100)) throw new Error('Complete stage names, departments, units and valid planned quantities/waste.');
+  if (stages.some(s => !s.name.trim() || !s.department.trim() || !s.inputUnit.trim() || !s.outputUnit.trim() || !s.wasteUnit.trim() || !Number.isInteger(s.sequence) || s.sequence < 1 || [s.expectedInput, s.expectedOutput, s.expectedWasteQuantity, s.plannedWastePercent].some(n => n !== undefined && (!Number.isFinite(n) || n < 0)) || (s.plannedWastePercent ?? 0) > 100)) throw new Error('Complete stage names, departments, units and valid planned quantities/waste.');
 }
 export function changeRouting(card: JobCard, stages: JobProductionStage[], materials: JobCardMaterial[], user: User): JobCard {
   if (!['admin', 'production_manager'].includes(user.role)) throw new Error('Only Production Manager/Admin can edit routing.');

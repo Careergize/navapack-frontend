@@ -54,6 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/consumables", label: "Consumables", icon: Package, roles: ["store_keeper", "admin"] },
   { to: "/recycling", label: "Recycling", icon: Recycle, roles: ["recycling_operator", "store_keeper", "production_manager", "project_manager", "admin"] },
   { to: "/costing", label: "Costing", icon: Calculator, roles: ["accounts", "admin"] },
+  { to: "/production-cost-review", label: "Production cost review", icon: Calculator, roles: ["accounts", "admin", "production_manager", "receptionist"] },
   { to: "/track-trace", label: "Track & Trace", icon: Search, roles: ["receptionist", "production_manager", "store_keeper", "production_operator", "recycling_operator", "accounts", "admin"] },
   { to: "/masters", label: "Masters", icon: Settings, roles: ["admin"] },
 ];
@@ -72,6 +73,7 @@ const FINANCE_NAV_ITEMS: NavItem[] = [
   { to: "/spares", label: "Spares", icon: Package, roles: ["accounts"] },
   { to: "/consumables", label: "Consumables", icon: Package, roles: ["accounts"] },
   { to: "/costing", label: "Costing", icon: Calculator, roles: ["accounts"] },
+  { to: "/production-cost-review", label: "Production cost review", icon: Calculator, roles: ["accounts"] },
   { to: "/masters", label: "Masters", icon: Settings, roles: ["accounts"] },
   { to: "/finance/quality", label: "Quality summary", icon: ClipboardList, roles: ["accounts"] },
   { to: "/quotations", label: "Quotations", icon: FileText, roles: ["accounts"] },

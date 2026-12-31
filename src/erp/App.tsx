@@ -51,6 +51,7 @@ import { ConsumablesPage } from "@erp/pages/Consumables/ConsumablesPage";
 
 import { RecyclingPage } from "@erp/pages/Recycling/RecyclingPage";
 import { CostingPage } from "@erp/pages/Costing/CostingPage";
+import { ProductionCostReview } from "@erp/pages/Costing/ProductionCostReview";
 import { MastersPage } from "@erp/pages/Masters/MastersPage";
 import { FinanceQualityOverview } from "@erp/pages/FinanceDashboard";
 import { AccountingPage } from '@erp/pages/Accounting';
@@ -144,6 +145,8 @@ function AppRoutes() {
         <Route path="/consumables/daily-movements" element={<CatalogueDailyMovements key="consumables" kind="consumables" />} />
         <Route path="/recycling" element={<RecyclingPage />} />
         <Route path="/costing" element={<CostingPage />} />
+        <Route path="/production-cost-review" element={<ProductionCostReview />} />
+        <Route path="/production-cost-review/:id" element={<ProductionCostReview />} />
         <Route path="/masters" element={<MastersPage />} />
         <Route path="/activity-history" element={<ActivityHistory />} />
         <Route path="/track-trace" element={<TrackTrace />} />
