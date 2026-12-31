@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import type { Worksheet } from 'exceljs';
 import { api } from '@erp/lib/api';
 import { ENTRY_INPUT } from '@erp/components/ui/SearchSelect';
 import { today } from '@erp/lib/salesOrders';
-import { blankDetail, blankRates, readWipSheet, sheetInfo, type WipDraft, type WipGroup, type WipSnapshot } from './wipMonthly';
+import { blankDetail, blankRates, type WipDraft, type WipGroup, type WipSnapshot } from './wipMonthly';
 
 const groups: WipGroup[] = ['Virgin', 'Reprocessed'];
 const format = (value: string | number) => Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
@@ -18,12 +17,10 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
   const [group, setGroup] = useState<WipGroup>('Virgin');
   const [draft, setDraft] = useState<WipDraft | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [sheets, setSheets] = useState<Worksheet[]>([]);
-  const [sheetName, setSheetName] = useState('');
+  const [categoryName, setCategoryName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [warnings, setWarnings] = useState<string[]>([]);
   const current = snapshots.find(s => s.month === month && s.group === group);
   const months = [...new Set(snapshots.map(s => s.month))].sort().reverse();
   const fail = (cause: unknown) => setError(axios.isAxiosError(cause)
@@ -39,36 +36,27 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
     void load().then(data => { if (data.length) setMonth(data[0].month); }).catch(fail).finally(() => setBusy(false));
   }, []);
   function edit() {
-    setError(''); setNotice(''); setWarnings([]);
+    setError(''); setNotice(''); setCategoryName('');
     setEditingId(current?.id ?? null);
     setDraft(current ? structuredClone(current) : empty(group, `${month}-01`));
   }
-  async function openFile(file: File) {
-    setError(''); setNotice(''); setSheets([]); setSheetName('');
-    if (file.size > 5 * 1024 * 1024) { setError('Select an XLSX file under 5 MB.'); return; }
-    setBusy(true);
+  async function download() {
+    setBusy(true); setError('');
     try {
-      const { default: ExcelJS } = await import('exceljs');
-      const book = new ExcelJS.Workbook();
-      await book.xlsx.load(await file.arrayBuffer());
-      const found = book.worksheets.filter(s => sheetInfo(s));
-      if (!found.length) throw new Error('No dated Virgin or RP sheets were found.');
-      setSheets(found); setSheetName(found[0].name);
+      const { downloadWipMonth } = await import('./exportWipMonthly');
+      await downloadWipMonth(month, snapshots);
     } catch (cause) { fail(cause); } finally { setBusy(false); }
   }
-  function importSheet() {
-    setError(''); setNotice('');
-    try {
-      const sheet = sheets.find(s => s.name === sheetName);
-      if (!sheet) return;
-      const { warnings: checks, ...next } = readWipSheet(sheet);
-      setWarnings(checks);
-      const existing = snapshots.find(s => s.month === next.asOf.slice(0, 7) && s.group === next.group);
-      setEditingId(existing?.id ?? null);
-      setDraft({ ...next, version: existing?.version ?? 0 });
-      setMonth(next.asOf.slice(0, 7)); setGroup(next.group);
-      setNotice(existing ? 'Review before replacing the saved snapshot for this month and group.' : 'Review quantities and COP rates before saving.');
-    } catch (cause) { fail(cause); }
+  function addCategory() {
+    if (!draft) return;
+    const name = categoryName.trim();
+    if (!name || name.length > 100 || Object.keys(draft.rates).some(k => k.toLowerCase() === name.toLowerCase())) {
+      setError('Enter a unique category name of up to 100 characters.');
+      return;
+    }
+    if (Object.keys(draft.rates).length >= 100) { setError('A snapshot can have up to 100 categories.'); return; }
+    setDraft({ ...draft, rates: { ...draft.rates, [name]: null } });
+    setCategoryName(''); setError('');
   }
   async function save() {
     if (!draft) return;
@@ -102,6 +90,8 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           className={`rounded border px-4 py-2 ${group === g ? 'bg-navy text-white' : ''}`}>{g === 'Reprocessed' ? 'RP' : g}</button>)}
         {writable && <button type="button" disabled={busy || !month} onClick={edit} className="rounded border px-4 py-2">{current ? 'Edit snapshot' : 'Create snapshot'}</button>}
         <button type="button" disabled={busy} onClick={() => { setBusy(true); void load().catch(fail).finally(() => setBusy(false)); }} className="rounded border px-4 py-2">Refresh</button>
+        <button type="button" disabled={busy || !snapshots.some(s => s.month === month)} onClick={() => void download()}
+          className="rounded border px-4 py-2">Download month as Excel</button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {groups.map(g => {
@@ -118,17 +108,6 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           ? <p className="font-semibold">Combined total · {format(saved.reduce((n, s) => n + Number(s.totalQuantity), 0))} {saved[0].unit} · COP value {format(saved.reduce((n, s) => n + Number(s.totalValue), 0))}</p>
           : null;
       })()}
-      {writable && <details className="rounded border bg-white p-3">
-        <summary className="cursor-pointer font-medium">Import a WIP workbook</summary>
-        <p className="my-2 text-sm">Select a dated Virgin or RP sheet, review its quantities and rates, then save it to its month.</p>
-        <input type="file" accept=".xlsx" disabled={busy} onChange={e => { const file = e.target.files?.[0]; if (file) void openFile(file); }} />
-        {sheets.length > 0 && <div className="mt-3 flex flex-wrap gap-3">
-          <select aria-label="Workbook sheet" className={ENTRY_INPUT} value={sheetName} onChange={e => setSheetName(e.target.value)}>
-            {sheets.map(s => <option key={s.name}>{s.name}</option>)}
-          </select>
-          <button type="button" disabled={busy} onClick={importSheet} className="rounded border px-3 py-2">Review sheet</button>
-        </div>}
-      </details>}
       {current ? <>
         <p className="text-sm">As of {current.asOf} · {current.unit}</p>
         <div className="overflow-x-auto rounded border bg-white"><table className="w-full text-left text-sm">
@@ -151,14 +130,18 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
     </>}
     {draft && <form className="space-y-4 rounded border bg-white p-4" onSubmit={e => { e.preventDefault(); void save(); }}>
       <h3 className="font-semibold">{editingId ? 'Edit' : 'Create'} {draft.group} snapshot</h3>
-      {warnings.length > 0 && <div role="alert" className="text-amber-800"><p>Review differences found in the worksheet summary.</p>
-        <ul className="list-disc pl-5">{warnings.map(w => <li key={w}>{w}</li>)}</ul></div>}
       <fieldset disabled={busy} className="space-y-4">
         <div className="flex flex-wrap gap-3">
           <label>As of<input required type="date" disabled={editingId !== null} className={ENTRY_INPUT} value={draft.asOf}
             onChange={e => setDraft({ ...draft, asOf: e.target.value })} /></label>
           <label>Unit<input required maxLength={30} className={ENTRY_INPUT} value={draft.unit}
             onChange={e => setDraft({ ...draft, unit: e.target.value })} /></label>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label>Additional category<input className={ENTRY_INPUT} maxLength={100} value={categoryName}
+            placeholder={draft.group === 'Virgin' ? 'e.g. Color Plain / PP' : 'e.g. HD-Yellow'}
+            onChange={e => setCategoryName(e.target.value)} /></label>
+          <button type="button" className="rounded border px-3 py-2" onClick={addCategory}>Add category</button>
         </div>
         <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr>
           {['Size', 'Customer', ...categories, ''].map((c, i) => <th key={i} className="whitespace-nowrap p-2">{c}</th>)}
@@ -183,7 +166,7 @@ export function WipMonthlyPanel({ writable }: { writable: boolean }) {
           <td className="p-2">{preview.some(r => r.total === null) ? 'Rate required' : format(preview.reduce((n, r) => n + (r.total ?? 0), 0))}</td>
         </tr></tfoot></table></div>
         <div className="flex gap-3"><button className="rounded bg-navy px-4 py-2 text-white">{editingId ? 'Save changes' : 'Save snapshot'}</button>
-          <button type="button" onClick={() => { setDraft(null); setError(''); setNotice(''); setWarnings([]); }}>Cancel</button></div>
+          <button type="button" onClick={() => { setDraft(null); setError(''); setNotice(''); setCategoryName(''); }}>Cancel</button></div>
       </fieldset>
     </form>}
   </section>;

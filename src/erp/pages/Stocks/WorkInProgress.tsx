@@ -1,7 +1,6 @@
 import { useUnits } from '@erp/lib/unitsApi';
 import { newWipDetails, WipProductFields, type WipDetails } from './WipProductFields';
 import { NumberInput } from '@erp/components/ui/NumberInput';
-import { WipWorkbookPreview } from './WipWorkbookPreview';
 import { WipMonthlyPanel } from './WipMonthlyPanel';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -98,7 +97,6 @@ function LiveWip() {
     <header className="flex flex-wrap justify-between gap-3"><h1 className="text-2xl font-semibold text-navy">Work in Progress</h1>
       <button type="button" disabled={!access.writable || busy || !!draft || !!transfer} className="rounded border px-3 py-2" onClick={add}>Add WIP</button>
     </header>
-    {access.writable && <WipWorkbookPreview />}
     {(error || access.error) && <p role="alert" className="text-red-700">{error || access.error}</p>}
     {notice && <p role="status">{notice}</p>}
     {transfer && <form className="space-y-3 rounded border bg-white p-4" onSubmit={postTransfer}>
