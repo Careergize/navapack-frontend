@@ -17,6 +17,7 @@ import type { JobCard, JobProductionStage, Model } from '@erp/types';
 import { RoutingFields, newRoutingStage } from './RoutingFields';
 import { JOB_BUTTON, JOB_PRIMARY } from './JobCardUI';
 import { JobMixing, costingProductName, type CostingProductOption } from './JobMixing';
+import { CostingModuleDetails } from './CostingModuleDetails';
 
 export function NewManualJobCard({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -129,6 +130,7 @@ export function NewManualJobCard({ onClose }: { onClose: () => void }) {
       <p className="text-xs text-gray-500">Production quantity is the additional quantity to manufacture. Current stock is shown for reference.</p>
       {mode === 'manual' ? <label className="block text-sm">Product name<input required value={name} onChange={e => setName(e.target.value)} className={ENTRY_INPUT} /></label> : <SearchSelect label="Existing product" value={name} options={[...costingProducts.map(p => ({ id: `mix:${p.mix.id}`, name: costingProductName(p.mix), detail: 'Costing product · saved mixing' })), ...finishedProducts.map(p => ({ id: `stock:${p.id}`, name: finishedGoodLabel(p), detail: available(p.id) === undefined ? 'Finished Goods · stock not recorded' : `Finished Goods · available: ${available(p.id)} ${p.unit}` }))]} onChange={value => { setName(value); setItemId(undefined); setCostingMixId(''); }} onSelect={option => { setItemId(option.id.startsWith('stock:') ? option.id.slice(6) : undefined); setCostingMixId(option.id.startsWith('mix:') ? option.id.slice(4) : ''); setName(option.name); setModelId(''); setStages([newRoutingStage()]); setMixingMaterials({}); setMixingOutputKG(''); setMixingBasis('kg'); }} />}
       {selectedCosting ? <div className="space-y-3 rounded-card border p-4"><JobMixing mix={selectedCosting.mix} quantity={Number(quantity)} outputKG={Number(mixingOutputKG)} basis={mixingBasis} />
+        <CostingModuleDetails mixId={selectedCosting.mix.id} quantity={Number(quantity)} unit="kg" section="costing" />
         <label className="block">Production recipe basis<select className={ENTRY_INPUT} value={mixingBasis} onChange={e => setMixingBasis(e.target.value as 'kg' | 'actualKg')}><option value="kg">Saved Kgs</option><option value="actualKg">Saved Actual Mixing</option></select></label>
         <label className="block">Expected output from this saved mix (kg)<NumberInput required min="0" step="any" value={mixingOutputKG} onChange={e => setMixingOutputKG(e.target.value)} className={ENTRY_INPUT} /></label>
         <p className="text-xs text-gray-500">Link the saved mixing materials to stock records for Store issue. The saved product mix loads automatically; it does not require a separate production model. Output uses kg.</p>

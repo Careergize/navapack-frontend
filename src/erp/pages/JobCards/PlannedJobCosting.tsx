@@ -10,6 +10,7 @@ import type { PlannedCostInput } from '@erp/lib/jobPlannedCosting';
 import type { JobCard } from '@erp/types';
 import { JOB_BUTTON, JOB_PRIMARY } from './JobCardUI';
 import { JobMixing } from './JobMixing';
+import { CostingModuleDetails } from './CostingModuleDetails';
 
 const money = (n?: number | null) => n == null ? 'Pending' : n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const number = (text: string) => text === '' ? null : Number(text);
@@ -34,6 +35,7 @@ export function PlannedJobCosting({ card }: { card: JobCard }) {
     <style>{'@media print { body:has(.planned-costing-sheet) * { visibility: hidden; } body:has(.planned-costing-sheet) .planned-costing-sheet, body:has(.planned-costing-sheet) .planned-costing-sheet * { visibility: visible; } .planned-costing-sheet { position:absolute; left:0; top:0; width:100%; box-shadow:none; } .planned-costing-sheet button { display:none; } }'}</style>
     <div><h2 className="font-semibold text-navy">Job Card Planned Costing Sheet</h2><p>{card.jobCardNumber} · {card.product} · {card.qty} {card.unit}</p><p className="text-sm">{card.salesOrderNumber || 'Manual production'} · {card.costingMixing ? `Mixing revision ${card.costingMixing.version}` : `Model revision ${card.modelRevision}`} · Costing revision {sheet?.revision ?? 'Not created'} · {sheet?.status ?? 'Not created'}</p></div>
     {card.costingMixing && <><p className="text-sm">Saved costing mix · revision {card.costingMixing.version}</p><JobMixing mix={card.costingMixing.mix} quantity={card.qty} outputKG={card.costingMixing.outputKG} basis={card.costingMixing.basis} /></>}
+    {(card.costingMixing || card.clientDetails?.costingMixId) && <CostingModuleDetails mixId={card.clientDetails?.costingMixId} snapshot={card.costingMixing} quantity={card.qty} unit={card.unit} section="costing" />}
     <p className="text-xs text-gray-500">Automatically prepared from this Job Card’s saved materials and process steps. Enter confirmed purchase prices, process costs and exchange rates. Actual wastage is recorded by the machine employee during production.</p>
     {!sheet && editable && <button className={JOB_BUTTON} disabled={saving} onClick={() => void save()}>Create Planned Costing Sheet</button>}
     {draft && <fieldset disabled={!editable || saving} className="space-y-4">

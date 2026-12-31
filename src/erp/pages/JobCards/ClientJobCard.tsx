@@ -8,9 +8,12 @@ import { orderedStages, fmtQuantity } from '@erp/lib/jobCards';
 import { stageWaste, wastePercent } from '@erp/lib/jobWaste';
 import type { ClientJobDetails, ClientCostRow, JobCard } from '@erp/types';
 import { JOB_BUTTON, JOB_PRIMARY, jobDate } from './JobCardUI';
+import { useSharedEntry } from '@erp/context/SharedEntriesContext';
+import type { ProductMix } from '@erp/lib/productPricing';
+import { CostingModuleDetails } from './CostingModuleDetails';
 import './ClientJobCard.css';
 
-type TextField = Exclude<keyof ClientJobDetails, 'costBreakdown' | 'costCurrency' | 'stageSettings'>;
+type TextField = Exclude<keyof ClientJobDetails, 'costBreakdown' | 'costCurrency' | 'stageSettings' | 'costingMixId'>;
 const settingFields = [['sizeThickness', 'Size / thickness'], ['colour', 'Colour'], ['otherSettings', 'Other setting'], ['instructions', 'Instructions']] as const;
 const fields: [TextField, string, string][] = [
   ['manualReference', 'Manual reference', 'Reference'],
@@ -46,6 +49,7 @@ const costTotal = (row?: ClientCostRow): number | null => {
 export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; showCosting: boolean; onOpen: (tab: 'Production Routing' | 'Costing') => void }) {
   const { user } = useAuth();
   const { edit } = useJobCards();
+  const [mixes] = useSharedEntry<ProductMix[]>('costing-mixing', []);
   const confirmSave = useConfirmSharedSave();
   const [draft, setDraft] = useState<ClientJobDetails>(() => ({ ...card.clientDetails }));
   const [editing, setEditing] = useState(false);
@@ -55,6 +59,7 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
   const canEdit = ['admin', 'production_manager'].includes(user?.role ?? '') &&
     !card.approval && ['Draft', 'PendingApproval'].includes(card.status);
   const d = card.clientDetails ?? {};
+  const mixId = card.costingMixing?.mix.id ?? d.costingMixId;
   const stages = orderedStages(card).filter(s => s.required && s.kind === 'production');
   const materials = card.requiredMaterials ?? [];
   const cost = card.plannedCosting;
@@ -84,6 +89,19 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
     {editing && <form onSubmit={save} className="client-job-actions space-y-5 rounded-lg border bg-white p-5">
       <h2 className="font-semibold text-navy">Set client template details</h2>
       <p className="text-sm text-gray-600">Order quantities and approval records remain linked to the Job Card. Document names do not grant approval.</p>
+      {showCosting && <label className="block text-sm">Costing product reference
+        <select className={ENTRY_INPUT} value={card.costingMixing?.mix.id ?? draft.costingMixId ?? ''} disabled={!!card.costingMixing}
+          onChange={e => setDraft({ ...draft, costingMixId: e.target.value })}>
+          <option value="">Select saved Costing product</option>
+          {mixes.map(m => <option key={m.id} value={m.id}>{m.product}{m.colour ? ' · ' + m.colour : ''}</option>)}
+          {card.costingMixing && !mixes.some(m => m.id === card.costingMixing?.mix.id) && <option value={card.costingMixing.mix.id}>{card.costingMixing.mix.product}</option>}
+        </select>
+        <span className="text-xs text-gray-600">Links the source for display. Existing production requirements remain unchanged.</span>
+      </label>}
+      {showCosting && !card.costingMixing && draft.costingMixId && <div className="space-y-3">
+        <CostingModuleDetails mixId={draft.costingMixId} section="mixing" />
+        <CostingModuleDetails mixId={draft.costingMixId} quantity={card.qty} unit={card.unit} section="costing" />
+      </div>}
       {groups.map(group => <fieldset key={group} disabled={busy} className="space-y-3">
         <legend className="font-semibold">{group}</legend>
         <div className="grid gap-3 sm:grid-cols-2">{fields.filter(([, , g]) => g === group).map(([key, label]) => <label key={key} className="text-sm">{label}
@@ -153,6 +171,7 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
         {value('Additives / Colour / Masterbatch', d.additives)}{value('Mixing Ratio / Formula', d.mixingRatio)}
         {value('Mixing Instructions / Remarks', d.mixingInstructions)}
       </dl>
+        {mixId && <CostingModuleDetails mixId={mixId} snapshot={card.costingMixing} section="mixing" />}
         {materials.length > 0 && <div className="client-job-table-wrap"><table><thead><tr><th>Material</th><th>Required quantity</th><th>Share of mix</th></tr></thead>
           <tbody>{materials.map(m => { const comparable = materials.every(row => row.unit === m.unit);
             const total = comparable ? materials.reduce((sum, row) => sum + row.requiredQuantity, 0) : 0;
@@ -169,6 +188,7 @@ export function ClientJobCard({ card, showCosting, onOpen }: { card: JobCard; sh
           <dd>{display(d.stageSettings?.[s.id]?.[key] ?? (key === 'instructions' ? s.instructions : undefined))}</dd></div>)}</dl>
       </div>)}</section>
       {showCosting && <section>{section(6, 'Job costing')}<p className="client-job-hint">Document breakdown {d.costCurrency ? '· ' + d.costCurrency : '· Not allocated'}. Planned costing {cost ? '· ' + cost.input.currency : '· Not recorded'}.</p>
+        {mixId && <CostingModuleDetails mixId={mixId} snapshot={card.costingMixing} quantity={card.qty} unit={card.unit} section="costing" />}
         <div className="client-job-table-wrap"><table><thead><tr>{['Cost head', 'Material', 'Labour', 'Power', 'Other', 'Total', 'Rate / unit', 'Remarks'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
           {d.costBreakdown ? <>
             {costHeads.map(([head, label]) => { const row = d.costBreakdown?.[head], total = costTotal(row);

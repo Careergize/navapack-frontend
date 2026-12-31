@@ -144,6 +144,7 @@ export interface JobCard {
   stockTransfer?: { quantity: number; unit: string; batchDate: string; confirmedBy: string; confirmedAt: string; jobCardId: string; salesOrderId?: string; customerName: string; modelName: string; product: string };
 }
 export interface ClientJobDetails {
+  costingMixId?: string;
   stageSettings?: Record<string, ClientStageSettings>;
   costCurrency?: string;
   costBreakdown?: Partial<Record<'raw' | 'processing' | 'packing', ClientCostRow>>;

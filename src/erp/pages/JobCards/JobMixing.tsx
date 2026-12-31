@@ -1,7 +1,7 @@
 import type { ProductMix } from '@erp/lib/productPricing';
 
 export type CostingProductOption = { mix: ProductMix; version: number };
-export type JobMixingSnapshot = CostingProductOption & { basis: 'kg' | 'actualKg'; outputKG: number; materialLinks: Record<string, string> };
+export type JobMixingSnapshot = CostingProductOption & { basis: 'kg' | 'actualKg'; outputKG: number; materialLinks: Record<string, string>; priceRecord?: import('@erp/lib/productPricing').ProductPriceRecord; priceVersion?: number };
 export const costingProductName = (mix: ProductMix) => `${mix.product}${mix.colour ? ` - ${mix.colour}` : ''}`;
 
 export function JobMixing({ mix, quantity, outputKG, basis }: { mix: ProductMix; quantity?: number; outputKG?: number; basis: 'kg' | 'actualKg' }) {
