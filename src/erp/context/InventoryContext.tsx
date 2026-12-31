@@ -226,9 +226,10 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
       const sale = entry.draft.sale;
       if (sale) {
         const line = sale.lines.find(row => row.itemId === entry.itemId);
-        const taxRate = order.customerType === 'B2C' ? 0 : order.taxRate;
-        const taxMode = order.customerType === 'B2C' ? 'exclusive' : order.commercialPricing?.taxMode ?? 'exclusive';
-        if (!line || line.productId !== item.itemId || line.unit !== item.unit || line.quantity !== entry.draft.quantity || line.rate !== item.unitPrice || sale.customerName !== order.customerName || sale.customerType !== order.customerType || sale.marketingPersonName !== order.marketingPersonName || sale.requisitionOrder !== (order.requisitionOrder ?? '') || sale.currency !== order.currency || sale.taxRate !== taxRate || sale.taxMode !== taxMode || (order.customerType === 'B2C' && (sale.vat !== 0 || sale.led !== 0 || sale.lines.some(row => row.ledSnapshot)))) throw new Error('Order commercial details changed. Reload the order before confirming Stock OUT.');
+      const vatEnabled = order.vatEnabled ?? (order.customerType === 'B2B' && (order.taxRate ?? 0) > 0);
+      const taxRate = vatEnabled ? order.taxRate : 0;
+      const taxMode = vatEnabled ? order.commercialPricing?.taxMode ?? 'exclusive' : 'exclusive';
+        if (!line || line.productId !== item.itemId || line.unit !== item.unit || line.quantity !== entry.draft.quantity || line.rate !== item.unitPrice || sale.customerName !== order.customerName || sale.customerType !== order.customerType || sale.marketingPersonName !== order.marketingPersonName || sale.requisitionOrder !== (order.requisitionOrder ?? '') || sale.currency !== order.currency || sale.taxRate !== taxRate || sale.taxMode !== taxMode || (order.customerType === 'B2C' && (sale.led !== 0 || sale.lines.some(row => row.ledSnapshot)))) throw new Error('Order commercial details changed. Reload the order before confirming Stock OUT.');
       }
       const held = current.current.movements.some(m => m.productId === item.itemId && m.batch === entry.batch && m.manufacturingItemId && quality.getState().inspections.some(i => i.subject.manufacturingItemId === m.manufacturingItemId && i.subject.batchNumber === entry.batch && subjectHeld(quality.getState(), i.subject)));
       if (held) throw new Error('A QC hold prevents dispatch of this batch.');

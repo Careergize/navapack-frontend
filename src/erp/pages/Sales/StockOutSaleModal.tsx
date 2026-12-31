@@ -283,7 +283,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-  const [draft, setDraft] = useState<SalesOrderDraft>(() => ({ date: today(), customerName: '', marketingPersonName: '', customerType: '', requisitionOrder: '', currency: company.currency, taxRate: company.taxRate, items: [], allocateJobCard: false, creationKey: crypto.randomUUID(), commercialPricing: { taxMode: 'exclusive', discount: 0, roundingPolicy: 'Line amounts, VAT and total rounded to 2 decimals.' } }));
+  const [draft, setDraft] = useState<SalesOrderDraft>(() => ({ date: today(), customerName: '', marketingPersonName: '', customerType: '', requisitionOrder: '', currency: company.currency, taxRate: company.taxRate, vatEnabled: false, items: [], allocateJobCard: false, creationKey: crypto.randomUUID(), commercialPricing: { taxMode: 'exclusive', discount: 0, roundingPolicy: 'Line amounts, VAT and total rounded to 2 decimals.' } }));
   const masterFx = usesUsdMaster(draft.currency, settlement?.reportingCurrency);
   const effectiveFx = settlement?.reportingCurrency === draft.currency ? '1' : masterFx ? (fx || masterExchangeRate(masterRates,draft.currency ?? '',settlement?.reportingCurrency ?? '',draft.date)) : fx;
 
@@ -534,7 +534,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-    setDraft({ ...order, date: today(), marketingPersonName: order.marketingPersonName ?? '', customerType: order.customerType ?? '', requisitionOrder: order.requisitionOrder ?? '', items: order.items ?? [], taxRate: order.taxRate ?? 0, currency: order.currency ?? '' });
+    setDraft({ ...order, date: today(), marketingPersonName: order.marketingPersonName ?? '', customerType: order.customerType ?? '', requisitionOrder: order.requisitionOrder ?? '', items: order.items ?? [], taxRate: order.taxRate ?? 0, vatEnabled: order.vatEnabled ?? (order.taxRate ?? 0) > 0, currency: order.currency ?? '' });
 
 
 
@@ -606,7 +606,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-  const pricing = stockSalePricing(draft.customerType, activeRows.map(row => row.item), draft.taxRate, draft.commercialPricing?.taxMode ?? 'exclusive');
+  const pricing = stockSalePricing(draft.customerType, activeRows.map(row => row.item), draft.vatEnabled ? draft.taxRate : 0, draft.commercialPricing?.taxMode ?? 'exclusive');
 
 
 
@@ -694,7 +694,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-    const effective = { ...draft, taxRate: isB2B ? draft.taxRate : 0, items: selectedItems, commercialPricing: { taxMode, discount, roundingPolicy: 'Dispatch amounts rounded to 2 decimals; order discount apportioned by selected line value.' } };
+    const effective = { ...draft, taxRate: draft.vatEnabled ? draft.taxRate : 0, items: selectedItems, commercialPricing: { taxMode, discount, roundingPolicy: 'Dispatch amounts rounded to 2 decimals; order discount apportioned by selected line value.' } };
 
 
 
@@ -1034,7 +1034,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-        <fieldset disabled={existing}><legend>Customer Type *</legend><div className="mt-2 flex gap-5">{(['B2B', 'B2C'] as const).map(type => <label key={type}><input type="radio" name="stock-sale-customer-type" checked={draft.customerType === type} onChange={() => { setDraft({ ...draft, customerType: type, taxRate: type === 'B2B' ? company.taxRate : 0 }); if (type === 'B2C') setRows(current => current.map(row => ({ ...row, item: { ...row.item, led: undefined, ledSnapshot: undefined } }))); }} /> {type}</label>)}</div></fieldset>
+        <fieldset disabled={existing}><legend>Customer Type *</legend><div className="mt-2 flex gap-5">{(['B2B', 'B2C'] as const).map(type => <label key={type}><input type="radio" name="stock-sale-customer-type" checked={draft.customerType === type} onChange={() => { setDraft({ ...draft, customerType: type }); if (type === 'B2C') setRows(current => current.map(row => ({ ...row, item: { ...row.item, led: undefined, ledSnapshot: undefined } }))); }} /> {type}</label>)}</div></fieldset>
 
 
 
@@ -1050,7 +1050,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-      <div className="flex flex-wrap gap-4"><label>Currency<input readOnly={existing} value={draft.currency ?? ''} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} className={ENTRY_INPUT} /></label>{isB2B && <><label>Price basis<select disabled={existing} value={taxMode} onChange={e => setDraft({ ...draft, commercialPricing: { taxMode: e.target.value as 'inclusive' | 'exclusive', discount: 0, roundingPolicy: 'Round to 2 decimals.' } })} className={ENTRY_INPUT}><option value="exclusive">Rates exclude VAT</option><option value="inclusive">Rates include VAT</option></select></label><label>VAT %<NumberInput readOnly={existing} min="0" max="100" step="any" value={draft.taxRate ?? ''} onChange={e => setDraft({ ...draft, taxRate: e.target.value === '' ? undefined : parseNumericText(e.target.value) })} className={ENTRY_INPUT} /></label></>}</div>
+      <div className="flex flex-wrap items-end gap-4"><label>Currency<input readOnly={existing} value={draft.currency ?? ''} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} className={ENTRY_INPUT} /></label><label className="flex items-center gap-2"><input type="checkbox" disabled={existing} checked={!!draft.vatEnabled} onChange={e => setDraft({ ...draft, vatEnabled: e.target.checked, taxRate: e.target.checked ? (draft.taxRate || company.taxRate) : draft.taxRate })} /> Enable VAT</label>{draft.vatEnabled && <><label>Price basis<select disabled={existing} value={taxMode} onChange={e => setDraft({ ...draft, commercialPricing: { taxMode: e.target.value as 'inclusive' | 'exclusive', discount: 0, roundingPolicy: 'Round to 2 decimals.' } })} className={ENTRY_INPUT}><option value="exclusive">Rates exclude VAT</option><option value="inclusive">Rates include VAT</option></select></label><label>VAT %<NumberInput readOnly={existing} min="0" max="100" step="any" value={draft.taxRate ?? ''} onChange={e => setDraft({ ...draft, taxRate: e.target.value === '' ? undefined : parseNumericText(e.target.value) })} className={ENTRY_INPUT} /></label></>}</div>
 
 
 
@@ -1162,7 +1162,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-      {isB2B && <details className="rounded-card border p-3"><summary>LED options</summary><p className="text-xs text-gray-500">Confirm applicability and weight conversion. LED uses the confirmed higher-of-the-two rule.</p>{rows.filter(row => row.item.itemId).map(row => <div key={row.item.id} className="mt-3"><h4>{row.item.itemName}</h4><LEDFields value={row.item.led} productId={row.item.itemId} modelId={row.item.modelId} quantity={row.item.quantity} unit={row.item.unit} date={draft.date} currency={draft.currency ?? ''} netSelling={row.item.quantity * row.item.unitPrice / (taxMode === 'inclusive' ? 1 + (draft.taxRate ?? 0) / 100 : 1)} onChange={(led, ledSnapshot) => update(rows.indexOf(row), { led, ledSnapshot })} /></div>)}</details>}
+      {isB2B && <details className="rounded-card border p-3"><summary>LED options</summary><p className="text-xs text-gray-500">Confirm applicability and weight conversion. LED uses the confirmed higher-of-the-two rule.</p>{rows.filter(row => row.item.itemId).map(row => <div key={row.item.id} className="mt-3"><h4>{row.item.itemName}</h4><LEDFields value={row.item.led} productId={row.item.itemId} modelId={row.item.modelId} quantity={row.item.quantity} unit={row.item.unit} date={draft.date} currency={draft.currency ?? ''} netSelling={row.item.quantity * row.item.unitPrice / (taxMode === 'inclusive' ? 1 + pricing.taxRate / 100 : 1)} onChange={(led, ledSnapshot) => update(rows.indexOf(row), { led, ledSnapshot })} /></div>)}</details>}
 
 
 

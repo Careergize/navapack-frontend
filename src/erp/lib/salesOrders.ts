@@ -7,6 +7,7 @@ export interface SalesOrderDraft extends Pick<SalesOrder, 'quotationId' | 'quota
   creationKey?: string;
   allocateJobCard?: boolean;
   taxRate?: number;
+  vatEnabled?: boolean;
   currency?: string;
   customerId?: string;
   customerName: string;

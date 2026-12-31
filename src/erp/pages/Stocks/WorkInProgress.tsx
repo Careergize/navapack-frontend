@@ -12,16 +12,20 @@ import { inventoryError } from '@erp/lib/rawInventoryApi';
 import { useInventory } from '@erp/context/InventoryContext';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 import { matchesTableSearch } from '@erp/lib/tableSearch';
+import { useAuth } from '@erp/context/AuthContext';
 
 type Wip = WipDetails & {
   id: string; quantity: string; cop: string; quotationSource?: { quotationId: string };
   transfers?: { id: string; quantity: string }[];
+  approvalStatus?: 'Draft' | 'Pending' | 'Approved' | 'Rejected';
+  approvalHistory?: { id: string; action: string; outcome: string; actorName: string; at: string; reason: string }[];
 };
 const remaining = (row: Wip) => Math.round((Number(row.quantity) - (row.transfers ?? []).reduce((sum, move) => sum + Number(move.quantity), 0)) * 1e6) / 1e6;
 
 export function WorkInProgress() {
+  const { user } = useAuth();
   const access = useSharedEntryAccess('work-in-progress');
-  const [view, setView] = useState<'monthly' | 'live'>('monthly');
+  const [view, setView] = useState<'monthly' | 'live'>(() => ['project_manager', 'production_manager'].includes(user?.role ?? '') ? 'live' : 'monthly');
   return <section className="min-w-0 space-y-4">
     <h1 className="text-2xl font-semibold text-navy">Work in Progress</h1>
     <nav aria-label="WIP views" className="flex gap-2">
@@ -38,6 +42,8 @@ function LiveWip() {
   const access = useSharedEntryAccess('work-in-progress');
   const confirm = useConfirmSharedSave();
   const { finishedProducts, reloadFinished } = useInventory();
+  const { user } = useAuth();
+  const canReview = ['admin', 'project_manager', 'production_manager'].includes(user?.role ?? '');
   const refresh = useRefreshSharedEntry();
   const { units, error: unitError } = useUnits();
   const [transfer, setTransfer] = useState<{ row: Wip; requestId: string; quantity: string }>();
@@ -82,8 +88,9 @@ function LiveWip() {
     setBusy(true);
     setError('');
     try {
-      setRows(current => current.some(row => row.id === next.id)
-        ? current.map(row => row.id === next.id ? next : row) : [...current, next]);
+      const saved = { ...next, approvalStatus: next.transfers?.length ? next.approvalStatus : 'Draft' as const };
+      setRows(current => current.some(row => row.id === saved.id)
+        ? current.map(row => row.id === saved.id ? saved : row) : [...current, saved]);
       await confirm();
       setDraft(undefined);
     } catch (cause) {
@@ -91,6 +98,19 @@ function LiveWip() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function review(row: Wip, action: 'submit' | 'approve' | 'reject') {
+    const reason = action === 'reject' ? window.prompt('Reason for rejecting this WIP batch?') : '';
+    if (action === 'reject' && !reason?.trim()) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await confirm();
+      await api.post('/work-in-progress/review/', { rowId: row.id, requestId: crypto.randomUUID(), action, reason: reason ?? '' });
+      await refresh('work-in-progress');
+      setNotice(action === 'submit' ? 'WIP batch submitted for review.' : action === 'approve' ? 'WIP batch approved. Approved quantity can now transfer to Finished Goods.' : 'WIP batch rejected. Edit it and resubmit when corrected.');
+    } catch (cause) { setError(inventoryError(cause)); }
+    finally { setBusy(false); }
   }
 
   return <section className="min-w-0 space-y-4">
@@ -125,7 +145,7 @@ function LiveWip() {
     <div tabIndex={0} role="region" aria-label="Scrollable work in progress table" className="overflow-x-auto rounded border bg-white">
       <table data-custom-search className="w-full min-w-[1100px] text-left text-sm">
         <thead><tr>{['Product code', 'Date', 'Size', 'Customer / description', 'Group', 'Grade / colour', 'Finish', 'Quantity', 'COP / unit',
-          'Total COP', 'Stage', 'Finished product', 'Remarks', 'Actions'].map(header => <th key={header} scope="col" className="p-3">{header}</th>)}</tr></thead>
+          'Total COP', 'Stage', 'Finished product', 'Review status', 'Remarks', 'Actions'].map(header => <th key={header} scope="col" className="p-3">{header}</th>)}</tr></thead>
         <tbody>{results.slice(0, limit).map(row => <tr key={row.id} className="border-t">
           {[row.code, formatDisplayDate(row.date), row.size, row.customer, row.group, row.grade, row.finish,
             row.quantity === '' ? '' : `${row.quantity} ${row.unit}`, row.cop,
@@ -134,13 +154,18 @@ function LiveWip() {
           <td className="p-3">{row.finishedProductId
             ? <Link className="underline" to="/stock">{finishedProducts.find(product => product.id === row.finishedProductId)?.itemDetails ?? row.finishedProductId}</Link>
             : '—'}</td>
+          <td className="p-3">{row.approvalStatus ?? 'Draft'}{row.approvalHistory?.at(-1)?.actorName && <span className="block text-xs text-gray-500">{row.approvalHistory.at(-1)?.actorName}</span>}</td>
           <td className="p-3">{row.remarks || '—'}</td>
-          <td className="space-y-1 p-3"><button type="button" className="underline" disabled={!access.writable || busy || !!draft || !!transfer}
+          <td className="space-y-1 p-3"><button type="button" className="underline" disabled={!access.writable || busy || !!draft || !!transfer || ['Pending', 'Approved'].includes(row.approvalStatus ?? '')}
             onClick={() => { setDraft(row); window.scrollTo({ top: 0 }); }}>Edit</button>
             {row.quotationSource && <Link to={`/quotations/${row.quotationSource.quotationId}`} className="block underline">Source quotation</Link>}
             {row.quotationSource && !row.quantity && <p className="text-xs">Planned</p>}
             {row.quantity !== '' && <p className="text-xs">{remaining(row)} {row.unit} remaining</p>}
-            {row.finishedProductId && remaining(row) > 0 && <button type="button" className="block underline" disabled={!access.writable || busy || !!draft || !!transfer}
+            {access.writable && row.approvalStatus !== 'Pending' && row.approvalStatus !== 'Approved' && <button type="button" className="block underline" disabled={busy || !!draft || !!transfer}
+              onClick={() => void review(row, 'submit')}>{row.approvalStatus === 'Rejected' ? 'Correct and resubmit' : 'Submit for review'}</button>}
+            {canReview && row.approvalStatus === 'Pending' && <><button type="button" className="block underline" disabled={busy || !!draft || !!transfer} onClick={() => void review(row, 'approve')}>Approve WIP transfer</button>
+              <button type="button" className="block text-red-700 underline" disabled={busy || !!draft || !!transfer} onClick={() => void review(row, 'reject')}>Reject</button></>}
+            {row.finishedProductId && row.approvalStatus === 'Approved' && remaining(row) > 0 && <button type="button" className="block underline" disabled={!access.writable || busy || !!draft || !!transfer}
               onClick={() => { setError(''); setTransfer({ row, requestId: crypto.randomUUID(), quantity: '' }); window.scrollTo({ top: 0 }); }}>Transfer completed quantity</button>}
           </td>
         </tr>)}</tbody>

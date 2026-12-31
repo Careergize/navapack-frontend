@@ -1,8 +1,8 @@
 import type { LEDSnapshot } from './led';
 import type { SalesOrderItem } from '@erp/types';
 export function stockSalePricing(customerType: string, items: SalesOrderItem[], taxRate: number | undefined, taxMode: 'inclusive' | 'exclusive'): { items: SalesOrderItem[]; taxRate: number; taxMode: 'inclusive' | 'exclusive' } {
-  if (customerType === 'B2B') return { items, taxRate: taxRate ?? 0, taxMode };
-  return { items: items.map(({ led: _led, ledSnapshot: _snapshot, ...item }) => item), taxRate: 0, taxMode: 'exclusive' as const };
+  const eligibleItems = customerType === 'B2B' ? items : items.map(({ led: _led, ledSnapshot: _snapshot, ...item }) => item);
+  return { items: eligibleItems, taxRate: taxRate ?? 0, taxMode };
 }
 export interface StockSaleSnapshot {
   payment?: { kind: 'cash' | 'credit'; fx: string; cashAccount?: string; salesLedger?: string; seller: string; sellerAddress: string; sellerTax: string; email: string; contact: string; billingAddress: string; buyerTax: string };

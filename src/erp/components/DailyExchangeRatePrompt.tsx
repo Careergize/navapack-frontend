@@ -20,7 +20,19 @@ export function DailyExchangeRatePrompt() {
   useEffect(() => {
     if (savedToday !== undefined && !rate) setRate(String(savedToday));
   }, [savedToday, rate]);
+  useEffect(() => {
+    if (!user || user.id.startsWith('demo-')) return;
+    const timer = window.setInterval(() => { void refresh('exchange-rates').catch(() => undefined); }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [refresh, user]);
   if (!user || user.id.startsWith('demo-') || !access.loaded || !access.writable) return null;
+  if (savedToday !== undefined) {
+    const saved = rates.filter(item => item.currency === 'USD' && (item.targetCurrency ?? 'UGX') === 'UGX' && item.date === date).at(-1);
+    return <div className="border-b border-slate-200 bg-white px-5 py-3 text-sm" role="status" aria-live="polite">
+      Today's exchange rate is set: 1 USD = {savedToday.toLocaleString()} UGX
+      {saved?.enteredBy ? ` · Saved by ${saved.enteredBy}` : ''}. The saved rate is shared across the ERP.
+    </div>;
+  }
   if (confirmed && !error) return null;
 
   return <form className="flex flex-wrap items-end gap-3 border-b border-slate-200 bg-white px-5 py-3" onSubmit={async event => {

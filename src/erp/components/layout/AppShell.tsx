@@ -48,7 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { to: "/qc", label: "Quality Control", icon: ClipboardList, roles: QC_VIEW_ROLES },
   { to: "/job-cards", label: "Job Cards", icon: ClipboardList, roles: ["receptionist", "production_manager", "store_keeper", "production_operator", "admin"] },
   { to: "/stock", label: "Finished Goods", icon: Boxes, roles: ["store_keeper", "admin"] },
-  { to: "/stock/work-in-progress", label: "Work in Progress", icon: Boxes, roles: ["admin"] },
+  { to: "/stock/work-in-progress", label: "Work in Progress", icon: Boxes, roles: ["admin", "project_manager", "production_manager"] },
   { to: "/raw-materials", label: "Raw Material", icon: Package, roles: ["store_keeper", "admin"] },
   { to: "/spares", label: "Spares", icon: Package, roles: ["store_keeper", "admin"] },
   { to: "/consumables", label: "Consumables", icon: Package, roles: ["store_keeper", "admin"] },

@@ -71,6 +71,7 @@ export interface SalesOrder {
   commercialPricing?: { taxMode: import('@erp/lib/commercialPricing').TaxMode; discount: number; roundingPolicy: string };
 
   taxRate?: number;
+  vatEnabled?: boolean;
   currency?: string;
   customerId?: string;
   marketingPersonName?: string;
