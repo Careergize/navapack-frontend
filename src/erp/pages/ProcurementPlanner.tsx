@@ -9,6 +9,8 @@ import { datedProcurementMetrics, procurementChoices, type ProcurementItem } fro
 import { today } from '@erp/lib/salesOrders';
 
 const fmt=(n:number|null)=>n===null?'Unknown':n.toLocaleString(undefined,{maximumFractionDigits:3});
+const stockUntilDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const formatStockUntil = (date: string | null) => date ? stockUntilDate.format(new Date(date + 'T00:00:00Z')) : '—';
 const field='rounded border border-gray-300 px-3 py-2 w-full bg-white';
 export function ProcurementPlanner(){
   const {materials:rawMaterials,plans:rawPlans,loading:rawLoading,error:rawError,reload:reloadRaw,canPlan:rawCanPlan,save:saveRawPlan}=useProcurement();
@@ -48,7 +50,7 @@ export function ProcurementPlanner(){
         <td className="p-3">{fmt(r.daily)}</td>
         <td className="p-3">{fmt(r.monthlyPlan)}</td>
         <td className="p-3">{r.coverage===null?'—':fmt(r.coverage)}</td>
-        <td className="whitespace-nowrap p-3">{r.stockUpto??'—'}</td>
+        <td className="whitespace-nowrap p-3">{formatStockUntil(r.stockUpto)}</td>
         <td className="p-3"><strong>{r.item.lead} days</strong><p className="mt-1 whitespace-nowrap text-xs text-gray-500">Order by: {r.reorder??'—'}</p></td>
         <td className="min-w-[150px] whitespace-pre-wrap p-3">{r.item.comment||'—'}</td>
         <td className="p-3"><span className={urgent.includes(r)?'font-semibold text-red-700':'text-gray-600'}>{r.status}</span></td>
