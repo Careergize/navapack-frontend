@@ -46,7 +46,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function GoodsReceivedNotes() {
   const { user } = useAuth();
+  const navigate=useNavigate();
   const [notes, setNotes] = useState<GRN[]>([]), [next, setNext] = useState<string | null>(null);
+  const [pendingOrders,setPendingOrders]=useState<Order[]>([]);
+  const [ordersError,setOrdersError]=useState('');
   const [canCreate, setCanCreate] = useState(false), [loading, setLoading] = useState(false);
   const [error, setError] = useState(''), [query, setQuery] = useState('');
   const demo = user?.id.startsWith('demo-');
@@ -58,11 +61,33 @@ export function GoodsReceivedNotes() {
     } catch (cause) { setError(errorText(cause)); } finally { setLoading(false); }
   }
   useEffect(() => { if (!demo) void load(); }, [user?.id]);
+  useEffect(()=>{
+    if(demo)return;
+    let active=true;
+    async function loadPendingOrders(){
+      setOrdersError('');setPendingOrders([]);
+      try{
+        const pending:Order[]=[];
+        let url:string|null='/purchase-orders/';
+        const visited=new Set<string>();
+        while(url){
+          if(visited.has(url)||visited.size>=100)throw new Error('Too many purchase order pages. Narrow the order list and reload.');
+          visited.add(url);
+          const response=await api.get<Page<Order>>(url,{timeout:15000});
+          pending.push(...response.data.results.filter(order=>order.can_receive));
+          url=response.data.next;
+        }
+        if(active)setPendingOrders(pending);
+      }catch(cause){if(active)setOrdersError(errorText(cause));}
+    }
+    void loadPendingOrders();
+    return()=>{active=false;};
+  },[user?.id,demo]);
   const filtered = notes.filter(note => `${note.number} ${note.po_number} ${note.supplier_name}`.toLowerCase().includes(query.toLowerCase()));
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold text-navy">Goods Received Notes</h1><p className="mt-1 text-sm text-slate-500">Confirm supplier deliveries and add accepted goods to finished-goods Stock.</p></div>{canCreate && <Link className={button} to="/goods-received-notes/new">New GRN</Link>}</div>
     {demo ? <Card>Sign in with a Django account to record goods received.</Card> : <>
-      <Card><div className="flex gap-3"><input className={`${field} max-w-md`} aria-label="Search loaded GRNs" placeholder="Find loaded GRNs by number, PO or supplier" value={query} onChange={e => setQuery(e.target.value)} /><button className="text-sm underline" disabled={loading} onClick={() => void load()}>Reload</button></div></Card>
+      <Card><div className="flex flex-wrap items-end gap-3"><label className="min-w-[240px] flex-1 text-sm">Find loaded GRN<input className={field} aria-label="Search loaded GRNs" placeholder="Find loaded GRNs by number, PO or supplier" value={query} onChange={e => setQuery(e.target.value)} /></label>{canCreate&&<label className="min-w-[260px] flex-1 text-sm">Pending purchase order<select aria-label="Pending purchase order for GRN" className={field} value="" onChange={event=>{if(event.target.value)navigate(`/goods-received-notes/new?po=${event.target.value}`);}}><option value="">Choose a purchase order to receive</option>{pendingOrders.map(order=><option key={order.id} value={order.id}>{order.number} · {order.supplier_name}</option>)}</select></label>}<button className="text-sm underline" disabled={loading} onClick={() => void load()}>Reload</button></div>{ordersError&&<p role="alert" className="mt-2 text-sm text-red-700">Purchase orders could not be loaded. {ordersError}</p>}</Card>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
       <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['GRN number', 'Receipt date', 'Supplier', 'Purchase order', 'Received by'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(note => <tr className="border-b" key={note.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/goods-received-notes/${note.id}`}>{note.number}</Link></td><td className="p-3">{formatDisplayDate(note.receipt_date)}</td><td className="p-3">{note.supplier_name}</td><td className="p-3">{note.purchase_order ? <Link className="underline" to={`/purchase-orders/${note.purchase_order}`}>{note.po_number}</Link> : 'No purchase order'}</td><td className="p-3">{note.receiver_name}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading GRNs…</p> : !filtered.length && !error ? <p className="p-5 text-slate-500">No matching goods received notes.</p> : null}{next && <button className="mt-3 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
     </>}
@@ -134,7 +159,7 @@ export function GoodsReceivedNoteEditor() {
     {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-red-700"><p>{error}</p>{!attempted && <button type="button" className="underline" onClick={() => { if (selected) setRetryLoad(value => value + 1); else void loadOptions(); }}>Reload PO details</button>}</div>}
     <fieldset disabled={saving || attempted} className="space-y-5 disabled:opacity-70">
       <Card><div className="grid gap-4 md:grid-cols-2">
-        <Field label="Purchase Order (optional)"><select className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">No purchase order · enter receipt details below</option>{orders.map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
+        <Field label="Purchase Order (optional)"><select className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">No purchase order · enter receipt details below</option>{orders.filter(po=>po.can_receive||String(po.id)===selected).map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
         <Field label="Receipt date *"><DateInput required className={field} min={order?.order_date} max={today()} value={date} onValueChange={dateValue => setDate(dateValue)} /></Field>
         {order ? <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order.supplier_name} /></Field> : <Field label="Supplier *"><input className={field} required maxLength={200} value={directSupplier} onChange={e => setDirectSupplier(e.target.value)} /></Field>}
         <Field label="Received by"><input className={`${field} bg-slate-50`} readOnly value={user?.name ?? ''} /></Field>
