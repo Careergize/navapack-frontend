@@ -22,105 +22,124 @@ export async function exportPurchaseOrderPdf(order:Order,company:CompanySettings
   const doc=new jsPDF({unit:'mm',format:'a4'});
   const data=purchaseOrderExportData(order,company);
   const logo=await logoDataUrl();
-  const columns=[16,28,107,127,145,169,194];
-  const clean=(value:string)=>value.replace(/[\u2022\u00b7]/g,';').replace(/\s+/g,' ').trim();
-  const split=(value:string,width:number)=>doc.splitTextToSize(clean(value),width) as string[];
-  const text=(value:string,x:number,y:number,maxWidth:number,options?:{bold?:boolean;size?:number})=>{
-    if(!value)return;
-    doc.setFont('helvetica',options?.bold?'bold':'normal');doc.setFontSize(options?.size??9);
-    const lines=split(value,maxWidth);
-    lines.forEach((line,index)=>doc.text(line,x,y+index*4.5));
-  };
-  const border=(x:number,y:number,w:number,h:number)=>{
-    doc.setDrawColor(45,55,65);doc.setLineWidth(0.22);doc.rect(x,y,w,h);
-  };
-  function pageHeader(){
-    doc.setFont('helvetica','bold');doc.setFontSize(15);
-    doc.text('PURCHASE ORDER',105,17,{align:'center'});
-    if(logo)doc.addImage(logo,'PNG',16,25,88,16.4);
-    else text(company.tradingName,16,34,88,{bold:true,size:15});
-    doc.setFontSize(9);
-    for(const [index,[label,value]] of [
-      ['Date:',poDisplayDate(data.orderDate)],['No:',data.orderNumber],
-      ['PFI Ref:',data.supplierReference],['PI Date:',''],
-    ].entries()){
-      const y=29+index*6;
-      doc.setFont('helvetica','bold');doc.text(label,135,y);
-      doc.setFont('helvetica','normal');doc.text(clean(value),157,y);
-    }
-    text(data.buyerName,16,65,90,{bold:true,size:10});
-    text(data.buyerAddress.join(', '),16,71,88);
-    text(data.buyerPhone?`Mob: ${data.buyerPhone}`:'',16,88,88);
-    text(data.buyerEmail,16,94,88);
-    text(data.buyerTin?`TIN: ${data.buyerTin}`:'',16,106,88,{bold:true});
-    text('Vendor',111,58,83,{bold:true,size:10});
-    text(data.vendorName,111,65,83,{bold:true,size:10});
-    text(data.vendorAddress.join(', '),111,71,83);
-    text(data.vendorContact,111,92,83);
-    doc.setFillColor(235,239,242);doc.rect(16,112,178,11,'F');
-    for(let i=0;i<6;i++)border(columns[i],112,columns[i+1]-columns[i],11);
-    doc.setFont('helvetica','bold');doc.setFontSize(8.5);
-    doc.text('Item#',22,118.5,{align:'center'});
-    doc.text('Particulars',31,118.5);
-    doc.text('Qty',117,118.5,{align:'center'});
-    doc.text('Unit',136,118.5,{align:'center'});
-    doc.text(`Unit Price (${data.currency})`,157,117,{align:'center',maxWidth:23});
-    doc.text('Total',181.5,118.5,{align:'center'});
-    return 123;
+  const left=16,right=194,splitAt=108;
+  const columns=[16,28,97,113,127,163,194];
+  const clean=(value:string)=>value.replace(/[\u2022\u00b7]/g,' - ').replace(/\s+/g,' ').trim();
+  const border=(x:number,y:number,w:number,h:number)=>{doc.setDrawColor(45,49,54);doc.setLineWidth(0.22);doc.rect(x,y,w,h);};
+  const wrap=(value:string,width:number,size=8.8)=>{doc.setFont('helvetica','normal');doc.setFontSize(size);return doc.splitTextToSize(clean(value),width) as string[];};
+  function draw(value:string,x:number,y:number,width:number,{bold=false,size=8.8,leading=4.4}:{bold?:boolean;size?:number;leading?:number}={}){
+    if(!value)return y;
+    doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);
+    const lines=doc.splitTextToSize(clean(value),width) as string[];
+    lines.forEach((line,index)=>doc.text(line,x,y+index*leading));
+    return y+lines.length*leading;
   }
+  function pageHeader(){
+    border(left,15,right-left,9);
+    doc.setFont('helvetica','bold');doc.setFontSize(11);
+    doc.text('PURCHASE ORDER',105,21,{align:'center'});
+    if(logo)doc.addImage(logo,'PNG',20,28,80,15);
+    else draw(company.tradingName,20,38,80,{bold:true,size:15});
+    let buyerY=50;
+    buyerY=draw(company.tradingName,19,buyerY,84,{bold:true,size:10});
+    if(company.legalName&&company.legalName!==company.tradingName)
+      buyerY=draw(`(REGD. NAME: ${company.legalName})`,19,buyerY+0.5,84,{size:8.3});
+    buyerY=draw(data.buyerAddress.join(', '),19,buyerY+1,84);
+    buyerY=draw(data.buyerPhone?`Mob: ${data.buyerPhone}`:'',19,buyerY+1,84);
+    buyerY=draw(data.buyerEmail,19,buyerY+0.5,84);
+    buyerY=draw(data.buyerTin?`TIN: ${data.buyerTin}`:'',19,buyerY+0.5,84,{bold:true});
+
+    const meta:[string,string][]=[
+      ['Date:',poDisplayDate(data.orderDate)],['No:',data.orderNumber],
+      ['PFI Ref:',data.supplierReference],['Delivery:',data.deliveryDate?poDisplayDate(data.deliveryDate):'To be agreed'],
+    ];
+    let vendorY=30;
+    for(const [label,value] of meta){
+      draw(label,111,vendorY,25,{bold:true});
+      vendorY=Math.max(vendorY+5,draw(value,137,vendorY,54)+0.5);
+    }
+    vendorY=draw('To:',111,vendorY+2,77,{bold:true,size:9});
+    vendorY=draw(data.vendorName,111,vendorY+0.5,79,{bold:true,size:9.5});
+    vendorY=draw(data.vendorAddress.join(', '),111,vendorY+1,79);
+    vendorY=draw(data.vendorContact?`Contact: ${data.vendorContact}`:'',111,vendorY+1,79);
+    const headerBottom=Math.max(92,buyerY+3,vendorY+3);
+    border(left,24,right-left,headerBottom-24);
+    doc.line(splitAt,24,splitAt,headerBottom);
+
+    const headHeight=12;
+    for(let i=0;i<6;i++)border(columns[i],headerBottom,columns[i+1]-columns[i],headHeight);
+    doc.setFont('helvetica','bold');doc.setFontSize(8.5);
+    doc.text('Item',22,headerBottom+5,{align:'center'});doc.text('#',22,headerBottom+9,{align:'center'});
+    doc.text('Particulars',31,headerBottom+7);
+    doc.text('Qty',105,headerBottom+7,{align:'center'});
+    doc.text('Unit',120,headerBottom+7,{align:'center'});
+    doc.text(`Unit Price (${data.currency})`,129,headerBottom+5,{maxWidth:31});
+    doc.text(`Amount (${data.currency})`,165,headerBottom+5,{maxWidth:27});
+    return headerBottom+headHeight;
+  }
+
+  const words=`Amount in Words: ${data.amountWords}`;
+  const wordLines=wrap(words,169,8.8),wordHeight=Math.max(9,wordLines.length*4.4+3);
+  const deliveryDetails=[
+    data.paymentTerms?`Payment: ${data.paymentTerms}`:'Payment: As agreed',
+    data.deliveryDate?`Expected delivery: ${poDisplayDate(data.deliveryDate)}`:'Expected delivery: To be agreed',
+    data.deliveryAddress?`Deliver to: ${data.deliveryAddress}`:'',
+  ].filter(Boolean);
+  const detailLineCount=deliveryDetails.reduce((sum,value)=>sum+wrap(value,84).length,0);
+  const panelHeight=Math.max(43,12+detailLineCount*4.4);
+  const termsLines=wrap(data.notes||'As stated in this purchase order.',169);
+  const termsHeight=Math.max(13,8+termsLines.length*4.4);
+  const summaryHeight=27+wordHeight+panelHeight+termsHeight;
+  const maxItemBottom=281-summaryHeight;
   let y=pageHeader();
   for(const [index,line] of data.lines.entries()){
-    doc.setFont('helvetica','normal');doc.setFontSize(8.5);
-    const description=split(line.description,75);
-    const height=Math.max(10,description.length*4.3+3);
-    if(y+height>193){doc.addPage();y=pageHeader();}
+    const description=wrap(line.description,65,8.6);
+    const height=Math.max(9,description.length*4.3+2);
+    if(y+height>maxItemBottom&&y>110){doc.addPage();y=pageHeader();}
     for(let i=0;i<6;i++)border(columns[i],y,columns[i+1]-columns[i],height);
-    doc.text(String(index+1),22,y+6,{align:'center'});
-    description.forEach((part,lineIndex)=>doc.text(part,31,y+5.5+lineIndex*4.3));
-    doc.text(String(line.quantity),117,y+6,{align:'center'});
-    doc.text(clean(line.unit),136,y+6,{align:'center'});
-    doc.text(money(line.price),167,y+6,{align:'right'});
-    doc.text(money(line.amount),191,y+6,{align:'right'});
-    y+=height;
-  }
-  while(y<193){
-    const height=Math.min(10,193-y);
-    for(let i=0;i<6;i++)border(columns[i],y,columns[i+1]-columns[i],height);
+    doc.setFont('helvetica','normal');doc.setFontSize(8.7);
+    doc.text(String(index+1),22,y+5.5,{align:'center'});
+    description.forEach((part,lineIndex)=>doc.text(part,31,y+5.3+lineIndex*4.3));
+    doc.text(String(line.quantity),110.5,y+5.5,{align:'right'});
+    doc.text(clean(line.unit),120,y+5.5,{align:'center'});
+    doc.text(money(line.price),160.5,y+5.5,{align:'right'});
+    doc.text(money(line.amount),191.5,y+5.5,{align:'right'});
     y+=height;
   }
   for(const [label,value,bold] of [
-    [`TOTAL (${data.currency})`,data.subtotal,false],
-    ['VAT-18%',data.vat,false],
-    [`NET TOTAL (${data.currency})`,data.net,true],
+    [`Subtotal (${data.currency})`,data.subtotal,false],
+    ['VAT 18%',data.vat,false],
+    [`Total Amount inclusive VAT 18% (${data.currency})`,data.net,true],
   ] as const){
-    border(16,y,153,9);border(169,y,25,9);
-    doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(9.5);
-    doc.text(label,31,y+6);doc.text(money(value),191,y+6,{align:'right'});
-    y+=9;
+    border(left,y,147,9);border(163,y,31,9);
+    doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(8.8);
+    doc.text(label,19,y+6);doc.text(money(value),191,y+6,{align:'right'});y+=9;
   }
-  const words=`Amount in Words ${data.currency}: ${data.amountWords}`;
+  border(left,y,178,wordHeight);
+  doc.setFont('helvetica','bold');doc.setFontSize(8.8);
+  wordLines.forEach((line,index)=>doc.text(line,19,y+6+index*4.4));y+=wordHeight;
+
+  border(left,y,92,panelHeight);border(splitAt,y,86,panelHeight);
+  doc.setFont('helvetica','bold');doc.setFontSize(9.5);
+  doc.text('Order & Delivery Details',62,y+7,{align:'center'});
+  let detailY=y+14;
+  for(const value of deliveryDetails)detailY=draw(value,19,detailY,84,{size:8.8})+1;
+  doc.setFont('helvetica','bold');doc.setFontSize(9.5);
+  doc.text('Authorised Signatory / Company Seal',151,y+8,{align:'center',maxWidth:80});
+  if(data.signatory)draw(data.signatory,116,y+panelHeight-17,74,{size:8.5});
+  doc.line(128,y+panelHeight-10,174,y+panelHeight-10);
+  y+=panelHeight;
+  border(left,y,178,termsHeight);
+  doc.setFont('helvetica','bold');doc.setFontSize(9);
+  doc.text('Terms & Conditions',19,y+6);
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);
-  const wordLines=split(words,170),wordHeight=Math.max(10,wordLines.length*4.5+3);
-  border(16,y,178,wordHeight);
-  wordLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=wordHeight;
-  if(data.notes){
-    const noteLines=split(`Notes: ${data.notes}`,170),height=noteLines.length*4.5+4;
-    if(y+height+47>290){doc.addPage();y=pageHeader();}
-    border(16,y,178,height);noteLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=height;
+  termsLines.forEach((line,index)=>doc.text(line,19,y+11+index*4.4));
+
+  const pages=doc.getNumberOfPages();
+  for(let page=1;page<=pages;page++){
+    doc.setPage(page);doc.setFont('helvetica','normal');doc.setFontSize(7.5);
+    doc.text(clean(data.orderNumber),16,287);
+    doc.text(`Page ${page} of ${pages}`,194,287,{align:'right'});
   }
-  const terms=`Terms of Payment: ${data.paymentTerms||'As agreed'}`;
-  const termLines=split(terms,170),termHeight=Math.max(17,termLines.length*4.5+5);
-  if(y+termHeight+30>290){doc.addPage();y=pageHeader();}
-  border(16,y,178,termHeight);
-  doc.setFont('helvetica','bold');doc.setFontSize(8.5);
-  termLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=termHeight;
-  const delivery=`Delivery Terms: ${data.deliveryDate?`Expected by ${poDisplayDate(data.deliveryDate)}`:'As agreed'}${data.deliveryAddress?` · Deliver to ${data.deliveryAddress}`:''}`;
-  const deliveryLines=split(delivery,122),deliveryHeight=Math.max(30,deliveryLines.length*4.5+5);
-  if(y+deliveryHeight>290){doc.addPage();y=pageHeader();}
-  border(16,y,128,deliveryHeight);border(144,y,50,deliveryHeight);
-  doc.setFont('helvetica','normal');doc.setFontSize(8.5);
-  deliveryLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));
-  doc.setFont('helvetica','bold');doc.text('Authorised Signatory / Seal',169,y+deliveryHeight-5,{align:'center',maxWidth:47});
-  text(data.signatory,147,y+deliveryHeight-11,43,{size:8});
   return doc.output('blob');
 }
