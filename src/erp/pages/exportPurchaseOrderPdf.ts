@@ -72,8 +72,8 @@ export async function exportPurchaseOrderPdf(order:Order,company:CompanySettings
   for(const [index,line] of data.lines.entries()){
     doc.setFont('helvetica','normal');doc.setFontSize(8.5);
     const description=split(line.description,75);
-    const height=Math.max(11,description.length*4.3+3);
-    if(y+height>207){doc.addPage();y=pageHeader();}
+    const height=Math.max(10,description.length*4.3+3);
+    if(y+height>193){doc.addPage();y=pageHeader();}
     for(let i=0;i<6;i++)border(columns[i],y,columns[i+1]-columns[i],height);
     doc.text(String(index+1),22,y+6,{align:'center'});
     description.forEach((part,lineIndex)=>doc.text(part,31,y+5.5+lineIndex*4.3));
@@ -83,9 +83,8 @@ export async function exportPurchaseOrderPdf(order:Order,company:CompanySettings
     doc.text(money(line.amount),191,y+6,{align:'right'});
     y+=height;
   }
-  if(y>201){doc.addPage();y=pageHeader();}
-  while(y<199){
-    const height=Math.min(11,199-y);
+  while(y<193){
+    const height=Math.min(10,193-y);
     for(let i=0;i<6;i++)border(columns[i],y,columns[i+1]-columns[i],height);
     y+=height;
   }
@@ -106,21 +105,22 @@ export async function exportPurchaseOrderPdf(order:Order,company:CompanySettings
   wordLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=wordHeight;
   if(data.notes){
     const noteLines=split(`Notes: ${data.notes}`,170),height=noteLines.length*4.5+4;
-    if(y+height+29>290){doc.addPage();y=pageHeader();}
+    if(y+height+47>290){doc.addPage();y=pageHeader();}
     border(16,y,178,height);noteLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=height;
   }
   const terms=`Terms of Payment: ${data.paymentTerms||'As agreed'}`;
   const termLines=split(terms,170),termHeight=Math.max(17,termLines.length*4.5+5);
-  if(y+termHeight+17>290){doc.addPage();y=pageHeader();}
+  if(y+termHeight+30>290){doc.addPage();y=pageHeader();}
   border(16,y,178,termHeight);
   doc.setFont('helvetica','bold');doc.setFontSize(8.5);
   termLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));y+=termHeight;
   const delivery=`Delivery Terms: ${data.deliveryDate?`Expected by ${poDisplayDate(data.deliveryDate)}`:'As agreed'}${data.deliveryAddress?` · Deliver to ${data.deliveryAddress}`:''}`;
-  const deliveryLines=split(delivery,122),deliveryHeight=Math.max(16,deliveryLines.length*4.5+5);
+  const deliveryLines=split(delivery,122),deliveryHeight=Math.max(30,deliveryLines.length*4.5+5);
+  if(y+deliveryHeight>290){doc.addPage();y=pageHeader();}
   border(16,y,128,deliveryHeight);border(144,y,50,deliveryHeight);
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);
   deliveryLines.forEach((part,index)=>doc.text(part,19,y+6+index*4.5));
-  doc.setFont('helvetica','bold');doc.text('Authorised Signatory',147,y+6);
-  text(data.signatory,147,y+12,43,{size:8});
+  doc.setFont('helvetica','bold');doc.text('Authorised Signatory / Seal',169,y+deliveryHeight-5,{align:'center',maxWidth:47});
+  text(data.signatory,147,y+deliveryHeight-11,43,{size:8});
   return doc.output('blob');
 }

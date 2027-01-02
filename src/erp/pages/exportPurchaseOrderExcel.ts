@@ -51,14 +51,17 @@ export async function exportPurchaseOrderExcel(order:Order,company:CompanySettin
   set(`A${30+extra}`,data.notes?`Notes: ${data.notes}`:'');
   set(`A${31+extra}`,`Terms of Payment: ${data.paymentTerms||'As agreed'}`);
   set(`A${32+extra}`,`Delivery Terms: ${data.deliveryDate?`Expected by ${poDisplayDate(data.deliveryDate)}`:'As agreed'}${data.deliveryAddress?` - Deliver to ${data.deliveryAddress}`:''}`);
+  set(`E${32+extra}`,'Authorised Signatory / Seal');
   set(`F${32+extra}`,data.signatory);
+  sheet.getCell(`E${32+extra}`).alignment={...sheet.getCell(`E${32+extra}`).alignment,vertical:'bottom',wrapText:true};
+  sheet.getCell(`F${32+extra}`).alignment={...sheet.getCell(`F${32+extra}`).alignment,vertical:'bottom',wrapText:true};
   for(const row of [29+extra,30+extra,31+extra,32+extra]){
     sheet.getCell(`A${row}`).alignment={...sheet.getCell(`A${row}`).alignment,wrapText:true};
   }
   sheet.getRow(29+extra).height=Math.max(27,Math.ceil(data.amountWords.length/85)*15);
   sheet.getRow(30+extra).height=data.notes?Math.max(27,Math.ceil(data.notes.length/85)*15):19.5;
   sheet.getRow(31+extra).height=Math.max(35,Math.ceil(data.paymentTerms.length/45)*15);
-  sheet.getRow(32+extra).height=Math.max(36,Math.ceil((data.deliveryAddress.length+35)/45)*15);
+  sheet.getRow(32+extra).height=Math.max(90,Math.ceil((data.deliveryAddress.length+35)/45)*15);
   sheet.pageSetup.printArea=`A1:F${32+extra}`;
   sheet.pageSetup.fitToPage=true;sheet.pageSetup.fitToWidth=1;sheet.pageSetup.fitToHeight=0;
   book.calcProperties.fullCalcOnLoad=true;
