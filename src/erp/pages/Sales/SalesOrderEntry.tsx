@@ -5,6 +5,7 @@ import { api } from '@erp/lib/api';
 import { financeErrorMessage } from '@erp/lib/financeApiErrors';
 import { Card } from '@erp/components/ui/Card';
 import { ENTRY_INPUT, SearchSelect } from '@erp/components/ui/SearchSelect';
+import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
 
 type Options={currency:string;products:{id:string|number;name:string;unit:string}[];customers:{id:number;name:string}[];orders:{id:number;number:string;date:string;requiredDate:string;customer:string;item:string;unit:string;quantity:string;unitPrice:string;discount:string;currency:string}[]};
 const config={headers:{'X-Accounting-Company':'1'}};
@@ -15,7 +16,7 @@ export function SalesOrderEntry({kind='sale',onSaved}:{kind?:'sale'|'purchase';o
   const partyLabel=purchase?'Supplier':'Customer';
   const title=purchase?'Purchase':'Sales';
   const [data,setData]=useState<Options>(),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
-  const [fields,setFields]=useState({product:'',number:'',date:today(),requiredDate:today(),party:'',quantity:'',unitPrice:'',discount:'0',currency:''});
+  const [fields,setFields]=useState({product:'',number:'',date:today(),requiredDate:today(),party:'',quantity:'',unitPrice:'',discount:'0',currency:'UGX'});
   const [itemName,setItemName]=useState(''),[customerName,setCustomerName]=useState('');
   const change=(key:keyof typeof fields,value:string)=>setFields(f=>({...f,[key]:value}));
   const load=async()=>{try{const result=(await api.get<Options>(endpoint,config)).data;setData(result);setFields(f=>({...f,currency:f.currency||result.currency}));}catch(e){setError(financeErrorMessage(e));}};
@@ -31,7 +32,7 @@ export function SalesOrderEntry({kind='sale',onSaved}:{kind?:'sale'|'purchase';o
       <label>Ordered quantity<NumberInput required className={ENTRY_INPUT} min="0.000001" step="any" value={fields.quantity} onChange={e=>change('quantity',e.target.value)}/></label>
       <label>Unit price<NumberInput required className={ENTRY_INPUT} min="0" step="any" value={fields.unitPrice} onChange={e=>change('unitPrice',e.target.value)}/></label>
       {!purchase&&<label>Discount (%)<NumberInput required className={ENTRY_INPUT} min="0" max="100" step="any" value={fields.discount} onChange={e=>change('discount',e.target.value)}/></label>}
-      <label>Currency<input required className={ENTRY_INPUT} pattern="[A-Z]{3}" maxLength={3} placeholder="CHF, USD" value={fields.currency} onChange={e=>change('currency',e.target.value.toUpperCase())}/></label>
+      <label>Currency<CurrencySelect className={ENTRY_INPUT} value={fields.currency} onChange={value=>change('currency',value)}/></label>
       <div><button disabled={busy||!fields.product||!fields.party} className="border bg-navy text-white px-4 py-2">{busy?'Saving...':'Save order'}</button></div>
     </fieldset></form></>}
   </Card>;

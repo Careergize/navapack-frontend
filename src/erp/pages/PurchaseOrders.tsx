@@ -5,6 +5,7 @@ import { useSharedEntry } from '@erp/context/SharedEntriesContext';
 import { masterExchangeRate } from '@erp/lib/exchangeRates';
 import type { ExchangeRate } from '@erp/types';
 import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
+import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
@@ -29,7 +30,7 @@ const emptyLine = (): Line => ({ description: '', unit: '', quantity: '', unit_p
 const newItem = (): NewItem => ({ category: 'carrier-bags', subgroup: '', customer: '', size: '', brand: '', packing_size: '' });
 const today = () => new Date().toLocaleDateString('en-CA');
 function newDraft(): Draft {
-  return { request_id: crypto.randomUUID(), supplier_name: '', supplier_reference: '', supplier_contact: '', supplier_address: '', order_date: today(), delivery_date: '', delivery_address: '', currency: '', payment_terms: '', notes: '', lines: [emptyLine()], receipt_method: 'grn' };
+  return { request_id: crypto.randomUUID(), supplier_name: '', supplier_reference: '', supplier_contact: '', supplier_address: '', order_date: today(), delivery_date: '', delivery_address: '', currency: 'UGX', payment_terms: '', notes: '', lines: [emptyLine()], receipt_method: 'grn' };
 }
 function message(error: unknown): string {
   const data = (error as { response?: { data?: unknown } }).response?.data;
@@ -138,7 +139,7 @@ export function LegacyPurchaseOrderEditor({ onCreated, onCancel }: { onCreated?:
       <Field label="Purchase order date *"><DateInput max={draft.receipt_method === 'immediate' ? today() : undefined} className={input} required value={draft.order_date} onValueChange={dateValue => update('order_date', dateValue)} /></Field>
       <Field label="How will goods be received?"><select className={input} value={draft.receipt_method} onChange={e => update('receipt_method', e.target.value)}><option value="grn">Receive later through a GRN</option><option value="immediate" disabled={!!onCreated || draft.lines.some(line => line.stock_mode === 'raw')}>Receive immediately — add finished goods to Stock now</option></select><span className="text-xs text-slate-500">Raw materials are received through a GRN.</span></Field>
       <Field label="Expected delivery date"><DateInput min={draft.order_date} className={input} value={draft.delivery_date} onValueChange={dateValue => update('delivery_date', dateValue)} /></Field>
-      <Field label="Currency code *"><input className={input} required pattern="[A-Za-z]{3}" maxLength={3} placeholder="UGX, USD, CHF" value={draft.currency} onChange={e => { setEnteredRate(''); update('currency', e.target.value.toUpperCase()); }} /></Field>
+      <Field label="Currency code *"><CurrencySelect className={input} value={draft.currency} onChange={value => { setEnteredRate(''); update('currency', value); }} /></Field>
       <Field label="UGX per unit of order currency"><NumberInput className={input} required min="0.0000000001" step="0.0000000001" readOnly={draft.currency === 'UGX'} value={rate} onChange={e => setEnteredRate(e.target.value)} /></Field>
       <Field label="Supplier address"><textarea className={input} value={draft.supplier_address} onChange={e => update('supplier_address', e.target.value)} /></Field>
       <Field label="Delivery address"><textarea className={input} value={draft.delivery_address} onChange={e => update('delivery_address', e.target.value)} /></Field>
@@ -175,10 +176,41 @@ export function PurchaseOrderDetail() {
   const { id } = useParams();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
+  const [exportError,setExportError]=useState('');
+  const [exporting,setExporting]=useState<'xlsx'|'pdf'|null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => { let active = true; setOrder(null); setError(''); api.get<Order>(`/purchase-orders/${id}/`, { timeout: 15000 }).then(({ data }) => { if (active) setOrder(data); }).catch(cause => { if (active) setError(message(cause)); }); return () => { active = false; }; }, [id, attempt]);
+  async function downloadOrder(format:'xlsx'|'pdf'){
+    if(!order||exporting)return;
+    setExporting(format);setExportError('');
+    try{
+      let blob:Blob;
+      if(format==='pdf'){
+        const response=await api.get(`/purchase-orders/${order.id}/pdf/`,{responseType:'blob',timeout:30000});
+        blob=new Blob([response.data],{type:'application/pdf'});
+      }else{
+        const {default:ExcelJS}=await import('exceljs');
+        const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Purchase Order');
+        sheet.addRow(['Purchase order',order.number]);sheet.addRow(['Order date',order.order_date]);
+        sheet.addRow(['Supplier',order.supplier_name]);sheet.addRow(['Supplier reference',order.supplier_reference]);
+        sheet.addRow(['Contact',order.supplier_contact]);sheet.addRow(['Supplier address',order.supplier_address]);
+        sheet.addRow(['Delivery address',order.delivery_address]);sheet.addRow(['Expected delivery',order.delivery_date]);
+        sheet.addRow(['Currency',order.currency]);sheet.addRow(['Payment terms',order.payment_terms]);
+        sheet.addRow(['Notes',order.notes]);sheet.addRow([]);
+        sheet.addRow(['Item','Quantity','Unit','Unit price','Amount']).font={bold:true};
+        order.lines.forEach(line=>sheet.addRow([line.description,Number(line.quantity),line.unit,Number(line.unit_price),Number(line.quantity)*Number(line.unit_price)]));
+        sheet.addRow(['Total before tax','','','',Number(order.total)]).font={bold:true};
+        sheet.columns=[{width:42},{width:20},{width:16},{width:20},{width:22}];
+        blob=new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+      }
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=`purchase-order-${order.id}.${format}`;link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(cause){setExportError(message(cause));}
+    finally{setExporting(null);}
+  }
   return <div className="space-y-6"><Link className="text-sm text-teal underline" to="/purchase-orders">← Purchase Orders</Link>{error ? <Card><p role="alert">{error}</p><button className="underline" onClick={() => setAttempt(value => value + 1)}>Retry</button></Card> : !order ? <p role="status">Loading purchase order…</p> : <>
-    <div><h1 className="break-all text-2xl font-semibold text-navy">{order.number}</h1><p className="mt-1 text-sm capitalize text-slate-500">{order.status.replaceAll('_', ' ')} · {formatDisplayDate(order.order_date)}</p>{order.can_receive && <Link className={`${button} mt-3 inline-block`} to={`/goods-received-notes/new?po=${order.id}`}>Create Goods Received Note</Link>}</div>
+    <div><h1 className="break-all text-2xl font-semibold text-navy">{order.number}</h1><p className="mt-1 text-sm capitalize text-slate-500">{order.status.replaceAll('_', ' ')} · {formatDisplayDate(order.order_date)}</p><div className="mt-3 flex flex-wrap gap-2"><button type="button" className={button} disabled={!!exporting} onClick={()=>void downloadOrder('xlsx')}>{exporting==='xlsx'?'Preparing Excel…':'Download Excel'}</button><button type="button" className={button} disabled={!!exporting} onClick={()=>void downloadOrder('pdf')}>{exporting==='pdf'?'Preparing PDF…':'Download PDF'}</button>{order.can_receive && <Link className={button} to={`/goods-received-notes/new?po=${order.id}`}>Create Goods Received Note</Link>}</div>{exportError&&<p role="alert" className="mt-2 text-sm text-red-700">{exportError}</p>}</div>
     <Card><dl className="grid gap-4 text-sm md:grid-cols-2">{[['Supplier', order.supplier_name], ['Supplier reference', order.supplier_reference], ['Supplier contact', order.supplier_contact], ['Expected delivery', order.delivery_date], ['Supplier address', order.supplier_address], ['Delivery address', order.delivery_address], ['Payment terms', order.payment_terms], ['Notes', order.notes]].map(([label, value]) => <div key={label}><dt className="text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap font-medium text-navy">{value || '—'}</dd></div>)}</dl></Card>
     <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Description', 'Quantity', 'Unit', 'Unit price', 'Amount', 'Stock'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{order.lines.map((line, index) => <tr className="border-t" key={index}><td className="p-3">{line.description}</td><td className="p-3">{line.quantity}</td><td className="p-3">{line.unit}</td><td className="p-3">{line.unit_price}</td><td className="p-3">{(Number(line.quantity) * Number(line.unit_price)).toFixed(2)}</td><td className="p-3">{line.stock_posted ? 'Added by immediate receipt' : (line.stock_item || line.raw_material) ? `${line.quantity_received ?? '0'} received · ${line.quantity_remaining ?? line.quantity} outstanding` : 'Earlier entry without stock link'}</td></tr>)}</tbody></table></div><p className="mt-5 text-right font-semibold text-navy">Total before tax: {order.currency} {order.total}{order.currency !== 'UGX' && order.total_ugx && <> · UGX {order.total_ugx}</>}</p><p className="mt-2 text-sm text-slate-500">{order.receipt_method === 'grn' ? 'Stock is added from accepted GRN quantities. Damaged or missing goods do not add to usable stock.' : order.lines.every(line => line.stock_posted) ? 'Immediate purchase receipt has already added these goods to Stock.' : 'Earlier entries are retained without automatically changing stock.'} <Link className="underline" to="/stock">View Stock</Link></p></Card>
   </>}</div>;

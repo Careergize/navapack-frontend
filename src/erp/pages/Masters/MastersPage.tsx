@@ -6,6 +6,7 @@ import { ExchangeRatesManager } from './ExchangeRatesManager';
 import { useSharedEntry, useSharedEntryAccess } from '@erp/context/SharedEntriesContext';
 import { fetchMachines } from '@erp/lib/machinesApi';
 import { UnitsManager } from './UnitsManager';
+import { CurrencyCodesManager } from './CurrencyCodesManager';
 import { DatabaseBackup } from './DatabaseBackup';
 import { UsersManager } from './UsersManager';
 import { RolesManager } from './RolesManager';
@@ -18,7 +19,7 @@ import { useState } from "react";
 import { MasterTable, type MasterColumn } from "@erp/pages/Masters/MasterTable";
 import type { Customer, Department, Item, MasterUser, Model, Supplier } from "@erp/types";
 
-type MasterKey = "exchange-rates" | "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "roles" | "users";
+type MasterKey = "exchange-rates" | "currencies" | "units" | "items" | "models" | "customers" | "suppliers" | "departments" | "roles" | "users";
 type MasterData = Item | Model | Customer | Supplier | Department | MasterUser;
 
 interface MasterConfig {
@@ -31,6 +32,7 @@ const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
   roles: [],
   "exchange-rates": [],
   units: [],
+  currencies: [],
   items: [
     { key: "name", label: "Name" },
     { key: "unit", label: "Unit" },
@@ -74,7 +76,7 @@ export function MastersPage() {
   const entry = useLocation().state as QuotationProductEntry | null;
   const quotationEntry = params.get('create') === 'finished-product' && entry?.draft && entry.ownerId === user?.id ? entry : null;
   const initialSection = params.get('section') as MasterKey;
-  const [selected, setSelected] = useState<MasterKey>(['units', 'departments', 'exchange-rates', 'roles', 'users'].includes(initialSection) ? initialSection : 'items');
+  const [selected, setSelected] = useState<MasterKey>(['units', 'currencies', 'departments', 'exchange-rates', 'roles', 'users'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
   const { models } = useModels();
   const { customers, saveCustomer, customersLoading, customersError } = useCommercial();
@@ -99,6 +101,7 @@ export function MastersPage() {
   const configs: Record<MasterKey, MasterConfig> = {
     "exchange-rates": { label: "USD exchange rate", columns: [], rows: [] },
     units: { label: "Units", columns: [], rows: [] },
+    currencies: { label: "Currency codes", columns: [], rows: [] },
     items: { label: "Items", columns: CONFIG_COLUMNS.items, rows: items },
     models: { label: "Models", columns: CONFIG_COLUMNS.models, rows: models },
     customers: { label: "Customers", columns: CONFIG_COLUMNS.customers, rows: customers },
@@ -148,7 +151,7 @@ export function MastersPage() {
           })}
         </nav>
 
-        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "roles" ? <RolesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <div className="min-w-0 space-y-4">{selected === "items" && <FinishedProductsMaster fromQuotation={false} onReturn={() => {}} />}<MasterTable
+        {selected === "exchange-rates" ? <ExchangeRatesManager /> : selected === "currencies" ? <CurrencyCodesManager /> : selected === "roles" ? <RolesManager /> : selected === "users" ? <UsersManager /> : selected === "units" ? <UnitsManager /> : selected === "models" ? <ModelManager /> : <div className="min-w-0 space-y-4">{selected === "items" && <FinishedProductsMaster fromQuotation={false} onReturn={() => {}} />}<MasterTable
           title={selected === "items" ? "General items" : config.label}
           columns={config.columns}
           rows={config.rows}

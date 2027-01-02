@@ -1,4 +1,5 @@
 import { NumberInput, parseNumericText } from '@erp/components/ui/NumberInput';
+import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
 import { useSharedEntry as useExchangeRatesEntry } from '@erp/context/SharedEntriesContext';
 import type { ExchangeRate } from '@erp/types';
 import { masterExchangeRate, usesUsdMaster } from '@erp/lib/exchangeRates';
@@ -1050,7 +1051,7 @@ export function StockOutSaleModal({ onClose, onRecorded }: { onClose: () => void
 
 
 
-      <div className="flex flex-wrap items-end gap-4"><label>Currency<input readOnly={existing} value={draft.currency ?? ''} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} className={ENTRY_INPUT} /></label><label className="flex items-center gap-2"><input type="checkbox" disabled={existing} checked={!!draft.vatEnabled} onChange={e => setDraft({ ...draft, vatEnabled: e.target.checked, taxRate: e.target.checked ? (draft.taxRate || company.taxRate) : draft.taxRate })} /> Enable VAT</label>{draft.vatEnabled && <><label>Price basis<select disabled={existing} value={taxMode} onChange={e => setDraft({ ...draft, commercialPricing: { taxMode: e.target.value as 'inclusive' | 'exclusive', discount: 0, roundingPolicy: 'Round to 2 decimals.' } })} className={ENTRY_INPUT}><option value="exclusive">Rates exclude VAT</option><option value="inclusive">Rates include VAT</option></select></label><label>VAT %<NumberInput readOnly={existing} min="0" max="100" step="any" value={draft.taxRate ?? ''} onChange={e => setDraft({ ...draft, taxRate: e.target.value === '' ? undefined : parseNumericText(e.target.value) })} className={ENTRY_INPUT} /></label></>}</div>
+      <div className="flex flex-wrap items-end gap-4"><label>Currency<CurrencySelect disabled={existing} value={draft.currency ?? 'UGX'} onChange={value => setDraft({ ...draft, currency: value })} className={ENTRY_INPUT} /></label><label className="flex items-center gap-2"><input type="checkbox" disabled={existing} checked={!!draft.vatEnabled} onChange={e => setDraft({ ...draft, vatEnabled: e.target.checked, taxRate: e.target.checked ? (draft.taxRate || company.taxRate) : draft.taxRate })} /> Enable VAT</label>{draft.vatEnabled && <><label>Price basis<select disabled={existing} value={taxMode} onChange={e => setDraft({ ...draft, commercialPricing: { taxMode: e.target.value as 'inclusive' | 'exclusive', discount: 0, roundingPolicy: 'Round to 2 decimals.' } })} className={ENTRY_INPUT}><option value="exclusive">Rates exclude VAT</option><option value="inclusive">Rates include VAT</option></select></label><label>VAT %<NumberInput readOnly={existing} min="0" max="100" step="any" value={draft.taxRate ?? ''} onChange={e => setDraft({ ...draft, taxRate: e.target.value === '' ? undefined : parseNumericText(e.target.value) })} className={ENTRY_INPUT} /></label></>}</div>
 
 
 
