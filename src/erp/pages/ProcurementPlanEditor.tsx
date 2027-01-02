@@ -1,13 +1,15 @@
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
-import { datedProcurementMetrics, procurementEditPlan, validatePlan, type ProcurementItem } from '@erp/lib/procurement';
+import { changeOrderStatus, datedProcurementMetrics, procurementEditPlan, validatePlan, type OrderStatus, type ProcurementItem } from '@erp/lib/procurement';
+import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 
 import { today } from '@erp/lib/salesOrders';
 
 const field='mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2';
 const numberText=(n:number)=>Number.isFinite(n)?String(Number(n.toFixed(6))):'';
 const display=(n:number|null)=>n===null?'Unknown':n.toLocaleString(undefined,{maximumFractionDigits:3});
+const displayDate=(date:string|null|undefined)=>date?formatDisplayDate(date).replaceAll('/','-'):'Not available';
 
 export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
   initial:ProcurementItem; items:ProcurementItem[];
@@ -77,9 +79,17 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
           <label>Consumption days per month<NumberInput required min="1" max="31" step="1" className={field} value={days} onChange={e=>{setDays(e.target.value);if(basis.current==='daily')setMonthly(numberText(Number(daily)*Number(e.target.value)));else setDaily(numberText(Number(monthly)/Number(e.target.value)));}}/></label>
           <label>Remaining stock on {date}<input readOnly className={`${field} bg-gray-50`} value={display(preview?.stock??null)}/></label>
           <label>Number of days covered<input readOnly className={`${field} bg-gray-50`} value={preview?.coverage===null||!preview?'Not available':display(preview.coverage)}/></label>
-          <label>Stock upto<input readOnly className={`${field} bg-gray-50`} value={preview?.stockUpto??'Not available'}/></label>
+          <label>Stock until<input readOnly className={`${field} bg-gray-50`} value={displayDate(preview?.stockUpto)}/></label>
           <label>Next Order Cycle (days)<NumberInput required min="0" max="3650" step="1" className={field} value={lead} onChange={e=>setLead(e.target.value)}/><span className="text-xs text-gray-500">75 days each cycle by default.</span></label>
-          <label>Next order date<input readOnly className={`${field} bg-gray-50`} value={preview?.reorder??'Not available'}/></label>
+          <label>Suggested order by<input readOnly className={`${field} bg-gray-50`} value={displayDate(preview?.reorder)}/></label>
+          <label>Order status<select className={field} value={draft.orderStatus??'automatic'} onChange={e=>setDraft(changeOrderStatus(draft,e.target.value as OrderStatus,today()))}>
+            <option value="automatic">Automatic stock status</option><option value="ordered">Ordered</option><option value="arrived">Arrived</option>
+          </select></label>
+          {draft.orderStatus&&draft.orderStatus!=='automatic'&&<>
+            <label>Ordered on{draft.orderStatus==='arrived'?' (optional)':''}<DateInput className={field} required={draft.orderStatus==='ordered'} max={today()} value={draft.orderedOn??''} onValueChange={value=>setDraft({...draft,orderedOn:value||null})}/></label>
+            {draft.orderStatus==='arrived'&&<label>Arrived on<DateInput required className={field} min={draft.orderedOn??undefined} max={today()} value={draft.arrivedOn??''} onValueChange={value=>setDraft({...draft,arrivedOn:value||null})}/></label>}
+          </>}
+          <label>Next cycle date<input readOnly className={`${field} bg-gray-50`} value={displayDate(preview?.nextCycle)}/></label>
           <label className="sm:col-span-2">Comment<textarea className={field} maxLength={5000} rows={2} value={draft.comment} onChange={e=>setDraft({...draft,comment:e.target.value})}/></label>
         </div>
         <p className="rounded bg-sky-50 p-3 text-sm text-sky-900">Daily and monthly consumption are planning estimates only. Coverage = entered stock / daily consumption. Estimated availability starts from the stock date. Stock stays as entered until you manually update it; saving this plan does not change Raw Material or finished-goods Stock.</p>

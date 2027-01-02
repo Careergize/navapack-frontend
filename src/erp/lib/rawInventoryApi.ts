@@ -17,6 +17,7 @@ export async function postRawMovement(movement: RawMaterialMovement) {
 export async function persistRawPlan(plan: ProcurementItem) {
   return (await api.put<ProcurementItem>(`/procurement-plans/${encodeURIComponent(plan.materialId!)}/`, {
     stock:plan.stock,asOfDate:plan.asOfDate,monthly:plan.monthly, days:plan.days, lead:plan.lead, comment:plan.comment, deliveries:plan.deliveries, expected_version:plan.version??0,
+    orderStatus:plan.orderStatus??'automatic',orderedOn:plan.orderedOn??null,arrivedOn:plan.arrivedOn??null,
   }, {timeout:15000})).data;
 }
 export async function fetchProcurement(){

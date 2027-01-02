@@ -2,7 +2,14 @@ import { validDate } from './stockIntelligence';
 import { RAW_MATERIALS, rawMaterialBalance, type RawMaterial, type RawMaterialMovement } from './rawMaterialData';
 
 export interface PlannedDelivery { id: string; supplier: string; date: string; quantity: number }
-export interface ProcurementItem { id: string; name: string; unit: string; stock: number | null; asOfDate?: string; currentStock?: number|null; monthly: number; days: number; lead: number; comment: string; materialId?: string; version?: number; deliveries: PlannedDelivery[] }
+export type OrderStatus = 'automatic' | 'ordered' | 'arrived';
+export interface ProcurementItem { id: string; name: string; unit: string; stock: number | null; asOfDate?: string; currentStock?: number|null; monthly: number; days: number; lead: number; orderStatus?: OrderStatus; orderedOn?: string|null; arrivedOn?: string|null; comment: string; materialId?: string; version?: number; deliveries: PlannedDelivery[] }
+export function changeOrderStatus(item:ProcurementItem,status:OrderStatus,date:string):ProcurementItem {
+  if((item.orderStatus??'automatic')===status)return item;
+  if(status==='automatic')return {...item,orderStatus:status,orderedOn:null,arrivedOn:null};
+  if(status==='ordered')return {...item,orderStatus:status,orderedOn:date,arrivedOn:null};
+  return {...item,orderStatus:status,arrivedOn:date};
+}
 // Source: Procurement Planner (1).xlsx, Sheet1, report dated 16 October 2026.
 // Units are not explicitly stated. Blank stock is preserved as unknown.
 const reference: [string, number | null, number][] = [
@@ -30,6 +37,12 @@ export function inventoryPlan(item: ProcurementItem, movements: RawMaterialMovem
 }
 export function validatePlan(item: ProcurementItem) {
   if(item.asOfDate&&!validDate(item.asOfDate))throw new Error('Enter a valid stock date.');
+  const status=item.orderStatus??'automatic';
+  if((item.orderedOn&&!validDate(item.orderedOn))||(item.arrivedOn&&!validDate(item.arrivedOn)))throw new Error('Enter valid order and arrival dates.');
+  if(status==='automatic'&&(item.orderedOn||item.arrivedOn))throw new Error('Automatic status cannot have order or arrival dates.');
+  if(status==='ordered'&&(!item.orderedOn||item.arrivedOn))throw new Error('Ordered status requires an order date and no arrival date.');
+  if(status==='arrived'&&!item.arrivedOn)throw new Error('Arrived status requires an arrival date.');
+  if(item.orderedOn&&item.arrivedOn&&item.arrivedOn<item.orderedOn)throw new Error('Arrival cannot be before the order date.');
   if (!item.name.trim() || !item.unit.trim() || (item.stock !== null && (!Number.isFinite(item.stock) || item.stock < 0)) || !Number.isFinite(item.monthly) || item.monthly < 0 || !Number.isInteger(item.days) || item.days < 1 || item.days > 31 || !Number.isInteger(item.lead) || item.lead < 0 || item.lead > 3650) throw new Error('Enter a name, unit, nonnegative quantities, 1–31 consumption days and 0–3650 lead days.');
   for (const d of item.deliveries) if (!d.supplier.trim() || !validDate(d.date) || !Number.isFinite(d.quantity) || d.quantity <= 0) throw new Error('Each delivery needs a supplier, exact arrival date and positive quantity.');
 }
@@ -64,5 +77,7 @@ export function procurementMetrics(item: ProcurementItem, date: string) {
     if (continuous!==null && elapsed>=0 && elapsed<=continuous && d.date>=date) continuous+=d.quantity/daily;
     return {...d,status};
   });
-  return {daily,coverage,stockUpto,reorder,deliveries,continuous, status:item.stock===null?'Stock unknown':item.stock===0?'Out of stock':daily===0?'No consumption plan':reorder!==null&&reorder<=date?'Order now':'Covered'};
+  const status=item.orderStatus==='ordered'?'Ordered':item.orderStatus==='arrived'?'Arrived':item.stock===null?'Stock unknown':item.stock===0?'Out of stock':daily===0?'No consumption plan':reorder!==null&&reorder<=date?'Order now':'Covered';
+  const nextCycle=item.orderedOn?addDays(item.orderedOn,item.lead):null;
+  return {daily,coverage,stockUpto,reorder,deliveries,continuous,status,nextCycle};
 }
