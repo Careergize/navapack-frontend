@@ -9,8 +9,7 @@ import { datedProcurementMetrics, procurementChoices, type ProcurementItem } fro
 import { today } from '@erp/lib/salesOrders';
 
 const fmt=(n:number|null)=>n===null?'Unknown':n.toLocaleString(undefined,{maximumFractionDigits:3});
-const stockUntilDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const formatStockUntil = (date: string | null) => date ? stockUntilDate.format(new Date(date + 'T00:00:00Z')) : '—';
+const formatStockUntil = (date: string | null) => date ? formatDisplayDate(date).replaceAll('/', '-') : '—';
 const field='rounded border border-gray-300 px-3 py-2 w-full bg-white';
 export function ProcurementPlanner(){
   const {materials:rawMaterials,plans:rawPlans,loading:rawLoading,error:rawError,reload:reloadRaw,canPlan:rawCanPlan,save:saveRawPlan}=useProcurement();
