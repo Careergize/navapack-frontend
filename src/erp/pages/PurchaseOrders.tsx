@@ -8,6 +8,8 @@ import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreat
 import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
 import { SupplierPicker } from '@erp/components/ui/SupplierPicker';
 import { exportPurchaseOrderPdf } from './exportPurchaseOrderPdf';
+import { exportPurchaseOrderExcel } from './exportPurchaseOrderExcel';
+import { COMPANY_DEFAULTS, type CompanySettings } from '@erp/lib/quotations';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
@@ -82,7 +84,7 @@ export function PurchaseOrders() {
     {demo ? <Card><p>Sign in with a Django account to enter and save purchase orders.</p></Card> : <>
       {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-700">{error}</p>}
       {sharedOrders.length>0&&<Card><h2 className="mb-3 font-semibold">AccountERP purchase orders</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Order number','Order date','Required date','Supplier','Item','Ordered quantity','Unit price','Discount (%)','Currency'].map(label=><th className="p-2" key={label}>{label}</th>)}</tr></thead><tbody>{sharedOrders.filter(order=>`${order.number} ${order.customer} ${order.item}`.toLowerCase().includes(query.toLowerCase())).map(order=><tr key={order.id} className="border-t">{[order.number,order.date,order.requiredDate,order.customer,order.item,`${order.quantity} ${order.unit}`,order.unitPrice,order.discount,order.currency].map((value,i)=><td className="p-2" key={i}>{value}</td>)}</tr>)}</tbody></table></div></Card>}
-      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['PO number', 'Supplier', 'Order date', 'Expected delivery', 'Total before tax', 'Status'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(order => <tr className="border-b" key={order.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/purchase-orders/${order.id}`}>{order.number}</Link></td><td className="p-3">{order.supplier_name}</td><td className="p-3">{formatDisplayDate(order.order_date)}</td><td className="p-3">{formatDisplayDate(order.delivery_date) || '—'}</td><td className="p-3">{order.currency} {order.total}</td><td className="p-3 capitalize">{order.status.replaceAll('_', ' ')}</td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading purchase orders…</p> : !error && filtered.length === 0 ? <p className="p-6 text-center text-slate-500">{query ? 'No matching loaded orders.' : 'No purchase orders yet.'}</p> : null}{next && <button className="mt-4 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
+      <Card><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr>{['PO number', 'Supplier', 'Order date', 'Expected delivery', 'Total before tax', 'Status', 'Action'].map(label => <th className="p-3" key={label}>{label}</th>)}</tr></thead><tbody>{filtered.map(order => <tr className="border-b" key={order.id}><td className="p-3"><Link className="font-medium text-teal underline" to={`/purchase-orders/${order.id}`}>{order.number}</Link></td><td className="p-3">{order.supplier_name}</td><td className="p-3">{formatDisplayDate(order.order_date)}</td><td className="p-3">{formatDisplayDate(order.delivery_date) || '—'}</td><td className="p-3">{order.currency} {order.total}</td><td className="p-3 capitalize">{order.status.replaceAll('_', ' ')}</td><td className="p-3"><Link className="inline-flex rounded-lg border border-navy px-3 py-1.5 font-medium text-navy hover:bg-navy hover:text-white" to={`/purchase-orders/${order.id}`}>View</Link></td></tr>)}</tbody></table></div>{loading ? <p role="status" className="p-4">Loading purchase orders…</p> : !error && filtered.length === 0 ? <p className="p-6 text-center text-slate-500">{query ? 'No matching loaded orders.' : 'No purchase orders yet.'}</p> : null}{next && <button className="mt-4 underline" disabled={loading} onClick={() => void load(true)}>Load more</button>}</Card>
     </>}
   </div>;
 }
@@ -176,6 +178,7 @@ export function LegacyPurchaseOrderEditor({ onCreated, onCancel }: { onCreated?:
 
 export function PurchaseOrderDetail() {
   const { id } = useParams();
+  const [company] = useSharedEntry<CompanySettings>('commercial-company', COMPANY_DEFAULTS);
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState('');
   const [exportError,setExportError]=useState('');
@@ -188,24 +191,12 @@ export function PurchaseOrderDetail() {
     try{
       let blob:Blob;
       if(format==='pdf'){
-        blob=await exportPurchaseOrderPdf(order);
+        blob=await exportPurchaseOrderPdf(order,company);
       }else{
-        const {default:ExcelJS}=await import('exceljs');
-        const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Purchase Order');
-        sheet.addRow(['Purchase order',order.number]);sheet.addRow(['Order date',order.order_date]);
-        sheet.addRow(['Supplier',order.supplier_name]);sheet.addRow(['Supplier reference',order.supplier_reference]);
-        sheet.addRow(['Contact',order.supplier_contact]);sheet.addRow(['Supplier address',order.supplier_address]);
-        sheet.addRow(['Delivery address',order.delivery_address]);sheet.addRow(['Expected delivery',order.delivery_date]);
-        sheet.addRow(['Currency',order.currency]);sheet.addRow(['Payment terms',order.payment_terms]);
-        sheet.addRow(['Notes',order.notes]);sheet.addRow([]);
-        sheet.addRow(['Item','Quantity','Unit','Unit price','Amount']).font={bold:true};
-        order.lines.forEach(line=>sheet.addRow([line.description,Number(line.quantity),line.unit,Number(line.unit_price),Number(line.quantity)*Number(line.unit_price)]));
-        sheet.addRow(['Total before tax','','','',Number(order.total)]).font={bold:true};
-        sheet.columns=[{width:42},{width:20},{width:16},{width:20},{width:22}];
-        blob=new Blob([await book.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+        blob=await exportPurchaseOrderExcel(order,company);
       }
       const url=URL.createObjectURL(blob),link=document.createElement('a');
-      link.href=url;link.download=`purchase-order-${order.id}.${format}`;link.click();
+      link.href=url;link.download=`purchase-order-${order.number.replace(/[^A-Za-z0-9._-]+/g,'_')}.${format}`;link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(cause){setExportError(message(cause));}
     finally{setExporting(null);}
