@@ -25,5 +25,8 @@ export function useProcurement(){
     const saved=id.startsWith('demo-')?structuredClone(plan):await persistRawPlan(plan).catch(e=>{throw new Error(inventoryError(e));});
     if(owner.current===id){sequence.current++;setPlans(old=>[...old.filter(p=>p.materialId!==saved.materialId),saved]);}
   }
-  return {materials,plans,loading,error,canPlan,reload,save};
+  function registerMaterial(material:RawMaterial){
+    setMaterials(old=>[...old.filter(row=>row.id!==material.id),{...material,currentStock:material.currentStock??material.openingStock??null}]);
+  }
+  return {materials,plans,loading,error,canPlan,reload,save,registerMaterial};
 }

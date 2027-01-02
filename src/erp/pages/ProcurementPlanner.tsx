@@ -2,6 +2,7 @@ import { formatDisplayDate } from '../lib/formatDisplayDate';
 import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@erp/context/AuthContext';
+import { useInventory } from '@erp/context/InventoryContext';
 import { Card } from '@erp/components/ui/Card';
 import { useProcurement } from '@erp/lib/useProcurement';
 import { ProcurementPlanEditor } from './ProcurementPlanEditor';
@@ -21,8 +22,9 @@ const statusColor:Record<string,string>={
   'No consumption plan':'border-gray-300 bg-gray-50 text-gray-700',
 };
 export function ProcurementPlanner(){
-  const {materials:rawMaterials,plans:rawPlans,loading:rawLoading,error:rawError,reload:reloadRaw,canPlan:rawCanPlan,save:saveRawPlan}=useProcurement();
+  const {materials:rawMaterials,plans:rawPlans,loading:rawLoading,error:rawError,reload:reloadRaw,canPlan:rawCanPlan,save:saveRawPlan,registerMaterial}=useProcurement();
   const {user}=useAuth();
+  const {canCreateRawMaterial}=useInventory();
   const demo=user?.id.startsWith('demo-');
   const items=procurementChoices(rawMaterials,rawPlans);
   const [notice,setNotice]=useState('');
@@ -53,7 +55,7 @@ export function ProcurementPlanner(){
   return <div className="space-y-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold text-navy">Procurement planner</h1><p className="text-gray-500">Stock, consumption and your next order cycle</p></div>
-      <div className="flex flex-wrap gap-3"><button disabled={!rawCanPlan||!items.length} className="rounded bg-navy px-4 py-2 text-white disabled:opacity-50" onClick={()=>{setNotice('');setDraft(structuredClone(items.find(p=>!rawPlans.some(saved=>saved.materialId===p.materialId))??items[0]));}}>Add procurement plan</button></div>
+      <div className="flex flex-wrap gap-3"><button disabled={!rawCanPlan||(!items.length&&!canCreateRawMaterial)} className="rounded bg-navy px-4 py-2 text-white disabled:opacity-50" onClick={()=>{setNotice('');setDraft(structuredClone(items.find(p=>!rawPlans.some(saved=>saved.materialId===p.materialId))??items[0]??{id:'',name:'',unit:'',stock:null,monthly:0,days:26,lead:75,comment:'',deliveries:[]}));}}>Add procurement plan</button></div>
     </div>
     {!rawCanPlan&&<p role="status" className="text-sm text-amber-700">Your account has read-only access. A user with procurement plan permission can add or edit plans.</p>}
     {notice&&<p role="status" className="rounded bg-green-50 p-3 text-green-800">{notice}</p>}
@@ -88,6 +90,6 @@ export function ProcurementPlanner(){
     </table>{visible.length===0&&<p className="p-5 text-gray-500">No procurement plans yet or no matching plans. Use Add procurement plan to enter stock and consumption.</p>}</div></Card>
     <Card><h2 className="text-lg font-semibold text-navy">Expected deliveries</h2><p className="mb-3 text-sm text-gray-500">Only arrivals before stock runs out extend continuous cover. Update procurement stock when a delivery is actually received; expected quantities are forecasts only.</p>{rows.every(r=>!r.deliveries.length)?<p>No expected deliveries yet. Add supplier, quantity and arrival date using Add procurement plan or Edit plan.</p>:rows.filter(r=>r.deliveries.length).map(r=><div key={r.item.id} className="border-t py-3"><strong>{r.item.name}</strong><p className="text-sm">Continuous cover including on-time deliveries: {r.continuous===null?'Unknown':`${fmt(r.continuous)} days`}</p>{r.deliveries.map(d=><p className="mt-1 text-sm" key={d.id}>{formatDisplayDate(d.date)} · {d.supplier} · {fmt(d.quantity)} {r.item.unit} · <span className={d.status==='On time'?'text-green-700':'text-red-700'}>{d.status}</span></p>)}</div>)}</Card>
     <p className="text-sm text-gray-500">Select Ordered or Arrived to update the order status. The next cycle is calculated from the order date using the configured number of days. Edit the plan to correct dates. Update the stock quantity and date separately after receipt. Consumption figures and expected deliveries never change stock automatically.</p>
-    {draft&&<ProcurementPlanEditor initial={draft} items={items} date={date} demo={!!demo} onClose={()=>setDraft(null)} onSave={async plan=>{await saveRawPlan(plan);setNotice(demo?'Plan applied to the demo session.':`Procurement plan saved for ${plan.name}.`);}}/>}
+    {draft&&<ProcurementPlanEditor initial={draft} items={items} date={date} demo={!!demo} canCreateMaterial={canCreateRawMaterial} onMaterialCreated={registerMaterial} onClose={()=>setDraft(null)} onSave={async plan=>{await saveRawPlan(plan);setNotice(demo?'Plan applied to the demo session.':`Procurement plan saved for ${plan.name}.`);}}/>}
   </div>;
 }

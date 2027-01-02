@@ -1,7 +1,10 @@
 import { NumberInput } from '@erp/components/ui/NumberInput';
 import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
-import { changeOrderStatus, datedProcurementMetrics, procurementEditPlan, validatePlan, type OrderStatus, type ProcurementItem } from '@erp/lib/procurement';
+import { createPortal } from 'react-dom';
+import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
+import { changeOrderStatus, datedProcurementMetrics, procurementEditPlan, procurementMaterials, validatePlan, type OrderStatus, type ProcurementItem } from '@erp/lib/procurement';
+import type { RawMaterial } from '@erp/lib/rawMaterialData';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 
 import { today } from '@erp/lib/salesOrders';
@@ -11,9 +14,10 @@ const numberText=(n:number)=>Number.isFinite(n)?String(Number(n.toFixed(6))):'';
 const display=(n:number|null)=>n===null?'Unknown':n.toLocaleString(undefined,{maximumFractionDigits:3});
 const displayDate=(date:string|null|undefined)=>date?formatDisplayDate(date).replaceAll('/','-'):'Not available';
 
-export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
+export function ProcurementPlanEditor({initial,items,date,demo,canCreateMaterial,onMaterialCreated,onSave,onClose}:{
   initial:ProcurementItem; items:ProcurementItem[];
-  date:string; demo:boolean; onSave:(plan:ProcurementItem)=>Promise<void>; onClose:()=>void;
+  date:string; demo:boolean; canCreateMaterial:boolean; onMaterialCreated:(material:RawMaterial)=>void;
+  onSave:(plan:ProcurementItem)=>Promise<void>; onClose:()=>void;
 }){
   const [draft,setDraft]=useState(()=>procurementEditPlan(initial,today()));
   const [stock,setStock]=useState(()=>{const remaining=procurementEditPlan(initial,today()).stock;return remaining===null?'':String(remaining);});
@@ -22,12 +26,25 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
   const [monthly,setMonthly]=useState(String(initial.monthly));
   const [days,setDays]=useState(String(initial.days)),[lead,setLead]=useState(String(initial.lead));
   const [saving,setSaving]=useState(false),[error,setError]=useState('');
+  const [creatingMaterial,setCreatingMaterial]=useState(false);
+  const creating=useRef(false),creatingBusy=useRef(false),materialDialog=useRef<HTMLDivElement>(null);
+  creating.current=creatingMaterial;
   const basis=useRef<'daily'|'monthly'>('monthly');
   const dialog=useRef<HTMLDivElement>(null),locked=useRef(false),close=useRef(onClose);close.current=onClose;
   useEffect(()=>{
     const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;
     document.body.style.overflow='hidden';dialog.current?.querySelector<HTMLSelectElement>('select')?.focus();
     const keydown=(e:KeyboardEvent)=>{
+      if(creating.current){
+        if(e.key==='Escape'){e.preventDefault();if(!creatingBusy.current)setCreatingMaterial(false);}
+        if(e.key==='Tab'){
+          const controls=Array.from(materialDialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled)')??[]);
+          const first=controls[0],last=controls.at(-1);
+          if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}
+          else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}
+        }
+        return;
+      }
       if(e.key==='Escape'){e.preventDefault();if(!locked.current)close.current();}
       if(e.key==='Tab'){
         const controls=Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]')??[]);
@@ -39,8 +56,14 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
     document.addEventListener('keydown',keydown);
     return()=>{document.body.style.overflow=overflow;document.removeEventListener('keydown',keydown);previous?.focus();};
   },[]);
-  function selectMaterial(id:string){
-    const selected=items.find(p=>p.materialId===id);if(!selected)return;
+  useEffect(()=>{
+    if(!creatingMaterial)return;
+    const previous=document.activeElement as HTMLElement|null;
+    materialDialog.current?.querySelector<HTMLInputElement>('input')?.focus();
+    return()=>previous?.focus();
+  },[creatingMaterial]);
+  function selectMaterial(id:string,created?:ProcurementItem){
+    const selected=created??items.find(p=>p.materialId===id);if(!selected)return;
     const item=procurementEditPlan(selected,today());
     setDraft(structuredClone(item));setMonthly(String(item.monthly));setDaily(numberText(item.monthly/item.days));
     setDays(String(item.days));setLead(String(item.lead));setStock(item.stock===null?'':String(item.stock));setStockDate(item.asOfDate??today());basis.current='monthly';setError('');
@@ -62,7 +85,11 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
       <p className="text-sm text-gray-600">Select a material name and enter procurement stock and daily or monthly consumption here. The other value is calculated using consumption days per month.</p>
       <form onSubmit={submit}><fieldset disabled={saving} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="sm:col-span-2">Raw material / grade<select required className={field} value={draft.materialId} onChange={e=>selectMaterial(e.target.value)}>{items.map(p=><option key={p.id} value={p.materialId}>{p.name} ({p.unit})</option>)}</select></label>
+          <label className="sm:col-span-2">Raw material / grade<select required className={field} value={draft.materialId??''} onChange={e=>{if(e.target.value==='__add_material__')setCreatingMaterial(true);else selectMaterial(e.target.value);}}>
+            <option value="" disabled>Select raw material</option>
+            {items.map(p=><option key={p.id} value={p.materialId}>{p.name} ({p.unit})</option>)}
+            {canCreateMaterial&&<option value="__add_material__">+ Add raw material…</option>}
+          </select></label>
           <section aria-labelledby="procurement-stock-heading" className="rounded-lg border border-blue-200 bg-blue-50 p-4 sm:col-span-2">
             <h3 id="procurement-stock-heading" className="mb-3 font-semibold text-navy">Enter your procurement stock</h3>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -105,5 +132,16 @@ export function ProcurementPlanEditor({initial,items,date,demo,onSave,onClose}:{
         <div className="flex justify-end gap-3 flex-wrap max-w-full"><button type="button" className="rounded border px-4 py-2" onClick={onClose}>Cancel</button><button type="submit" className="rounded bg-navy px-4 py-2 text-white">{saving?'Saving...':demo?'Apply to demo session':'Save procurement plan'}</button></div>
       </fieldset></form>
     </div>
+    {creatingMaterial&&createPortal(<div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4">
+      <div ref={materialDialog} role="dialog" aria-modal="true" aria-label="Add raw material" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white shadow-xl">
+        <RawMaterialQuickCreate openingDate={today()} onBusyChange={busy=>{creatingBusy.current=busy;}} onCancel={()=>setCreatingMaterial(false)}
+          onSaved={material=>{
+            onMaterialCreated(material);
+            const selected=procurementMaterials([{...material,currentStock:material.currentStock??material.openingStock}])[0];
+            selectMaterial(material.id,selected);
+            setCreatingMaterial(false);
+          }}/>
+      </div>
+    </div>,document.body)}
   </div>;
 }
