@@ -6,7 +6,7 @@ import { masterExchangeRate } from '@erp/lib/exchangeRates';
 import type { ExchangeRate } from '@erp/types';
 import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
 import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
-import { SupplierSelect } from '@erp/components/ui/SupplierSelect';
+import { SupplierPicker } from '@erp/components/ui/SupplierPicker';
 import { exportPurchaseOrderPdf } from './exportPurchaseOrderPdf';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -135,7 +135,7 @@ export function LegacyPurchaseOrderEditor({ onCreated, onCancel }: { onCreated?:
     {finishedError && <div role="alert" className="rounded-lg bg-red-50 p-3 text-red-700"><p>{finishedError}</p><button type="button" className="underline" onClick={() => void reloadFinished()}>Reload stock</button></div>}
     <fieldset disabled={saving || attempted} className="space-y-6 disabled:opacity-70">
     <Card><h2 className="mb-4 font-semibold text-navy">Supplier & delivery</h2><div className="grid gap-4 md:grid-cols-2">
-      <Field label="Supplier name *"><SupplierSelect className={input} required value={draft.supplier_name} onChange={supplier=>setDraft(current=>({...current,supplier_name:supplier?.name??'',supplier_contact:[supplier?.phone,supplier?.email].filter(Boolean).join(' · ').slice(0,200),supplier_address:supplier?.address??''}))} /></Field>
+      <div className="space-y-1 text-sm font-medium text-slate-600"><label htmlFor="purchase-supplier">Supplier name *</label><SupplierPicker id="purchase-supplier" className={input} disabled={saving||attempted} value={draft.supplier_name} onChange={supplier=>setDraft(current=>({...current,supplier_name:supplier?.name??'',supplier_contact:[supplier?.phone,supplier?.email].filter(Boolean).join(' · ').slice(0,200),supplier_address:supplier?.address??''}))} /></div>
       <Field label="Supplier quotation / reference"><input className={input} maxLength={100} value={draft.supplier_reference} onChange={e => update('supplier_reference', e.target.value)} /></Field>
       <Field label="Contact person / phone / email"><input className={input} maxLength={200} value={draft.supplier_contact} onChange={e => update('supplier_contact', e.target.value)} /></Field>
       <Field label="Purchase order date *"><DateInput max={draft.receipt_method === 'immediate' ? today() : undefined} className={input} required value={draft.order_date} onValueChange={dateValue => update('order_date', dateValue)} /></Field>

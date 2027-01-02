@@ -54,7 +54,7 @@ const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
   ],
   suppliers: [
     { key: "name", label: "Name" },
-    { key: "materialSupplied", label: "Material Supplied" },
+    { key: "materialSupplied", label: "Material Supplied", required: false },
     { key: "phone", label: "Phone number", required: false },
     { key: "email", label: "Email", required: false },
     { key: "address", label: "Address", kind: "textarea", required: false },
@@ -88,9 +88,9 @@ export function MastersPage() {
   const departmentAccess = useSharedEntryAccess('master-departments');
 
   function supplierRow(row: Supplier){
-    const supplier={...row,name:row.name.trim(),materialSupplied:row.materialSupplied.trim(),
+    const supplier={...row,name:row.name.trim(),materialSupplied:row.materialSupplied?.trim()??'',
       phone:row.phone?.trim()??'',email:row.email?.trim()??'',address:row.address?.trim()??'',tin:row.tin?.trim()??''};
-    if(!supplier.name||!supplier.materialSupplied)throw new Error('Enter the supplier name and material supplied.');
+    if(!supplier.name)throw new Error('Enter the supplier name.');
     if(suppliers.some(item=>item.id!==row.id&&item.name.trim().toLowerCase()===supplier.name.toLowerCase()))
       throw new Error('A supplier with this name already exists.');
     return supplier;
