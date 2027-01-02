@@ -3,7 +3,7 @@ import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
-import { changeOrderStatus, datedProcurementMetrics, procurementEditPlan, procurementMaterials, validatePlan, type OrderStatus, type ProcurementItem } from '@erp/lib/procurement';
+import { changeOrderStatus, datedProcurementMetrics, procurementEditPlan, procurementMaterials, purchaseUnits, stockQuantity, validatePlan, type OrderStatus, type PlannedDelivery, type ProcurementItem } from '@erp/lib/procurement';
 import type { RawMaterial } from '@erp/lib/rawMaterialData';
 import { formatDisplayDate } from '@erp/lib/formatDisplayDate';
 
@@ -68,6 +68,13 @@ export function ProcurementPlanEditor({initial,items,date,demo,canCreateMaterial
     setDraft(structuredClone(item));setMonthly(String(item.monthly));setDaily(numberText(item.monthly/item.days));
     setDays(String(item.days));setLead(String(item.lead));setStock(item.stock===null?'':String(item.stock));setStockDate(item.asOfDate??today());basis.current='monthly';setError('');
   }
+  function editPurchase(index:number,changes:Partial<PlannedDelivery>){
+    setDraft(current=>({...current,deliveries:current.deliveries.map((row,i)=>{
+      if(i!==index)return row;
+      const updated={...row,...changes};
+      return {...updated,quantity:stockQuantity(updated.purchaseQuantity??updated.quantity,updated.purchaseUnit??current.unit,current.unit)};
+    })}));
+  }
   const monthlyValue=basis.current==='daily'?Number(daily)*Number(days):Number(monthly);
   const plan={...draft,stock:stock===''?null:Number(stock),asOfDate:stockDate,monthly:Number(monthlyValue.toFixed(6)),days:Number(days),lead:Number(lead)};
   let preview:ReturnType<typeof datedProcurementMetrics>|null=null;
@@ -120,14 +127,18 @@ export function ProcurementPlanEditor({initial,items,date,demo,canCreateMaterial
           <label className="sm:col-span-2">Comment<textarea className={field} maxLength={5000} rows={2} value={draft.comment} onChange={e=>setDraft({...draft,comment:e.target.value})}/></label>
         </div>
         <p className="rounded bg-sky-50 p-3 text-sm text-sky-900">Daily and monthly consumption are planning estimates only. Coverage = entered stock / daily consumption. Estimated availability starts from the stock date. Stock stays as entered until you manually update it; saving this plan does not change Raw Material or finished-goods Stock.</p>
-        <h3 className="font-semibold">Expected deliveries</h3>
-        {draft.deliveries.map((d,i)=><div className="grid gap-2 sm:grid-cols-4" key={d.id}>
-          <label className="text-sm">Supplier<input required className={field} maxLength={250} value={d.supplier} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,supplier:e.target.value}:x)})}/></label>
-          <label className="text-sm">Arrival date<DateInput required className={field} value={d.date} onValueChange={dateValue => setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,date:dateValue}:x)})}/></label>
-          <label className="text-sm">Quantity ({draft.unit})<NumberInput required className={field} min="0.000001" step="0.000001" value={d.quantity} onChange={e=>setDraft({...draft,deliveries:draft.deliveries.map((x,j)=>j===i?{...x,quantity:Number(e.target.value)}:x)})}/></label>
-          <button type="button" className="self-end py-2 text-red-700" onClick={()=>setDraft({...draft,deliveries:draft.deliveries.filter(x=>x.id!==d.id)})}>Remove</button>
+        <h3 className="font-semibold">Purchase details</h3>
+        <p className="text-sm text-gray-600">Record each planned purchase. For materials stocked in kg, enter the order in kg or metric tonnes (MT). One MT equals 1,000 kg.</p>
+        {draft.deliveries.map((d,i)=><div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" key={d.id}>
+          <label className="text-sm">Supplier<input required className={field} maxLength={250} value={d.supplier} onChange={e=>editPurchase(i,{supplier:e.target.value})}/></label>
+          <label className="text-sm">Purchase reference<input className={field} maxLength={150} value={d.reference??''} onChange={e=>editPurchase(i,{reference:e.target.value})}/></label>
+          <label className="text-sm">Purchase quantity<NumberInput required className={field} min="0.000001" step="0.000001" value={d.purchaseQuantity??d.quantity} onChange={e=>editPurchase(i,{purchaseQuantity:Number(e.target.value)})}/></label>
+          <label className="text-sm">Purchase unit<select className={field} value={d.purchaseUnit??draft.unit} onChange={e=>editPurchase(i,{purchaseUnit:e.target.value,purchaseQuantity:Number((d.quantity/(e.target.value==='MT'?1000:1)).toFixed(6))})}>{purchaseUnits(draft.unit).map(unit=><option key={unit} value={unit}>{unit==='MT'?'Metric tonnes (MT)':unit}</option>)}</select></label>
+          <label className="text-sm">Expected arrival<DateInput required className={field} value={d.date} onValueChange={value=>editPurchase(i,{date:value})}/></label>
+          <div className="self-end text-sm text-gray-600">Planned receipt: {display(d.quantity)} {draft.unit}</div>
+          <button type="button" className="justify-self-start text-sm text-red-700 underline" onClick={()=>setDraft({...draft,deliveries:draft.deliveries.filter(x=>x.id!==d.id)})}>Remove purchase</button>
         </div>)}
-        <button type="button" className="text-navy underline" onClick={()=>setDraft({...draft,deliveries:[...draft.deliveries,{id:crypto.randomUUID(),supplier:'',date:'',quantity:0}]})}>Add delivery</button>
+        <button type="button" className="rounded border border-navy px-3 py-2 text-navy" onClick={()=>setDraft({...draft,deliveries:[...draft.deliveries,{id:crypto.randomUUID(),supplier:'',date:'',quantity:0,purchaseQuantity:0,purchaseUnit:draft.unit,reference:''}]})}>Add purchase details</button>
         {error&&<p role="alert" className="text-red-700">{error}</p>}
         <div className="flex justify-end gap-3 flex-wrap max-w-full"><button type="button" className="rounded border px-4 py-2" onClick={onClose}>Cancel</button><button type="submit" className="rounded bg-navy px-4 py-2 text-white">{saving?'Saving...':demo?'Apply to demo session':'Save procurement plan'}</button></div>
       </fieldset></form>

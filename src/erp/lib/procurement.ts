@@ -1,7 +1,11 @@
 import { validDate } from './stockIntelligence';
 import { RAW_MATERIALS, rawMaterialBalance, type RawMaterial, type RawMaterialMovement } from './rawMaterialData';
 
-export interface PlannedDelivery { id: string; supplier: string; date: string; quantity: number }
+export interface PlannedDelivery { id: string; supplier: string; date: string; quantity: number; purchaseQuantity?: number; purchaseUnit?: string; reference?: string }
+export function purchaseUnits(stockUnit:string){return stockUnit.toLowerCase()==='kg'?[stockUnit,'MT']:[stockUnit];}
+export function stockQuantity(purchaseQuantity:number,purchaseUnit:string,stockUnit:string){
+  return Number((purchaseQuantity*(stockUnit.toLowerCase()==='kg'&&purchaseUnit==='MT'?1000:1)).toFixed(6));
+}
 export type OrderStatus = 'automatic' | 'ordered' | 'arrived';
 export interface ProcurementItem { id: string; name: string; unit: string; stock: number | null; asOfDate?: string; currentStock?: number|null; monthly: number; days: number; lead: number; orderStatus?: OrderStatus; orderedOn?: string|null; arrivedOn?: string|null; comment: string; materialId?: string; version?: number; deliveries: PlannedDelivery[] }
 export function changeOrderStatus(item:ProcurementItem,status:OrderStatus,date:string):ProcurementItem {
@@ -44,7 +48,12 @@ export function validatePlan(item: ProcurementItem) {
   if(status==='arrived'&&!item.arrivedOn)throw new Error('Arrived status requires an arrival date.');
   if(item.orderedOn&&item.arrivedOn&&item.arrivedOn<item.orderedOn)throw new Error('Arrival cannot be before the order date.');
   if (!item.name.trim() || !item.unit.trim() || (item.stock !== null && (!Number.isFinite(item.stock) || item.stock < 0)) || !Number.isFinite(item.monthly) || item.monthly < 0 || !Number.isInteger(item.days) || item.days < 1 || item.days > 31 || !Number.isInteger(item.lead) || item.lead < 0 || item.lead > 3650) throw new Error('Enter a name, unit, nonnegative quantities, 1–31 consumption days and 0–3650 lead days.');
-  for (const d of item.deliveries) if (!d.supplier.trim() || !validDate(d.date) || !Number.isFinite(d.quantity) || d.quantity <= 0) throw new Error('Each delivery needs a supplier, exact arrival date and positive quantity.');
+  for (const d of item.deliveries) {
+    const amount=d.purchaseQuantity??d.quantity,unit=d.purchaseUnit??item.unit;
+    if (!d.supplier.trim() || !validDate(d.date) || !Number.isFinite(amount) || amount <= 0 || !purchaseUnits(item.unit).includes(unit) ||
+      stockQuantity(amount,unit,item.unit)!==d.quantity || (d.reference??'').length>150)
+      throw new Error('Each purchase needs a supplier, arrival date, positive quantity and a valid unit.');
+  }
 }
 export function procurementRemainingStock(item:ProcurementItem,date:string){
   validatePlan(item);
