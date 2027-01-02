@@ -6,6 +6,7 @@ import { masterExchangeRate } from '@erp/lib/exchangeRates';
 import type { ExchangeRate } from '@erp/types';
 import { RawMaterialQuickCreate } from '@erp/components/ui/RawMaterialQuickCreate';
 import { CurrencySelect } from '@erp/components/ui/CurrencySelect';
+import { exportPurchaseOrderPdf } from './exportPurchaseOrderPdf';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
@@ -186,8 +187,7 @@ export function PurchaseOrderDetail() {
     try{
       let blob:Blob;
       if(format==='pdf'){
-        const response=await api.get(`/purchase-orders/${order.id}/pdf/`,{responseType:'blob',timeout:30000});
-        blob=new Blob([response.data],{type:'application/pdf'});
+        blob=await exportPurchaseOrderPdf(order);
       }else{
         const {default:ExcelJS}=await import('exceljs');
         const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('Purchase Order');
