@@ -1,4 +1,5 @@
 import { NumberInput } from '@erp/components/ui/NumberInput';
+import { SupplierSelect } from '@erp/components/ui/SupplierSelect';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -133,7 +134,7 @@ export function WastePurchases() {
       <fieldset disabled={busy || pending} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">Purchase date<DateInput className={INPUT}  required value={form.date} onValueChange={dateValue => update('date', dateValue)} /></label>
         <label className="text-sm">Material<select className={INPUT} value={form.material} onChange={e => update('material', e.target.value)}>{materials.map(m => <option key={m}>{m}</option>)}</select></label>
-        <label className="text-sm">Supplier<input className={INPUT} required maxLength={200} value={form.supplier} onChange={e => update('supplier', e.target.value)} /></label>
+        <label className="text-sm">Supplier<SupplierSelect className={INPUT} required value={form.supplier} onChange={supplier => update('supplier', supplier?.name??'')} /></label>
         <label className="text-sm">Quantity<NumberInput className={INPUT} min="0.001" max="1000000000" step="0.001" required value={form.quantity} onChange={e => update('quantity', e.target.value)} /></label>
         <label className="text-sm">Unit<select className={INPUT} value={form.unit} onChange={e => update('unit', e.target.value)}><option value="kg">kg</option><option value="pcs">pcs</option></select></label>
         <label className="text-sm">Price per {form.unit}<NumberInput className={INPUT} min="0" max="1000000000" step="0.0001" required value={form.unitPrice} onChange={e => update('unitPrice', e.target.value)} /></label>

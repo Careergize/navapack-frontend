@@ -5,7 +5,7 @@ import type { Stage } from "@erp/types";
 export const ALL_MASTER_STAGES: Stage[] = ["Extrusion", "Printing", "Packaging", "Stock", "Ready to Sale"];
 
 export type MasterRow = { id: string };
-export type MasterColumn = { key: string; label: string; kind?: "text" | "stages"; required?: boolean };
+export type MasterColumn = { key: string; label: string; kind?: "text" | "textarea" | "stages"; required?: boolean };
 
 interface MasterTableProps<T extends MasterRow> {
   title: string;
@@ -139,6 +139,8 @@ export function MasterTable<T extends MasterRow>({ title, columns, rows, onAdd, 
                         return <button key={stage} type="button" onClick={() => toggleStage(stage)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${active ? "border-green bg-green/10 text-green" : "border-gray-200 text-gray-500 hover:border-navy hover:text-navy"}`}>{stage}</button>;
                       })}
                     </div>
+                  ) : column.kind === "textarea" ? (
+                    <textarea rows={3} required={column.required ?? false} value={String(formValues[column.key] ?? "")} onChange={(event) => setFormValues({ ...formValues, [column.key]: event.target.value })} className="mt-1 block w-full rounded-card border border-gray-200 px-3 py-2 text-sm text-ink focus:border-blue focus:outline-none" />
                   ) : (
                     <input type={column.key === 'email' ? 'email' : column.key === 'phone' ? 'tel' : 'text'} required={column.required ?? column.key !== "department"} value={String(formValues[column.key] ?? "")} onChange={(event) => setFormValues({ ...formValues, [column.key]: event.target.value })} className="mt-1 block w-full rounded-card border border-gray-200 px-3 py-2 text-sm text-ink focus:border-blue focus:outline-none" />
                   )}

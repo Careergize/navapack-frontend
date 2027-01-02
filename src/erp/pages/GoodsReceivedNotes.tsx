@@ -10,6 +10,7 @@ import { useInventory } from '@erp/context/InventoryContext';
 import { Card } from '@erp/components/ui/Card';
 import { today } from '@erp/lib/salesOrders';
 import { LegacyPurchaseOrderEditor, type Order } from './PurchaseOrders';
+import { SupplierSelect } from '@erp/components/ui/SupplierSelect';
 
 interface ReceiptLine {
   id: number; purchase_line?: number | null; stock_item?: string | null; raw_material?: string | null; description: string; stock_label: string; unit: string; unit_price: string; quantity_ordered: string;
@@ -161,7 +162,7 @@ export function GoodsReceivedNoteEditor() {
       <Card><div className="grid gap-4 md:grid-cols-2">
         <Field label="Purchase Order (optional)"><select className={field} value={selected} onChange={e => setSelected(e.target.value)}><option value="">No purchase order · enter receipt details below</option>{orders.filter(po=>po.can_receive||String(po.id)===selected).map(po => <option key={po.id} value={po.id} disabled={!po.can_receive}>{po.number} · {po.supplier_name}{!po.can_receive ? ' · Already received / no linked stock' : ''}</option>)}</select>{next && <button type="button" className="text-xs underline" disabled={loading} onClick={() => void loadOptions(next, true)}>Load more purchase orders</button>}</Field>
         <Field label="Receipt date *"><DateInput required className={field} min={order?.order_date} max={today()} value={date} onValueChange={dateValue => setDate(dateValue)} /></Field>
-        {order ? <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order.supplier_name} /></Field> : <Field label="Supplier *"><input className={field} required maxLength={200} value={directSupplier} onChange={e => setDirectSupplier(e.target.value)} /></Field>}
+        {order ? <Field label="Supplier"><input className={`${field} bg-slate-50`} readOnly value={order.supplier_name} /></Field> : <Field label="Supplier *"><SupplierSelect className={field} required value={directSupplier} onChange={supplier=>setDirectSupplier(supplier?.name??'')} /></Field>}
         <Field label="Received by"><input className={`${field} bg-slate-50`} readOnly value={user?.name ?? ''} /></Field>
         <Field label="Authorized person (optional)"><input className={field} maxLength={200} value={authorized} onChange={e => setAuthorized(e.target.value)} /></Field>
         {receiptPrintFields.map(([key, label]) => <Field key={key} label={label}>

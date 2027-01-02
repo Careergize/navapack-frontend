@@ -1,4 +1,5 @@
 import { NumberInput } from '@erp/components/ui/NumberInput';
+import { SupplierSelect } from '@erp/components/ui/SupplierSelect';
 import { DateInput } from '../../components/DateInput';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -130,7 +131,7 @@ export function ProcurementPlanEditor({initial,items,date,demo,canCreateMaterial
         <h3 className="font-semibold">Purchase details</h3>
         <p className="text-sm text-gray-600">Record each planned purchase. For materials stocked in kg, enter the order in kg or metric tonnes (MT). One MT equals 1,000 kg.</p>
         {draft.deliveries.map((d,i)=><div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2" key={d.id}>
-          <label className="text-sm">Supplier<input required className={field} maxLength={250} value={d.supplier} onChange={e=>editPurchase(i,{supplier:e.target.value})}/></label>
+          <label className="text-sm">Supplier<SupplierSelect required className={field} value={d.supplier} onChange={supplier=>editPurchase(i,{supplier:supplier?.name??''})}/></label>
           <label className="text-sm">Purchase reference<input className={field} maxLength={150} value={d.reference??''} onChange={e=>editPurchase(i,{reference:e.target.value})}/></label>
           <label className="text-sm">Purchase quantity<NumberInput required className={field} min="0.000001" step="0.000001" value={d.purchaseQuantity??d.quantity} onChange={e=>editPurchase(i,{purchaseQuantity:Number(e.target.value)})}/></label>
           <label className="text-sm">Purchase unit<select className={field} value={d.purchaseUnit??draft.unit} onChange={e=>editPurchase(i,{purchaseUnit:e.target.value,purchaseQuantity:Number((d.quantity/(e.target.value==='MT'?1000:1)).toFixed(6))})}>{purchaseUnits(draft.unit).map(unit=><option key={unit} value={unit}>{unit==='MT'?'Metric tonnes (MT)':unit}</option>)}</select></label>

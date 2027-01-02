@@ -1,4 +1,5 @@
 import { NumberInput } from '@erp/components/ui/NumberInput';
+import { SupplierSelect } from '@erp/components/ui/SupplierSelect';
 import { formatDisplayDate } from '../../lib/formatDisplayDate';
 import { DateInput } from '../../../components/DateInput';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -127,7 +128,7 @@ export function RecycledMaterials() {
     {form && <Card><form onSubmit={e => void save(e)} className="space-y-4" aria-label={editing ? 'Correct bag entry' : 'New bag entry'}><h3 className="font-semibold">{editing ? 'Correct / void bag entry' : 'New bag entry'}</h3><fieldset disabled={busy || pending} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-sm">Date<DateInput className={INPUT}  required value={form.date} onValueChange={dateValue => update('date', dateValue)} /></label>
       <label className="text-sm">Recycled material<select className={INPUT} value={form.material} onChange={e => update('material', e.target.value)}>{materials.map(m => <option key={m}>{m}</option>)}</select></label>
-      <label className="text-sm">Supplier<input className={INPUT} maxLength={200} value={form.supplier} onChange={e => update('supplier', e.target.value)} /></label>
+      <label className="text-sm">Supplier<SupplierSelect className={INPUT} value={form.supplier} onChange={supplier => update('supplier', supplier?.name??'')} /></label>
       <label className="text-sm">Monthly bag rate<select className={INPUT} value={rates.find(r => r.month === form.date.slice(0,7) && r.material === form.material && Number(r.kgPerBag) === Number(form.kgPerBag) && r.currency === form.currency && r.pricePerKg === form.pricePerKg)?.id ?? ''} onChange={e => { const rate = rates.find(r => r.id === e.target.value); if (rate) setForm({ ...form, kgPerBag: rate.kgPerBag, pricePerKg: rate.pricePerKg, currency: rate.currency }); }}><option value="">Select a saved option</option>{rates.filter(r => r.month === form.date.slice(0,7) && r.material === form.material).map(r => <option key={r.id} value={r.id}>{r.kgPerBag} kg bag · {r.currency} {r.pricePerKg}/kg</option>)}</select></label>
       <label className="text-sm">kg per bag<NumberInput className={INPUT} required min="0.001" max="1000000000" step="0.001" value={form.kgPerBag} onChange={e => update('kgPerBag', e.target.value)} /></label>
       <label className="text-sm">Number of bags<NumberInput className={INPUT} required min="1" max="1000000000" step="1" value={form.bags} onChange={e => update('bags', e.target.value)} /></label>

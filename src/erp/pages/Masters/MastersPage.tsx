@@ -55,7 +55,10 @@ const CONFIG_COLUMNS: Record<MasterKey, MasterColumn[]> = {
   suppliers: [
     { key: "name", label: "Name" },
     { key: "materialSupplied", label: "Material Supplied" },
-    { key: "phone", label: "Phone" },
+    { key: "phone", label: "Phone number", required: false },
+    { key: "email", label: "Email", required: false },
+    { key: "address", label: "Address", kind: "textarea", required: false },
+    { key: "tin", label: "TIN number", required: false },
   ],
   departments: [
     { key: "name", label: "Name" },
@@ -76,13 +79,22 @@ export function MastersPage() {
   const entry = useLocation().state as QuotationProductEntry | null;
   const quotationEntry = params.get('create') === 'finished-product' && entry?.draft && entry.ownerId === user?.id ? entry : null;
   const initialSection = params.get('section') as MasterKey;
-  const [selected, setSelected] = useState<MasterKey>(['units', 'currencies', 'departments', 'exchange-rates', 'roles', 'users'].includes(initialSection) ? initialSection : 'items');
+  const [selected, setSelected] = useState<MasterKey>(['items', 'models', 'customers', 'suppliers', 'units', 'currencies', 'departments', 'exchange-rates', 'roles', 'users'].includes(initialSection) ? initialSection : 'items');
   const [items, setItems] = useSharedEntry<Item[]>('master-items', []);
   const { models } = useModels();
   const { customers, saveCustomer, customersLoading, customersError } = useCommercial();
   const [suppliers, setSuppliers] = useSharedEntry<Supplier[]>('master-suppliers', []);
   const [departments, setDepartments] = useSharedEntry<Department[]>('master-departments', []);
   const departmentAccess = useSharedEntryAccess('master-departments');
+
+  function supplierRow(row: Supplier){
+    const supplier={...row,name:row.name.trim(),materialSupplied:row.materialSupplied.trim(),
+      phone:row.phone?.trim()??'',email:row.email?.trim()??'',address:row.address?.trim()??'',tin:row.tin?.trim()??''};
+    if(!supplier.name||!supplier.materialSupplied)throw new Error('Enter the supplier name and material supplied.');
+    if(suppliers.some(item=>item.id!==row.id&&item.name.trim().toLowerCase()===supplier.name.toLowerCase()))
+      throw new Error('A supplier with this name already exists.');
+    return supplier;
+  }
 
   function departmentRow(row: Department) {
     const name = row.name.trim();
@@ -115,7 +127,7 @@ export function MastersPage() {
     if (selected === "items") setItems((current) => [...current, row as Item]);
 
     if (selected === "customers") await saveCustomer(row as Customer);
-    if (selected === "suppliers") setSuppliers((current) => [...current, row as Supplier]);
+    if (selected === "suppliers") { const saved=supplierRow(row as Supplier);setSuppliers((current) => [...current, saved]); }
     if (selected === "departments") { const saved = departmentRow(row as Department); setDepartments((current) => [...current, saved]); }
   }
 
@@ -123,7 +135,7 @@ export function MastersPage() {
     if (selected === "items") setItems((current) => current.map((item) => item.id === row.id ? row as Item : item));
 
     if (selected === "customers") await saveCustomer(row as Customer);
-    if (selected === "suppliers") setSuppliers((current) => current.map((item) => item.id === row.id ? row as Supplier : item));
+    if (selected === "suppliers") { const saved=supplierRow(row as Supplier);setSuppliers((current) => current.map((item) => item.id === row.id ? saved : item)); }
     if (selected === "departments") { const saved = departmentRow(row as Department); setDepartments((current) => current.map((item) => item.id === row.id ? saved : item)); }
   }
 

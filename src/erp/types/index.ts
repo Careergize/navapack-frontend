@@ -358,6 +358,9 @@ export interface Supplier {
   name: string;
   materialSupplied: string;
   phone: string;
+  email?: string;
+  address?: string;
+  tin?: string;
 }
 
 export interface Department {
